@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spring Core: IoC e injeção de dependência · Spring Boot Estudos</title>
+<meta name="description" content="Este é o conceito que dá nome e sentido ao Spring. Entenda-o bem e o resto do framework vira consequência.">
+<meta property="og:title" content="Spring Core: IoC e injeção de dependência · Spring Boot Estudos">
+<meta property="og:description" content="Este é o conceito que dá nome e sentido ao Spring. Entenda-o bem e o resto do framework vira consequência.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e0234e'/%3E%3Cpath d='M9 22c8 2 14-2 14-11-6 1-10 4-10 8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="26" height="26"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M9 22c8 2 14-2 14-11-6 1-10 4-10 8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group" open><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link active" href="../fase-4/01-spring-core.html">1. Spring Core</a></li><li><a class="side-link" href="../fase-4/02-spring-beans.html">2. Spring Beans</a></li><li><a class="side-link" href="../fase-4/03-spring-boot.html">3. Spring Boot</a></li><li><a class="side-link" href="../fase-4/04-spring-mvc.html">4. Spring MVC</a></li><li><a class="side-link" href="../fase-4/05-spring-web.html">5. Spring Web</a></li><li><a class="side-link" href="../fase-4/06-spring-validation.html">6. Spring Validation</a></li><li><a class="side-link" href="../fase-4/07-spring-profiles.html">7. Spring Profiles</a></li><li><a class="side-link" href="../fase-4/08-spring-configuration.html">8. Spring Configuration</a></li><li><a class="side-link" href="../fase-4/09-spring-actuator.html">9. Spring Actuator</a></li><li><a class="side-link" href="../fase-4/10-spring-events.html">10. Spring Events</a></li><li><a class="side-link" href="../fase-4/11-spring-aop.html">11. Spring AOP</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-sql-avancado.html">1. SQL avançado</a></li><li><a class="side-link" href="../fase-5/02-modelagem-relacional.html">2. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/03-normalizacao.html">3. Normalização</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subqueries.html">4. Joins e Subqueries</a></li><li><a class="side-link" href="../fase-5/05-indices-e-otimizacao-de-consultas.html">5. Índices e otimização de consultas</a></li><li><a class="side-link" href="../fase-5/06-transactions-e-acid.html">6. Transactions e ACID</a></li><li><a class="side-link" href="../fase-5/07-postgresql.html">7. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/08-jdbc.html">8. JDBC</a></li><li><a class="side-link" href="../fase-5/09-jpa.html">9. JPA</a></li><li><a class="side-link" href="../fase-5/10-hibernate.html">10. Hibernate</a></li><li><a class="side-link" href="../fase-5/11-spring-data-jpa.html">11. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/12-jpql-e-criteria-api.html">12. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/13-migrations-com-flyway-ou-liquibase.html">13. Migrations com Flyway ou Liquibase</a></li><li><a class="side-link" href="../fase-5/14-redis-para-cache.html">14. Redis para cache</a></li><li><a class="side-link" href="../fase-5/15-spring-cache-abstraction.html">15. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc">
+<header class="hero-doc"><p class="eyebrow">Fase 4 · Tópico 1 de 11</p><h1>Spring Core: IoC e injeção de dependência</h1></header>
+<p>Este é o conceito que dá nome e sentido ao Spring. Entenda-o bem e o resto do framework vira consequência.</p>
+<h2 id="o-problema-quem-cria-os-objetos">O problema: quem cria os objetos?<a class="anchor" href="#o-problema-quem-cria-os-objetos" aria-label="Link para esta seção">#</a></h2>
+<p>Sem framework, uma classe cria as próprias dependências:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> <span class="hljs-type">PagamentoGateway</span> <span class="hljs-variable">gateway</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">PagSeguroGateway</span>();   <span class="hljs-comment">// acoplada!</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> <span class="hljs-type">EmailSender</span> <span class="hljs-variable">email</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">SmtpEmailSender</span>(<span class="hljs-string">&quot;smtp.x.com&quot;</span>, <span class="hljs-number">587</span>);
+}</code></pre></div>
+<p>Isso prende <code>PedidoService</code> a implementações concretas: não dá para testar com um gateway falso, trocar de provedor nem reaproveitar a classe.</p>
+<h2 id="a-solucao-inversao-de-controle-ioc-e-injecao-de-dependencia-di">A solução: inversão de controle (IoC) e injeção de dependência (DI)<a class="anchor" href="#a-solucao-inversao-de-controle-ioc-e-injecao-de-dependencia-di" aria-label="Link para esta seção">#</a></h2>
+<p><strong>Inversão de Controle (IoC)</strong> significa que a classe <strong>deixa de controlar</strong> a criação das suas dependências: outra pessoa (o <em>contêiner</em>) cria e entrega. <strong>Injeção de Dependência (DI)</strong> é a técnica: as dependências chegam de fora, pelo construtor.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PagamentoGateway gateway;     <span class="hljs-comment">// depende da INTERFACE</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> EmailSender email;
+
+    PedidoService(PagamentoGateway gateway, EmailSender email) {   <span class="hljs-comment">// o Spring injeta</span>
+        <span class="hljs-built_in">this</span>.gateway = gateway;
+        <span class="hljs-built_in">this</span>.email = email;
+    }
+}</code></pre></div>
+<p>O Spring percebe que <code>PedidoService</code> precisa de um <code>PagamentoGateway</code> e de um <code>EmailSender</code>, procura beans desses tipos, cria na ordem certa e os passa ao construtor. Isso é polimorfismo da Fase 1 trabalhando para você.</p>
+<h2 id="o-conteiner-applicationcontext">O contêiner: ApplicationContext<a class="anchor" href="#o-conteiner-applicationcontext" aria-label="Link para esta seção">#</a></h2>
+<p>O <strong><code>ApplicationContext</code></strong> é o contêiner IoC: ele <strong>conhece as definições</strong> dos beans, <strong>cria</strong>, <strong>conecta</strong> e <strong>gerencia o ciclo de vida</strong> deles. Um <strong>bean</strong> é simplesmente um objeto criado e gerenciado pelo contêiner. Objetos criados com <code>new</code> por você <strong>não são beans</strong>, e portanto não recebem injeção.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">var</span> <span class="hljs-variable">ctx</span> <span class="hljs-operator">=</span> SpringApplication.run(GestaoApplication.class, args);
+<span class="hljs-type">PedidoService</span> <span class="hljs-variable">s</span> <span class="hljs-operator">=</span> ctx.getBean(PedidoService.class);     <span class="hljs-comment">// só para estudo; em código real, injete</span>
+System.out.println(ctx.getBeanDefinitionCount());
+Arrays.stream(ctx.getBeanDefinitionNames()).sorted().forEach(System.out::println);</code></pre></div>
+<p>Listar os nomes de beans é um ótimo exercício: você verá centenas de beans que o Boot criou sozinho.</p>
+<h2 id="como-dizer-ao-spring-quais-beans-existem">Como dizer ao Spring quais beans existem<a class="anchor" href="#como-dizer-ao-spring-quais-beans-existem" aria-label="Link para esta seção">#</a></h2>
+<p><strong>1) Estereótipos (component scan):</strong> anote a classe e o Spring a encontra.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Anotação</th>
+<th>Papel</th>
+<th>Observação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@Component</code></td>
+<td>Componente genérico</td>
+<td>Base de todos os outros</td>
+</tr>
+<tr>
+<td><code>@Service</code></td>
+<td>Regra de negócio</td>
+<td>Só semântica, sem comportamento extra</td>
+</tr>
+<tr>
+<td><code>@Repository</code></td>
+<td>Acesso a dados</td>
+<td>Traduz exceções de persistência</td>
+</tr>
+<tr>
+<td><code>@Controller</code> / <code>@RestController</code></td>
+<td>Camada web</td>
+<td>Trata requisições HTTP</td>
+</tr>
+<tr>
+<td><code>@Configuration</code></td>
+<td>Classe de configuração</td>
+<td>Contém métodos <code>@Bean</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>2) Métodos <code>@Bean</code>:</strong> para classes que você <strong>não escreveu</strong> (bibliotecas) ou que precisam de montagem especial.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AppConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">Clock</span> <span class="hljs-title function_">clock</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> Clock.systemUTC(); }            <span class="hljs-comment">// injeção de Clock (Fase 1)</span>
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">RestClient</span> <span class="hljs-title function_">restClient</span><span class="hljs-params">(RestClient.Builder builder)</span> {
+        <span class="hljs-keyword">return</span> builder.baseUrl(<span class="hljs-string">&quot;https://api.parceiro.com&quot;</span>).build();
+    }
+}</code></pre></div>
+<p>O nome do bean <code>@Bean</code> é o nome do método (<code>clock</code>, <code>restClient</code>).</p>
+<h2 id="tres-formas-de-injetar">Três formas de injetar<a class="anchor" href="#tres-formas-de-injetar" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// 1) CONSTRUTOR  (recomendada)</span>
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">A</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> B b;
+    A(B b) { <span class="hljs-built_in">this</span>.b = b; }          <span class="hljs-comment">// com um único construtor, @Autowired é opcional</span>
+}
+
+<span class="hljs-comment">// 2) SETTER  (dependências opcionais)</span>
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">A</span> {
+    <span class="hljs-keyword">private</span> B b;
+    <span class="hljs-meta">@Autowired</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setB</span><span class="hljs-params">(B b)</span> { <span class="hljs-built_in">this</span>.b = b; }
+}
+
+<span class="hljs-comment">// 3) CAMPO  (evite)</span>
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">A</span> {
+    <span class="hljs-meta">@Autowired</span> <span class="hljs-keyword">private</span> B b;
+}</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Construtor</th>
+<th>Setter</th>
+<th>Campo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Campo <code>final</code> (imutável)</td>
+<td><strong>Sim</strong></td>
+<td>Não</td>
+<td>Não</td>
+</tr>
+<tr>
+<td>Dependência obrigatória visível</td>
+<td><strong>Sim</strong></td>
+<td>Não</td>
+<td>Não</td>
+</tr>
+<tr>
+<td>Testar sem Spring (<code>new A(mockB)</code>)</td>
+<td><strong>Fácil</strong></td>
+<td>Médio</td>
+<td>Difícil (reflexão)</td>
+</tr>
+<tr>
+<td>Detecta ciclo na inicialização</td>
+<td><strong>Sim</strong></td>
+<td>Não</td>
+<td>Não</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Use injeção por construtor.</strong> Ela garante que o objeto nunca exista num estado incompleto e deixa a classe testável com <code>new</code>. Se o construtor ficar com mais de 4 ou 5 parâmetros, a classe provavelmente tem responsabilidades demais.</p>
+<h2 id="quando-ha-mais-de-uma-implementacao">Quando há mais de uma implementação<a class="anchor" href="#quando-ha-mais-de-uma-implementacao" aria-label="Link para esta seção">#</a></h2>
+<p>Se existem dois beans do mesmo tipo, o Spring não sabe qual injetar e falha com <code>NoUniqueBeanDefinitionException</code>. Resoluções:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">interface</span> <span class="hljs-title class_">Notificador</span> { <span class="hljs-type">void</span> <span class="hljs-title function_">enviar</span><span class="hljs-params">(String msg)</span>; }
+
+<span class="hljs-meta">@Service</span> <span class="hljs-meta">@Primary</span>                         <span class="hljs-comment">// padrão quando não há qualificação</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">EmailNotificador</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">Notificador</span> { ... }
+
+<span class="hljs-meta">@Service(&quot;sms&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">SmsNotificador</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">Notificador</span> { ... }
+
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AlertaService</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Notificador padrao;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Notificador sms;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> List&lt;Notificador&gt; todos;               <span class="hljs-comment">// injeta TODAS as implementações</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Map&lt;String, Notificador&gt; porNome;      <span class="hljs-comment">// chave = nome do bean</span>
+
+    AlertaService(Notificador padrao,                    <span class="hljs-comment">// → @Primary (email)</span>
+                  <span class="hljs-meta">@Qualifier(&quot;sms&quot;)</span> Notificador sms,     <span class="hljs-comment">// → escolhe pelo nome</span>
+                  List&lt;Notificador&gt; todos,
+                  Map&lt;String, Notificador&gt; porNome) { ... }
+}</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mecanismo</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@Primary</code></td>
+<td>Define a implementação padrão</td>
+</tr>
+<tr>
+<td><code>@Qualifier(&quot;nome&quot;)</code></td>
+<td>Escolhe uma específica no ponto de injeção</td>
+</tr>
+<tr>
+<td><code>List&lt;T&gt;</code> / <code>Map&lt;String, T&gt;</code></td>
+<td>Recebe <strong>todas</strong>; base do padrão <em>Strategy</em></td>
+</tr>
+<tr>
+<td><code>ObjectProvider&lt;T&gt;</code></td>
+<td>Obtém sob demanda, opcional ou preguicoso</td>
+</tr>
+<tr>
+<td><code>Optional&lt;T&gt;</code> / <code>@Nullable</code></td>
+<td>Dependência que pode não existir</td>
+</tr>
+</tbody>
+</table></div>
+<p>Injetar <code>Map&lt;String, Notificador&gt;</code> e escolher pela chave substitui cadeias de <code>if/else</code>: você adiciona uma classe nova e ela passa a existir <strong>sem alterar o código existente</strong>.</p>
+<h2 id="dependencias-circulares">Dependências circulares<a class="anchor" href="#dependencias-circulares" aria-label="Link para esta seção">#</a></h2>
+<p>Se <code>A</code> depende de <code>B</code> e <code>B</code> depende de <code>A</code>, não há ordem possível de criação: o Spring lança <code>BeanCurrentlyInCreationException</code> (desde o Boot 2.6, ciclos são <strong>proibidos por padrão</strong>). A solução correta é <strong>redesenhar</strong>: extrair a lógica comum para um terceiro bean, ou usar eventos (tópico 10). Remendos como <code>@Lazy</code> mascaram um problema de projeto.</p>
+<h2 id="escaneamento-de-componentes">Escaneamento de componentes<a class="anchor" href="#escaneamento-de-componentes" aria-label="Link para esta seção">#</a></h2>
+<p><code>@SpringBootApplication</code> inclui <code>@ComponentScan</code> sobre o pacote da classe principal e seus subpacotes. Para classes em outro pacote, use <code>@ComponentScan(&quot;outro.pacote&quot;)</code> ou <code>@Import</code>. Um erro comum é criar uma classe fora da árvore e estranhar <code>NoSuchBeanDefinitionException</code>.</p>
+<h2 id="singletons-e-threads-fase-2">Singletons e threads (Fase 2)<a class="anchor" href="#singletons-e-threads-fase-2" aria-label="Link para esta seção">#</a></h2>
+<p>Por padrão cada bean é um <strong>singleton</strong>: uma única instância compartilhada por <strong>todas as requisições, em threads diferentes</strong>. Logo, <strong>não guarde estado mutável de requisição em campos</strong> de <code>@Service</code> e <code>@Controller</code>: é uma <em>race condition</em> garantida. Campos <code>final</code> com dependências são seguros; contadores e caches precisam de <code>AtomicLong</code>, <code>ConcurrentHashMap</code> e afins.</p>
+<h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
+<ul>
+<li>Criar objetos gerenciados com <code>new</code> e esperar que recebam injeção.</li>
+<li>Usar injeção por campo (<code>@Autowired</code> privado) por ser mais curta.</li>
+<li>Depender de classes concretas em vez de interfaces quando há mais de uma implementação possível.</li>
+<li>Guardar dados do usuário atual em campos de um <em>singleton</em>.</li>
+<li>Resolver ciclo de dependências com <code>@Lazy</code> sem rever o desenho.</li>
+<li>Colocar a classe principal num subpacote e deixar outros pacotes de fora do <em>scan</em>.</li>
+</ul>
+<h2 id="exercicios">Exercícios<a class="anchor" href="#exercicios" aria-label="Link para esta seção">#</a></h2>
+<ol>
+<li>Crie <code>interface Desconto { BigDecimal aplicar(BigDecimal valor); }</code> com 3 implementações (<code>@Component</code>) e um serviço que recebe <code>Map&lt;String, Desconto&gt;</code> e escolhe pelo nome do tipo de cliente.</li>
+<li>Provoque <code>NoUniqueBeanDefinitionException</code> e resolva de três formas (<code>@Primary</code>, <code>@Qualifier</code>, <code>List</code>).</li>
+<li>Crie um ciclo A→B→A, leia o erro e refatore usando um terceiro bean.</li>
+<li>Liste todos os beans do contexto e encontre cinco que você nunca declarou; descubra de qual biblioteca vieram.</li>
+<li>Escreva um teste unitário do <code>PedidoService</code> <strong>sem Spring</strong>, passando mocks no construtor.</li>
+</ol>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-4.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/index.html"><span>Anterior</span><strong>Fase 4: visão geral</strong></a><a class="next" href="../fase-4/02-spring-beans.html"><span>Próxima</span><strong>2. Spring Beans</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-problema-quem-cria-os-objetos">O problema: quem cria os objetos?</a></li><li class="l2"><a href="#a-solucao-inversao-de-controle-ioc-e-injecao-de-dependencia-di">A solução: inversão de controle (IoC) e injeção de dependência (DI)</a></li><li class="l2"><a href="#o-conteiner-applicationcontext">O contêiner: ApplicationContext</a></li><li class="l2"><a href="#como-dizer-ao-spring-quais-beans-existem">Como dizer ao Spring quais beans existem</a></li><li class="l2"><a href="#tres-formas-de-injetar">Três formas de injetar</a></li><li class="l2"><a href="#quando-ha-mais-de-uma-implementacao">Quando há mais de uma implementação</a></li><li class="l2"><a href="#dependencias-circulares">Dependências circulares</a></li><li class="l2"><a href="#escaneamento-de-componentes">Escaneamento de componentes</a></li><li class="l2"><a href="#singletons-e-threads-fase-2">Singletons e threads (Fase 2)</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

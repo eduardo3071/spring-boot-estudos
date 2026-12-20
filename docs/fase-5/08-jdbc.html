@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JDBC · Spring Boot Estudos</title>
+<meta name="description" content="JDBC (Java Database Connectivity) é a API padrão do Java para falar com bancos relacionais. É a base de tudo: JPA, Hibernate e Spring Data rodam em cima dele. Escrever JDBC à mão r">
+<meta property="og:title" content="JDBC · Spring Boot Estudos">
+<meta property="og:description" content="JDBC (Java Database Connectivity) é a API padrão do Java para falar com bancos relacionais. É a base de tudo: JPA, Hibernate e Spring Data rodam em cima dele. Escrever JDBC à mão r">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e0234e'/%3E%3Cpath d='M9 22c8 2 14-2 14-11-6 1-10 4-10 8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="26" height="26"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M9 22c8 2 14-2 14-11-6 1-10 4-10 8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-spring-core.html">1. Spring Core</a></li><li><a class="side-link" href="../fase-4/02-spring-beans.html">2. Spring Beans</a></li><li><a class="side-link" href="../fase-4/03-spring-boot.html">3. Spring Boot</a></li><li><a class="side-link" href="../fase-4/04-spring-mvc.html">4. Spring MVC</a></li><li><a class="side-link" href="../fase-4/05-spring-web.html">5. Spring Web</a></li><li><a class="side-link" href="../fase-4/06-spring-validation.html">6. Spring Validation</a></li><li><a class="side-link" href="../fase-4/07-spring-profiles.html">7. Spring Profiles</a></li><li><a class="side-link" href="../fase-4/08-spring-configuration.html">8. Spring Configuration</a></li><li><a class="side-link" href="../fase-4/09-spring-actuator.html">9. Spring Actuator</a></li><li><a class="side-link" href="../fase-4/10-spring-events.html">10. Spring Events</a></li><li><a class="side-link" href="../fase-4/11-spring-aop.html">11. Spring AOP</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-sql-avancado.html">1. SQL avançado</a></li><li><a class="side-link" href="../fase-5/02-modelagem-relacional.html">2. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/03-normalizacao.html">3. Normalização</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subqueries.html">4. Joins e Subqueries</a></li><li><a class="side-link" href="../fase-5/05-indices-e-otimizacao-de-consultas.html">5. Índices e otimização de consultas</a></li><li><a class="side-link" href="../fase-5/06-transactions-e-acid.html">6. Transactions e ACID</a></li><li><a class="side-link" href="../fase-5/07-postgresql.html">7. PostgreSQL</a></li><li><a class="side-link active" href="../fase-5/08-jdbc.html">8. JDBC</a></li><li><a class="side-link" href="../fase-5/09-jpa.html">9. JPA</a></li><li><a class="side-link" href="../fase-5/10-hibernate.html">10. Hibernate</a></li><li><a class="side-link" href="../fase-5/11-spring-data-jpa.html">11. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/12-jpql-e-criteria-api.html">12. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/13-migrations-com-flyway-ou-liquibase.html">13. Migrations com Flyway ou Liquibase</a></li><li><a class="side-link" href="../fase-5/14-redis-para-cache.html">14. Redis para cache</a></li><li><a class="side-link" href="../fase-5/15-spring-cache-abstraction.html">15. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc">
+<header class="hero-doc"><p class="eyebrow">Fase 5 · Tópico 8 de 15</p><h1>JDBC</h1></header>
+<p><strong>JDBC</strong> (<em>Java Database Connectivity</em>) é a API padrão do Java para falar com bancos relacionais. É a base de <strong>tudo</strong>: JPA, Hibernate e Spring Data rodam em cima dele. Escrever JDBC à mão raramente é o objetivo hoje, mas entendê-lo explica o que o ORM esconde, resolve problemas de conexão e dá a base para consultas de alto desempenho.</p>
+<h2 id="como-funciona">Como funciona<a class="anchor" href="#como-funciona" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Sua aplicação → API JDBC (java.sql) → Driver (org.postgresql) → Rede/TCP → PostgreSQL</code></pre></div>
+<p>O <strong>driver</strong> implementa as interfaces padronizadas (<code>Connection</code>, <code>Statement</code>, <code>PreparedStatement</code>, <code>ResultSet</code>) para cada banco: trocar de banco é, em princípio, trocar o driver e a URL (o SQL específico ainda pode diferir).</p>
+<h2 id="o-ciclo-basico">O ciclo básico<a class="anchor" href="#o-ciclo-basico" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">String</span> <span class="hljs-variable">url</span> <span class="hljs-operator">=</span> <span class="hljs-string">&quot;jdbc:postgresql://localhost:5432/pedidos&quot;</span>;
+
+<span class="hljs-keyword">try</span> (<span class="hljs-type">Connection</span> <span class="hljs-variable">con</span> <span class="hljs-operator">=</span> DriverManager.getConnection(url, <span class="hljs-string">&quot;app&quot;</span>, <span class="hljs-string">&quot;app_dev&quot;</span>);
+     <span class="hljs-type">PreparedStatement</span> <span class="hljs-variable">ps</span> <span class="hljs-operator">=</span> con.prepareStatement(
+             <span class="hljs-string">&quot;SELECT id, nome, email FROM cliente WHERE email = ?&quot;</span>)) {
+
+    ps.setString(<span class="hljs-number">1</span>, <span class="hljs-string">&quot;ana@x.com&quot;</span>);                    <span class="hljs-comment">// parâmetro: nunca concatene!</span>
+
+    <span class="hljs-keyword">try</span> (<span class="hljs-type">ResultSet</span> <span class="hljs-variable">rs</span> <span class="hljs-operator">=</span> ps.executeQuery()) {
+        <span class="hljs-keyword">while</span> (rs.next()) {
+            <span class="hljs-type">long</span> <span class="hljs-variable">id</span> <span class="hljs-operator">=</span> rs.getLong(<span class="hljs-string">&quot;id&quot;</span>);
+            <span class="hljs-type">String</span> <span class="hljs-variable">nome</span> <span class="hljs-operator">=</span> rs.getString(<span class="hljs-string">&quot;nome&quot;</span>);
+            System.out.println(id + <span class="hljs-string">&quot; - &quot;</span> + nome);
+        }
+    }
+}   <span class="hljs-comment">// o try-with-resources fecha tudo (Fase 1), mesmo com exceção</span></code></pre></div>
+<p>Três interfaces de execução:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Método</th>
+<th>Uso</th>
+<th>Retorna</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>executeQuery()</code></td>
+<td><code>SELECT</code></td>
+<td><code>ResultSet</code></td>
+</tr>
+<tr>
+<td><code>executeUpdate()</code></td>
+<td><code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code>/DDL</td>
+<td>número de linhas afetadas</td>
+</tr>
+<tr>
+<td><code>execute()</code></td>
+<td>Genérico</td>
+<td><code>boolean</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="sql-injection-a-razao-de-existir-o-preparedstatement">SQL Injection: a razão de existir o <code>PreparedStatement</code><a class="anchor" href="#sql-injection-a-razao-de-existir-o-preparedstatement" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// ❌ VULNERÁVEL: concatenar entrada do usuário</span>
+<span class="hljs-type">String</span> <span class="hljs-variable">sql</span> <span class="hljs-operator">=</span> <span class="hljs-string">&quot;SELECT * FROM cliente WHERE email = &#x27;&quot;</span> + email + <span class="hljs-string">&quot;&#x27;&quot;</span>;
+<span class="hljs-comment">// se email = &quot;&#x27; OR &#x27;1&#x27;=&#x27;1&quot;  →  retorna TODOS os clientes</span>
+<span class="hljs-comment">// se email = &quot;&#x27;; DROP TABLE cliente; --&quot;  →  destrói dados</span>
+
+<span class="hljs-comment">// ✅ SEGURO: parâmetros vinculados</span>
+<span class="hljs-type">PreparedStatement</span> <span class="hljs-variable">ps</span> <span class="hljs-operator">=</span> con.prepareStatement(<span class="hljs-string">&quot;SELECT * FROM cliente WHERE email = ?&quot;</span>);
+ps.setString(<span class="hljs-number">1</span>, email);       <span class="hljs-comment">// o valor viaja separado do SQL: nunca é interpretado como código</span></code></pre></div>
+<p><strong>Regra inegociável:</strong> valores vindos de fora <strong>sempre</strong> por parâmetro (<code>?</code>). Isso também permite ao banco reaproveitar o plano de execução. Nomes de tabela/coluna não podem ser parâmetros: se precisar variá-los (ordenação dinâmica), valide contra uma <strong>lista permitida</strong> fixa.</p>
+<h2 id="inserindo-e-recuperando-a-chave-gerada">Inserindo e recuperando a chave gerada<a class="anchor" href="#inserindo-e-recuperando-a-chave-gerada" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">try</span> (<span class="hljs-type">PreparedStatement</span> <span class="hljs-variable">ps</span> <span class="hljs-operator">=</span> con.prepareStatement(
+        <span class="hljs-string">&quot;INSERT INTO cliente (nome, email) VALUES (?, ?)&quot;</span>,
+        Statement.RETURN_GENERATED_KEYS)) {
+    ps.setString(<span class="hljs-number">1</span>, nome);
+    ps.setString(<span class="hljs-number">2</span>, email);
+    ps.executeUpdate();
+    <span class="hljs-keyword">try</span> (<span class="hljs-type">ResultSet</span> <span class="hljs-variable">keys</span> <span class="hljs-operator">=</span> ps.getGeneratedKeys()) {
+        <span class="hljs-keyword">if</span> (keys.next()) <span class="hljs-keyword">return</span> keys.getLong(<span class="hljs-number">1</span>);
+    }
+}</code></pre></div>
+<h2 id="mapeando-tipos-java-sql">Mapeando tipos Java ↔ SQL<a class="anchor" href="#mapeando-tipos-java-sql" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>SQL</th>
+<th>Java moderno</th>
+<th>Observação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BIGINT</code></td>
+<td><code>long</code> / <code>Long</code></td>
+<td><code>rs.wasNull()</code> para nulos de tipos primitivos</td>
+</tr>
+<tr>
+<td><code>NUMERIC</code></td>
+<td><code>BigDecimal</code></td>
+<td><code>rs.getBigDecimal(...)</code></td>
+</tr>
+<tr>
+<td><code>TEXT</code> / <code>VARCHAR</code></td>
+<td><code>String</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>TIMESTAMPTZ</code></td>
+<td><code>OffsetDateTime</code> / <code>Instant</code></td>
+<td><code>rs.getObject(col, OffsetDateTime.class)</code> (use <code>java.time</code>, não <code>java.sql.Date</code>)</td>
+</tr>
+<tr>
+<td><code>DATE</code></td>
+<td><code>LocalDate</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>BOOLEAN</code></td>
+<td><code>boolean</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>UUID</code></td>
+<td><code>UUID</code></td>
+<td><code>rs.getObject(col, UUID.class)</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="transacoes-manuais-em-jdbc">Transações manuais em JDBC<a class="anchor" href="#transacoes-manuais-em-jdbc" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">try</span> (<span class="hljs-type">Connection</span> <span class="hljs-variable">con</span> <span class="hljs-operator">=</span> dataSource.getConnection()) {
+    con.setAutoCommit(<span class="hljs-literal">false</span>);                 <span class="hljs-comment">// inicia a transação</span>
+    <span class="hljs-keyword">try</span> {
+        debitar(con, <span class="hljs-number">1L</span>, valor);
+        creditar(con, <span class="hljs-number">2L</span>, valor);
+        con.commit();
+    } <span class="hljs-keyword">catch</span> (Exception e) {
+        con.rollback();                       <span class="hljs-comment">// desfaz tudo</span>
+        <span class="hljs-keyword">throw</span> e;
+    }
+}</code></pre></div>
+<p>O padrão do JDBC é <strong>autocommit ligado</strong>. Note que as duas operações recebem a <strong>mesma</strong> <code>Connection</code>: é isso que as coloca na mesma transação. Gerenciar isso à mão em toda a aplicação é o motivo do <code>@Transactional</code> existir.</p>
+<h2 id="batch-muitas-insercoes-de-uma-vez">Batch: muitas inserções de uma vez<a class="anchor" href="#batch-muitas-insercoes-de-uma-vez" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">try</span> (<span class="hljs-type">PreparedStatement</span> <span class="hljs-variable">ps</span> <span class="hljs-operator">=</span> con.prepareStatement(<span class="hljs-string">&quot;INSERT INTO produto (nome, preco) VALUES (?, ?)&quot;</span>)) {
+    <span class="hljs-keyword">for</span> (Produto p : produtos) {
+        ps.setString(<span class="hljs-number">1</span>, p.nome());
+        ps.setBigDecimal(<span class="hljs-number">2</span>, p.preco());
+        ps.addBatch();
+    }
+    ps.executeBatch();        <span class="hljs-comment">// uma viagem de rede em vez de milhares</span>
+}</code></pre></div>
+<p>No driver do Postgres, a propriedade <code>reWriteBatchedInserts=true</code> na URL acelera ainda mais (confira na documentação do driver).</p>
+<h2 id="pool-de-conexoes-datasource-e-hikaricp">Pool de conexões: DataSource e HikariCP<a class="anchor" href="#pool-de-conexoes-datasource-e-hikaricp" aria-label="Link para esta seção">#</a></h2>
+<p>Abrir uma conexão é <strong>caro</strong> (TCP, autenticação, processo no servidor). Por isso aplicações usam um <strong>pool</strong>: um conjunto de conexões abertas, emprestadas e devolvidas. O padrão do Spring Boot é o <strong>HikariCP</strong>.</p>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">datasource:</span>
+    <span class="hljs-attr">hikari:</span>
+      <span class="hljs-attr">maximum-pool-size:</span> <span class="hljs-number">10</span>          <span class="hljs-comment"># não aumente &quot;na fé&quot;; veja abaixo</span>
+      <span class="hljs-attr">minimum-idle:</span> <span class="hljs-number">2</span>
+      <span class="hljs-attr">connection-timeout:</span> <span class="hljs-number">3000</span>       <span class="hljs-comment"># ms esperando uma conexão livre</span>
+      <span class="hljs-attr">max-lifetime:</span> <span class="hljs-number">1800000</span>          <span class="hljs-comment"># recicla conexões (antes dos limites de rede/banco)</span></code></pre></div>
+<p><strong>Pool maior NÃO é melhor.</strong> O banco tem núcleos e disco limitados; centenas de conexões ativas disputam recursos e pioram tudo. Pools pequenos (dezenas, no máximo) costumam vencer. Some o total de <strong>todas as instâncias</strong> da aplicação e compare ao <code>max_connections</code> do Postgres. Sintoma clássico de pool esgotado: requisições travadas e <code>Connection is not available, request timed out</code>, geralmente causado por <strong>vazamento</strong> (conexão não devolvida) ou por transações longas.</p>
+<p>Com threads virtuais (Fase 2), as threads sobram, mas o pool continua sendo o gargalo: dimensione o pool pelo banco, não pelo número de requisições.</p>
+<h2 id="jdbctemplate-jdbc-sem-a-cerimonia"><code>JdbcTemplate</code>: JDBC sem a cerimônia<a class="anchor" href="#jdbctemplate-jdbc-sem-a-cerimonia" aria-label="Link para esta seção">#</a></h2>
+<p>O Spring oferece <code>JdbcTemplate</code> (e <code>JdbcClient</code>, em versões recentes) que cuida de abrir/fechar recursos e traduz exceções:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Repository</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ClienteJdbcRepository</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> JdbcClient jdbc;
+    ClienteJdbcRepository(JdbcClient jdbc) { <span class="hljs-built_in">this</span>.jdbc = jdbc; }
+
+    <span class="hljs-type">Optional</span>&lt;Cliente&gt; <span class="hljs-title function_">buscarPorEmail</span><span class="hljs-params">(String email)</span> {
+        <span class="hljs-keyword">return</span> jdbc.sql(<span class="hljs-string">&quot;SELECT id, nome, email FROM cliente WHERE email = :email&quot;</span>)
+                   .param(<span class="hljs-string">&quot;email&quot;</span>, email)
+                   .query((rs, n) -&gt; <span class="hljs-keyword">new</span> <span class="hljs-title class_">Cliente</span>(rs.getLong(<span class="hljs-string">&quot;id&quot;</span>), rs.getString(<span class="hljs-string">&quot;nome&quot;</span>), rs.getString(<span class="hljs-string">&quot;email&quot;</span>)))
+                   .optional();
+    }
+}</code></pre></div>
+<p>(<code>JdbcClient</code> existe a partir do Spring 6.1; confira na sua versão.) É uma excelente opção para <strong>consultas de relatório</strong> e SQL complexo dentro de um projeto que, no resto, usa JPA.</p>
+<h2 id="limitacoes-do-jdbc-puro-o-que-o-orm-resolve">Limitações do JDBC puro (o que o ORM resolve)<a class="anchor" href="#limitacoes-do-jdbc-puro-o-que-o-orm-resolve" aria-label="Link para esta seção">#</a></h2>
+<ul>
+<li>Mapeamento manual <code>ResultSet</code> → objeto, linha a linha.</li>
+<li>SQL em <code>String</code> (sem checagem na compilação).</li>
+<li>Relacionamentos (<code>pedido</code> + <code>itens</code>) montados à mão.</li>
+<li>Gerenciamento manual de transações e recursos.</li>
+<li>Código repetitivo para CRUD.</li>
+</ul>
+<h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
+<ul>
+<li>Concatenar entrada do usuário no SQL (<strong>SQL Injection</strong>).</li>
+<li>Não fechar <code>Connection</code>/<code>ResultSet</code> (vazamento; use <em>try-with-resources</em>).</li>
+<li>Abrir uma conexão por requisição sem pool.</li>
+<li>Pool gigante &quot;para escalar&quot;.</li>
+<li>Usar <code>java.util.Date</code> / <code>java.sql.Date</code> em vez de <code>java.time</code>.</li>
+<li>Ler milhões de linhas para a memória sem <em>streaming</em> (<code>setFetchSize</code>).</li>
+<li>Misturar duas conexões numa operação que deveria ser transacional.</li>
+</ul>
+<h2 id="exercicios">Exercícios<a class="anchor" href="#exercicios" aria-label="Link para esta seção">#</a></h2>
+<ol>
+<li>Escreva um CRUD completo de <code>cliente</code> em JDBC puro (sem Spring), com <em>try-with-resources</em>.</li>
+<li>Demonstre a SQL Injection com uma consulta concatenada, depois corrija com <code>PreparedStatement</code>.</li>
+<li>Faça a transferência bancária com <code>commit</code>/<code>rollback</code> e force uma falha no meio.</li>
+<li>Insira 100 mil produtos de duas formas (um a um e em <em>batch</em>) e compare os tempos.</li>
+<li>Configure o HikariCP com <code>maximum-pool-size: 2</code>, dispare 10 requisições lentas e observe o <em>timeout</em>.</li>
+<li>Reescreva o CRUD com <code>JdbcClient</code> e compare o tamanho do código.</li>
+</ol>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-5.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/07-postgresql.html"><span>Anterior</span><strong>7. PostgreSQL</strong></a><a class="next" href="../fase-5/09-jpa.html"><span>Próxima</span><strong>9. JPA</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#como-funciona">Como funciona</a></li><li class="l2"><a href="#o-ciclo-basico">O ciclo básico</a></li><li class="l2"><a href="#sql-injection-a-razao-de-existir-o-preparedstatement">SQL Injection: a razão de existir o PreparedStatement</a></li><li class="l2"><a href="#inserindo-e-recuperando-a-chave-gerada">Inserindo e recuperando a chave gerada</a></li><li class="l2"><a href="#mapeando-tipos-java-sql">Mapeando tipos Java ↔ SQL</a></li><li class="l2"><a href="#transacoes-manuais-em-jdbc">Transações manuais em JDBC</a></li><li class="l2"><a href="#batch-muitas-insercoes-de-uma-vez">Batch: muitas inserções de uma vez</a></li><li class="l2"><a href="#pool-de-conexoes-datasource-e-hikaricp">Pool de conexões: DataSource e HikariCP</a></li><li class="l2"><a href="#jdbctemplate-jdbc-sem-a-cerimonia">JdbcTemplate: JDBC sem a cerimônia</a></li><li class="l2"><a href="#limitacoes-do-jdbc-puro-o-que-o-orm-resolve">Limitações do JDBC puro (o que o ORM resolve)</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

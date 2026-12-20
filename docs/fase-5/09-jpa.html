@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JPA · Spring Boot Estudos</title>
+<meta name="description" content="A JPA (Jakarta Persistence API, antes &quot;Java Persistence API&quot;) é a especificação padrão de mapeamento objeto-relacional (ORM): ela define as anotações e as interfaces para tratar li">
+<meta property="og:title" content="JPA · Spring Boot Estudos">
+<meta property="og:description" content="A JPA (Jakarta Persistence API, antes &quot;Java Persistence API&quot;) é a especificação padrão de mapeamento objeto-relacional (ORM): ela define as anotações e as interfaces para tratar li">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e0234e'/%3E%3Cpath d='M9 22c8 2 14-2 14-11-6 1-10 4-10 8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="26" height="26"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M9 22c8 2 14-2 14-11-6 1-10 4-10 8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-spring-core.html">1. Spring Core</a></li><li><a class="side-link" href="../fase-4/02-spring-beans.html">2. Spring Beans</a></li><li><a class="side-link" href="../fase-4/03-spring-boot.html">3. Spring Boot</a></li><li><a class="side-link" href="../fase-4/04-spring-mvc.html">4. Spring MVC</a></li><li><a class="side-link" href="../fase-4/05-spring-web.html">5. Spring Web</a></li><li><a class="side-link" href="../fase-4/06-spring-validation.html">6. Spring Validation</a></li><li><a class="side-link" href="../fase-4/07-spring-profiles.html">7. Spring Profiles</a></li><li><a class="side-link" href="../fase-4/08-spring-configuration.html">8. Spring Configuration</a></li><li><a class="side-link" href="../fase-4/09-spring-actuator.html">9. Spring Actuator</a></li><li><a class="side-link" href="../fase-4/10-spring-events.html">10. Spring Events</a></li><li><a class="side-link" href="../fase-4/11-spring-aop.html">11. Spring AOP</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-sql-avancado.html">1. SQL avançado</a></li><li><a class="side-link" href="../fase-5/02-modelagem-relacional.html">2. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/03-normalizacao.html">3. Normalização</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subqueries.html">4. Joins e Subqueries</a></li><li><a class="side-link" href="../fase-5/05-indices-e-otimizacao-de-consultas.html">5. Índices e otimização de consultas</a></li><li><a class="side-link" href="../fase-5/06-transactions-e-acid.html">6. Transactions e ACID</a></li><li><a class="side-link" href="../fase-5/07-postgresql.html">7. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/08-jdbc.html">8. JDBC</a></li><li><a class="side-link active" href="../fase-5/09-jpa.html">9. JPA</a></li><li><a class="side-link" href="../fase-5/10-hibernate.html">10. Hibernate</a></li><li><a class="side-link" href="../fase-5/11-spring-data-jpa.html">11. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/12-jpql-e-criteria-api.html">12. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/13-migrations-com-flyway-ou-liquibase.html">13. Migrations com Flyway ou Liquibase</a></li><li><a class="side-link" href="../fase-5/14-redis-para-cache.html">14. Redis para cache</a></li><li><a class="side-link" href="../fase-5/15-spring-cache-abstraction.html">15. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc">
+<header class="hero-doc"><p class="eyebrow">Fase 5 · Tópico 9 de 15</p><h1>JPA</h1></header>
+<p>A <strong>JPA</strong> (<em>Jakarta Persistence API</em>, antes &quot;Java Persistence API&quot;) é a <strong>especificação</strong> padrão de mapeamento objeto-relacional (ORM): ela define as anotações e as interfaces para tratar linhas de tabelas como objetos Java. Importante: JPA é um <strong>contrato</strong>; o Hibernate (próximo tópico) é quem o implementa.</p>
+<h2 id="a-ideia-e-o-custo-dela">A ideia e o custo dela<a class="anchor" href="#a-ideia-e-o-custo-dela" aria-label="Link para esta seção">#</a></h2>
+<p>O ORM resolve o <strong>descompasso objeto-relacional</strong>: objetos têm herança e referências; tabelas têm chaves e joins. Em troca, você abre mão de parte do controle do SQL. A regra para não se arrepender: <strong>conheça o SQL que o JPA gera</strong>.</p>
+<h2 id="pacotes">Pacotes<a class="anchor" href="#pacotes" aria-label="Link para esta seção">#</a></h2>
+<p>Desde a Jakarta EE 9 (Spring Boot 3 em diante), os imports são <code>jakarta.persistence.*</code> (antes, <code>javax.persistence.*</code>).</p>
+<h2 id="a-entidade-basica">A entidade básica<a class="anchor" href="#a-entidade-basica" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@Table(name = &quot;cliente&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Cliente</span> {
+
+    <span class="hljs-meta">@Id</span>
+    <span class="hljs-meta">@GeneratedValue(strategy = GenerationType.IDENTITY)</span>
+    <span class="hljs-keyword">private</span> Long id;
+
+    <span class="hljs-meta">@Column(nullable = false)</span>
+    <span class="hljs-keyword">private</span> String nome;
+
+    <span class="hljs-meta">@Column(nullable = false, unique = true)</span>
+    <span class="hljs-keyword">private</span> String email;
+
+    <span class="hljs-meta">@Column(name = &quot;criado_em&quot;, nullable = false, updatable = false)</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-type">OffsetDateTime</span> <span class="hljs-variable">criadoEm</span> <span class="hljs-operator">=</span> OffsetDateTime.now();
+
+    <span class="hljs-meta">@Version</span>
+    <span class="hljs-keyword">private</span> Long versao;              <span class="hljs-comment">// lock otimista automático (tópico 6)</span>
+
+    <span class="hljs-type">protected</span> <span class="hljs-title function_">Cliente</span><span class="hljs-params">()</span> {}            <span class="hljs-comment">// exigido pelo JPA (construtor sem argumentos)</span>
+
+    <span class="hljs-type">public</span> <span class="hljs-title function_">Cliente</span><span class="hljs-params">(String nome, String email)</span> {
+        <span class="hljs-built_in">this</span>.nome = nome;
+        <span class="hljs-built_in">this</span>.email = email;
+    }
+    <span class="hljs-comment">// getters; setters apenas onde fizer sentido para o domínio</span>
+}</code></pre></div>
+<p>Regras da entidade: classe <strong>não <code>final</code></strong>, com construtor sem argumentos (pode ser <code>protected</code>), campo <code>@Id</code>. <strong>Records não servem como entidades</strong> (são imutáveis e finais); use-os para DTOs.</p>
+<h2 id="estrategias-de-geracao-de-id">Estratégias de geração de id<a class="anchor" href="#estrategias-de-geracao-de-id" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Estratégia</th>
+<th>Como funciona</th>
+<th>Quando</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>IDENTITY</code></td>
+<td>Coluna <code>IDENTITY</code>/<code>SERIAL</code> do banco; o id volta após o <code>INSERT</code></td>
+<td>Simples, comum; <strong>desativa o batch de inserts</strong> do Hibernate</td>
+</tr>
+<tr>
+<td><code>SEQUENCE</code></td>
+<td>Pede ids a uma <em>sequence</em> antes de inserir</td>
+<td><strong>Melhor para volume</strong> (permite agrupar inserts)</td>
+</tr>
+<tr>
+<td><code>UUID</code></td>
+<td>Gerado na aplicação (<code>@GeneratedValue</code> com <code>UUID</code> ou <code>@UuidGenerator</code>)</td>
+<td>Ids não sequenciais, geração distribuída</td>
+</tr>
+<tr>
+<td><code>AUTO</code></td>
+<td>Deixa o provedor decidir</td>
+<td>Evite: o comportamento varia</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="mapeando-tipos">Mapeando tipos<a class="anchor" href="#mapeando-tipos" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Enumerated(EnumType.STRING)</span>      <span class="hljs-comment">// NUNCA ORDINAL: reordenar o enum corrompe os dados</span>
+<span class="hljs-keyword">private</span> StatusPedido status;
+
+<span class="hljs-meta">@Column(precision = 12, scale = 2)</span>
+<span class="hljs-keyword">private</span> BigDecimal total;
+
+<span class="hljs-meta">@Lob</span> <span class="hljs-meta">@Basic(fetch = FetchType.LAZY)</span> <span class="hljs-comment">// textos/binários grandes</span>
+<span class="hljs-keyword">private</span> String observacoes;
+
+<span class="hljs-meta">@Convert(converter = CpfConverter.class)</span>   <span class="hljs-comment">// objeto de valor ↔ coluna</span>
+<span class="hljs-keyword">private</span> Cpf cpf;
+
+<span class="hljs-meta">@Embedded</span>                           <span class="hljs-comment">// value object sem tabela própria</span>
+<span class="hljs-keyword">private</span> Endereco endereco;
+
+<span class="hljs-meta">@Embeddable</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">Endereco</span><span class="hljs-params">(String rua, String cidade, String cep)</span> {}   <span class="hljs-comment">// records podem ser @Embeddable em versões recentes do Hibernate; confira</span></code></pre></div>
+<h2 id="relacionamentos">Relacionamentos<a class="anchor" href="#relacionamentos" aria-label="Link para esta seção">#</a></h2>
+<p><strong><code>@ManyToOne</code> (N:1): o lado da FK.</strong> O mais comum e o mais barato.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Pedido</span> {
+    <span class="hljs-meta">@Id</span> <span class="hljs-meta">@GeneratedValue(strategy = GenerationType.IDENTITY)</span> <span class="hljs-keyword">private</span> Long id;
+
+    <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY, optional = false)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;cliente_id&quot;)</span>
+    <span class="hljs-keyword">private</span> Cliente cliente;
+
+    <span class="hljs-meta">@OneToMany(mappedBy = &quot;pedido&quot;, cascade = CascadeType.ALL, orphanRemoval = true)</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-type">List</span>&lt;ItemPedido&gt; <span class="hljs-variable">itens</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;&gt;();
+
+    <span class="hljs-comment">// método auxiliar mantém os DOIS lados sincronizados</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">adicionarItem</span><span class="hljs-params">(ItemPedido item)</span> {
+        itens.add(item);
+        item.setPedido(<span class="hljs-built_in">this</span>);
+    }
+}
+
+<span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ItemPedido</span> {
+    <span class="hljs-meta">@Id</span> <span class="hljs-meta">@GeneratedValue(strategy = GenerationType.IDENTITY)</span> <span class="hljs-keyword">private</span> Long id;
+
+    <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY, optional = false)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;pedido_id&quot;)</span>
+    <span class="hljs-keyword">private</span> Pedido pedido;                <span class="hljs-comment">// lado DONO da relação (tem a FK)</span>
+
+    <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY, optional = false)</span>
+    <span class="hljs-keyword">private</span> Produto produto;
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">int</span> quantidade;
+    <span class="hljs-keyword">private</span> BigDecimal precoUnit;
+}</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Conceito</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Lado dono</strong> (<em>owning side</em>)</td>
+<td>O lado que tem a FK (<code>ItemPedido.pedido</code>). É ele que o JPA grava</td>
+</tr>
+<tr>
+<td><strong><code>mappedBy</code></strong></td>
+<td>No lado inverso (<code>Pedido.itens</code>), aponta o campo dono: <strong>não cria coluna</strong></td>
+</tr>
+<tr>
+<td><strong><code>cascade</code></strong></td>
+<td>Propaga operações (<code>PERSIST</code>, <code>REMOVE</code>, <code>ALL</code>) do pai ao filho</td>
+</tr>
+<tr>
+<td><strong><code>orphanRemoval</code></strong></td>
+<td>Remove o filho tirado da coleção</td>
+</tr>
+<tr>
+<td><strong><code>fetch</code></strong></td>
+<td><code>LAZY</code> (carrega sob demanda) ou <code>EAGER</code> (sempre carrega)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Regras de ouro dos relacionamentos:</strong></p>
+<ol>
+<li><strong><code>LAZY</code> em tudo</strong> (<code>@ManyToOne</code> e <code>@OneToOne</code> vêm <code>EAGER</code> por padrão, e isso causa muitos problemas). Carregue o que precisa por consulta (JOIN FETCH, entity graph).</li>
+<li>Prefira <strong>unidirecional</strong> (<code>@ManyToOne</code> apenas no filho) quando não precisar navegar nos dois sentidos; menos coisa para manter sincronizada.</li>
+<li><code>cascade</code> e <code>orphanRemoval</code> só para <strong>agregados</strong> (pedido → itens), nunca entre entidades independentes (cliente → pedidos).</li>
+<li>Mantenha os dois lados sincronizados com métodos auxiliares.</li>
+</ol>
+<p><strong><code>@ManyToMany</code></strong>: evite o direto; modele a <strong>tabela de associação como entidade</strong> (<code>ItemPedido</code>), porque ela quase sempre ganha atributos (quantidade, preço).</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// útil apenas quando a tabela de junção não tem atributos (tags, papéis)</span>
+<span class="hljs-meta">@ManyToMany</span>
+<span class="hljs-meta">@JoinTable(name = &quot;usuario_papel&quot;,
+           joinColumns = @JoinColumn(name = &quot;usuario_id&quot;),
+           inverseJoinColumns = @JoinColumn(name = &quot;papel_id&quot;))</span>
+<span class="hljs-keyword">private</span> <span class="hljs-type">Set</span>&lt;Papel&gt; <span class="hljs-variable">papeis</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">HashSet</span>&lt;&gt;();     <span class="hljs-comment">// Set, não List, evita deletes e reinserts desnecessários</span></code></pre></div>
+<h2 id="chave-composta">Chave composta<a class="anchor" href="#chave-composta" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Embeddable</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ItemId</span><span class="hljs-params">(Long pedidoId, Long produtoId)</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">Serializable</span> {}
+
+<span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ItemPedido</span> {
+    <span class="hljs-meta">@EmbeddedId</span> <span class="hljs-keyword">private</span> ItemId id;
+    ...
+}</code></pre></div>
+<p>Na prática, uma <strong>PK substituta</strong> (<code>id</code> próprio) com <code>UNIQUE (pedido_id, produto_id)</code> simplifica bastante.</p>
+<h2 id="heranca">Herança<a class="anchor" href="#heranca" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Estratégia</th>
+<th>Resultado</th>
+<th>Observação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SINGLE_TABLE</code></td>
+<td>Uma tabela para a hierarquia, com coluna discriminadora</td>
+<td>Rápida; colunas anuláveis</td>
+</tr>
+<tr>
+<td><code>JOINED</code></td>
+<td>Uma tabela por classe, ligadas por join</td>
+<td>Normalizada; mais joins</td>
+</tr>
+<tr>
+<td><code>TABLE_PER_CLASS</code></td>
+<td>Uma tabela por classe concreta</td>
+<td>Evite</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use herança de entidades com parcimônia; <strong>composição</strong> costuma ser mais simples (Fase 1).</p>
+<h2 id="equals-e-hashcode-em-entidades"><code>equals</code> e <code>hashCode</code> em entidades<a class="anchor" href="#equals-e-hashcode-em-entidades" aria-label="Link para esta seção">#</a></h2>
+<p>Armadilha frequente: baseie a igualdade em um identificador estável (chave natural, ou <code>id</code> com cuidado de que é <code>null</code> antes de persistir), nunca em todos os campos nem em coleções. Uma fórmula segura é comparar pelo <code>id</code> quando não nulo e devolver um <code>hashCode</code> constante (<code>getClass().hashCode()</code>). Evite <code>@Data</code> do Lombok em entidades: gera <code>toString</code>/<code>equals</code> que percorrem relacionamentos e disparam carregamentos ou ciclos infinitos.</p>
+<h2 id="auditoria-automatica">Auditoria automática<a class="anchor" href="#auditoria-automatica" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@EntityListeners(AuditingEntityListener.class)</span>
+<span class="hljs-meta">@MappedSuperclass</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">abstract</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Auditavel</span> {
+    <span class="hljs-meta">@CreatedDate</span>  <span class="hljs-meta">@Column(updatable = false)</span> <span class="hljs-keyword">private</span> Instant criadoEm;
+    <span class="hljs-meta">@LastModifiedDate</span>                           <span class="hljs-keyword">private</span> Instant atualizadoEm;
+}
+<span class="hljs-comment">// habilite com @EnableJpaAuditing numa classe @Configuration</span></code></pre></div>
+<h2 id="entidade-nao-e-dto">Entidade não é DTO<a class="anchor" href="#entidade-nao-e-dto" aria-label="Link para esta seção">#</a></h2>
+<p>Não devolva entidades na API REST: vazam campos, disparam carregamento preguiçoso fora da transação (<code>LazyInitializationException</code>) e acoplam o contrato ao banco. Converta para <strong>records</strong> (Fase 3), de preferência já na consulta (projeções, tópico 11).</p>
+<h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
+<ul>
+<li>Deixar <code>@ManyToOne</code> e <code>@OneToOne</code> como <code>EAGER</code>.</li>
+<li><code>@Enumerated(ORDINAL)</code>.</li>
+<li><code>@OneToMany</code> bidirecional sem manter os dois lados sincronizados (ou sem <code>mappedBy</code>, que gera uma tabela de junção inesperada).</li>
+<li><code>cascade = ALL</code> em relacionamentos entre entidades independentes.</li>
+<li>Usar <code>List</code> em <code>@ManyToMany</code> (reinserções em massa).</li>
+<li><code>@Data</code> do Lombok em entidades; <code>equals/hashCode</code> por todos os campos.</li>
+<li>Expor entidades diretamente nos controllers.</li>
+<li>Entidade sem construtor padrão ou marcada <code>final</code>.</li>
+</ul>
+<h2 id="exercicios">Exercícios<a class="anchor" href="#exercicios" aria-label="Link para esta seção">#</a></h2>
+<ol>
+<li>Mapeie <code>Cliente</code>, <code>Produto</code>, <code>Pedido</code> e <code>ItemPedido</code> com os relacionamentos corretos e <code>LAZY</code>.</li>
+<li>Troque <code>IDENTITY</code> por <code>SEQUENCE</code> e observe a diferença nos logs do SQL.</li>
+<li>Remova o método auxiliar <code>adicionarItem</code> e mostre o que fica inconsistente.</li>
+<li>Reproduza <code>LazyInitializationException</code> lendo uma coleção fora da transação e depois corrija de duas formas.</li>
+<li>Troque <code>EnumType.STRING</code> por <code>ORDINAL</code>, reordene o enum e veja o desastre (em ambiente de teste).</li>
+<li>Mapeie <code>Endereco</code> como <code>@Embeddable</code> e confira as colunas geradas.</li>
+</ol>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-5.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/08-jdbc.html"><span>Anterior</span><strong>8. JDBC</strong></a><a class="next" href="../fase-5/10-hibernate.html"><span>Próxima</span><strong>10. Hibernate</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#a-ideia-e-o-custo-dela">A ideia e o custo dela</a></li><li class="l2"><a href="#pacotes">Pacotes</a></li><li class="l2"><a href="#a-entidade-basica">A entidade básica</a></li><li class="l2"><a href="#estrategias-de-geracao-de-id">Estratégias de geração de id</a></li><li class="l2"><a href="#mapeando-tipos">Mapeando tipos</a></li><li class="l2"><a href="#relacionamentos">Relacionamentos</a></li><li class="l2"><a href="#chave-composta">Chave composta</a></li><li class="l2"><a href="#heranca">Herança</a></li><li class="l2"><a href="#equals-e-hashcode-em-entidades">equals e hashCode em entidades</a></li><li class="l2"><a href="#auditoria-automatica">Auditoria automática</a></li><li class="l2"><a href="#entidade-nao-e-dto">Entidade não é DTO</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

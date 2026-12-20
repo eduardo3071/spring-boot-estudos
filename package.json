@@ -1,0 +1,24 @@
+{
+  "name": "spring-boot-estudos",
+  "version": "1.0.0",
+  "description": "Site de estudos: Spring Boot, Fases 4 a 6",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "npx --yes http-server docs -p 8080 -c-1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eduardo3071/spring-boot-estudos.git"
+  },
+  "bugs": {
+    "url": "https://github.com/eduardo3071/spring-boot-estudos/issues"
+  },
+  "homepage": "https://github.com/eduardo3071/spring-boot-estudos#readme",
+  "dependencies": {
+    "highlight.js": "^11.13.0",
+    "markdown-it": "^15.1.1",
+    "markdown-it-task-lists": "^2.1.1"
+  },
+  "private": true,
+  "type": "module"
+}

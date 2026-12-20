@@ -1,0 +1,46 @@
+# Spring Boot Estudos
+
+Site de estudos em português sobre **Spring Boot**, cobrindo as **Fases 4 a 6** da trilha Java Backend:
+
+| Fase | Tema | Tópicos |
+| --- | --- | --- |
+| 4 | Spring Framework e Spring Boot | 11 |
+| 5 | Banco de dados e persistência | 15 |
+| 6 | Segurança de aplicações | 11 |
+
+Cada tópico traz conceito, código, tabelas, erros comuns e exercícios. Cada fase termina com um **projeto integrador** e um **checklist de domínio** (as marcações ficam salvas no navegador).
+
+O layout segue o padrão de documentações técnicas: menu lateral por fase, índice "Nesta página", blocos de código com botão de copiar, busca (`Ctrl K` ou `/`), tema claro/escuro e navegação anterior/próxima.
+
+> **Aviso:** o texto foi escrito sem compilar nem executar os exemplos. Nomes de *starters*, propriedades e APIs do Spring Boot 4 podem mudar; confira na [documentação oficial](https://docs.spring.io/spring-boot/) e no [Spring Initializr](https://start.spring.io).
+
+## Estrutura
+
+```text
+content/            texto-fonte em Markdown (um arquivo por fase)
+site/assets/        CSS e JavaScript do site
+build.mjs           gerador estático (Node.js)
+docs/               site gerado (publicado pelo GitHub Pages)
+```
+
+## Rodando localmente
+
+Requer Node.js 20 ou superior.
+
+```bash
+npm install
+npm run build      # gera a pasta docs/
+npm run serve      # abre em http://localhost:8080
+```
+
+## Editando o conteúdo
+
+1. Altere o Markdown em `content/fase-N.md`. Cada título `## ` vira uma página.
+2. Rode `npm run build` e confira em `docs/`.
+3. Faça o commit incluindo a pasta `docs/`.
+
+Convenções do Markdown: títulos de tópico no formato `## N. Título: subtítulo` (o texto antes dos dois pontos vira o nome no menu), `###` e `####` para subseções, blocos de código com linguagem (`java`, `sql`, `yaml`, `bash`, `xml`, `json`, `properties`, `text`) e `- [ ]` para itens de checklist.
+
+## Publicação
+
+O site é estático. No GitHub: **Settings → Pages → Deploy from a branch → `main` → `/docs`**.

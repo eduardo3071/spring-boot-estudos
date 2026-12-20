@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spring Cache Abstraction · Spring Boot Estudos</title>
+<meta name="description" content="No tópico anterior você fez cache à mão com RedisTemplate. Funciona, mas espalha lógica de cache por todo o código de negócio. A Spring Cache Abstraction resolve isso: você anota o">
+<meta property="og:title" content="Spring Cache Abstraction · Spring Boot Estudos">
+<meta property="og:description" content="No tópico anterior você fez cache à mão com RedisTemplate. Funciona, mas espalha lógica de cache por todo o código de negócio. A Spring Cache Abstraction resolve isso: você anota o">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e0234e'/%3E%3Cpath d='M9 22c8 2 14-2 14-11-6 1-10 4-10 8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="26" height="26"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M9 22c8 2 14-2 14-11-6 1-10 4-10 8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-spring-core.html">1. Spring Core</a></li><li><a class="side-link" href="../fase-4/02-spring-beans.html">2. Spring Beans</a></li><li><a class="side-link" href="../fase-4/03-spring-boot.html">3. Spring Boot</a></li><li><a class="side-link" href="../fase-4/04-spring-mvc.html">4. Spring MVC</a></li><li><a class="side-link" href="../fase-4/05-spring-web.html">5. Spring Web</a></li><li><a class="side-link" href="../fase-4/06-spring-validation.html">6. Spring Validation</a></li><li><a class="side-link" href="../fase-4/07-spring-profiles.html">7. Spring Profiles</a></li><li><a class="side-link" href="../fase-4/08-spring-configuration.html">8. Spring Configuration</a></li><li><a class="side-link" href="../fase-4/09-spring-actuator.html">9. Spring Actuator</a></li><li><a class="side-link" href="../fase-4/10-spring-events.html">10. Spring Events</a></li><li><a class="side-link" href="../fase-4/11-spring-aop.html">11. Spring AOP</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-sql-avancado.html">1. SQL avançado</a></li><li><a class="side-link" href="../fase-5/02-modelagem-relacional.html">2. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/03-normalizacao.html">3. Normalização</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subqueries.html">4. Joins e Subqueries</a></li><li><a class="side-link" href="../fase-5/05-indices-e-otimizacao-de-consultas.html">5. Índices e otimização de consultas</a></li><li><a class="side-link" href="../fase-5/06-transactions-e-acid.html">6. Transactions e ACID</a></li><li><a class="side-link" href="../fase-5/07-postgresql.html">7. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/08-jdbc.html">8. JDBC</a></li><li><a class="side-link" href="../fase-5/09-jpa.html">9. JPA</a></li><li><a class="side-link" href="../fase-5/10-hibernate.html">10. Hibernate</a></li><li><a class="side-link" href="../fase-5/11-spring-data-jpa.html">11. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/12-jpql-e-criteria-api.html">12. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/13-migrations-com-flyway-ou-liquibase.html">13. Migrations com Flyway ou Liquibase</a></li><li><a class="side-link" href="../fase-5/14-redis-para-cache.html">14. Redis para cache</a></li><li><a class="side-link active" href="../fase-5/15-spring-cache-abstraction.html">15. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc">
+<header class="hero-doc"><p class="eyebrow">Fase 5 · Tópico 15 de 15</p><h1>Spring Cache Abstraction</h1></header>
+<p>No tópico anterior você fez cache à mão com <code>RedisTemplate</code>. Funciona, mas espalha lógica de cache por todo o código de negócio. A <strong>Spring Cache Abstraction</strong> resolve isso: você <strong>anota</strong> os métodos e o Spring cuida de consultar, preencher e invalidar o cache, via <strong>proxy AOP</strong> (Fase 4). O mesmo código funciona com Redis, Caffeine ou outro provedor, trocando só a configuração.</p>
+<h2 id="habilitando">Habilitando<a class="anchor" href="#habilitando" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@SpringBootApplication</span>
+<span class="hljs-meta">@EnableCaching</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidosApplication</span> { ... }</code></pre></div>
+<p>Dependência <code>spring-boot-starter-cache</code> (e o provedor: Redis, ou Caffeine para cache local em memória da própria JVM). Sem provedor configurado, o Spring usa um mapa simples em memória, apenas para testes.</p>
+<h2 id="as-anotacoes">As anotações<a class="anchor" href="#as-anotacoes" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Anotação</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@Cacheable</code></td>
+<td>Antes de executar, consulta o cache; no <em>hit</em> <strong>não executa o método</strong>; no <em>miss</em> executa e guarda o retorno</td>
+</tr>
+<tr>
+<td><code>@CachePut</code></td>
+<td><strong>Sempre</strong> executa e atualiza o cache com o retorno</td>
+</tr>
+<tr>
+<td><code>@CacheEvict</code></td>
+<td>Remove entradas do cache</td>
+</tr>
+<tr>
+<td><code>@Caching</code></td>
+<td>Combina várias operações de cache num método</td>
+</tr>
+<tr>
+<td><code>@CacheConfig</code></td>
+<td>Valores comuns da classe (nome do cache)</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-meta">@CacheConfig(cacheNames = &quot;produtos&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ProdutoRepository repo;
+    <span class="hljs-type">public</span> <span class="hljs-title function_">ProdutoService</span><span class="hljs-params">(ProdutoRepository repo)</span> { <span class="hljs-built_in">this</span>.repo = repo; }
+
+    <span class="hljs-meta">@Cacheable(key = &quot;#id&quot;)</span>                          <span class="hljs-comment">// chave: o argumento id</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">ProdutoResponse</span> <span class="hljs-title function_">buscar</span><span class="hljs-params">(Long id)</span> {
+        <span class="hljs-keyword">return</span> repo.findById(id).map(ProdutoResponse::de).orElseThrow(() -&gt; <span class="hljs-keyword">new</span> <span class="hljs-title class_">NaoEncontrado</span>(id));
+    }
+
+    <span class="hljs-meta">@CachePut(key = &quot;#result.id()&quot;)</span>                 <span class="hljs-comment">// atualiza o cache com o novo estado</span>
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">ProdutoResponse</span> <span class="hljs-title function_">atualizar</span><span class="hljs-params">(Long id, AtualizarProduto dto)</span> { ... }
+
+    <span class="hljs-meta">@CacheEvict(key = &quot;#id&quot;)</span>                        <span class="hljs-comment">// remove do cache ao excluir</span>
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">remover</span><span class="hljs-params">(Long id)</span> { repo.deleteById(id); }
+
+    <span class="hljs-meta">@CacheEvict(allEntries = true)</span>                  <span class="hljs-comment">// esvazia o cache inteiro</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">limparTudo</span><span class="hljs-params">()</span> {}
+}</code></pre></div>
+<p>Um <code>buscar(7)</code> na primeira vez vai ao banco; da segunda em diante, o corpo do método nem executa: o valor vem do cache.</p>
+<h2 id="chaves-e-condicoes-spel">Chaves e condições (SpEL)<a class="anchor" href="#chaves-e-condicoes-spel" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Cacheable(cacheNames = &quot;pedidos-cliente&quot;,
+           key = &quot;#clienteId + &#x27;:&#x27; + #status&quot;,           // chave composta
+           condition = &quot;#clienteId != null&quot;,             // só cacheia se for verdade (avaliada ANTES)
+           unless = &quot;#result == null || #result.isEmpty()&quot;)</span> <span class="hljs-comment">// não cacheia se verdade (avaliada DEPOIS)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">List</span>&lt;PedidoResumo&gt; <span class="hljs-title function_">listar</span><span class="hljs-params">(Long clienteId, StatusPedido status)</span> { ... }</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Atributo</th>
+<th>Quando avalia</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>key</code></td>
+<td>Antes</td>
+<td>Define a chave (padrão: combina todos os argumentos)</td>
+</tr>
+<tr>
+<td><code>condition</code></td>
+<td><strong>Antes</strong> da execução</td>
+<td>Decide se usa o cache</td>
+</tr>
+<tr>
+<td><code>unless</code></td>
+<td><strong>Depois</strong>, com <code>#result</code></td>
+<td>Veta o armazenamento do resultado</td>
+</tr>
+<tr>
+<td><code>sync = true</code></td>
+<td>—</td>
+<td>Apenas uma thread recalcula no <em>miss</em> (<strong>mitiga cache stampede</strong>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Uma chave <strong>mal desenhada</strong> gera bugs graves: se a chave não incluir um parâmetro que muda o resultado (ex.: o usuário, o idioma), uma pessoa recebe os dados de outra. Inclua na chave tudo que altera a resposta.</p>
+<h2 id="configurando-o-redis-como-provedor-com-ttl">Configurando o Redis como provedor, com TTL<a class="anchor" href="#configurando-o-redis-como-provedor-com-ttl" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-meta">@EnableCaching</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CacheConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">RedisCacheManager</span> <span class="hljs-title function_">cacheManager</span><span class="hljs-params">(RedisConnectionFactory cf)</span> {
+        <span class="hljs-type">var</span> <span class="hljs-variable">base</span> <span class="hljs-operator">=</span> RedisCacheConfiguration.defaultCacheConfig()
+                .entryTtl(Duration.ofMinutes(<span class="hljs-number">10</span>))                  <span class="hljs-comment">// TTL padrão</span>
+                .disableCachingNullValues()
+                .serializeValuesWith(RedisSerializationContext.SerializationPair
+                        .fromSerializer(<span class="hljs-keyword">new</span> <span class="hljs-title class_">GenericJackson2JsonRedisSerializer</span>()))   <span class="hljs-comment">// JSON, não serialização Java</span>
+                .prefixCacheNameWith(<span class="hljs-string">&quot;pedidos:v1:&quot;</span>);                 <span class="hljs-comment">// prefixo de app e versão</span>
+
+        <span class="hljs-keyword">return</span> RedisCacheManager.builder(cf)
+                .cacheDefaults(base)
+                .withCacheConfiguration(<span class="hljs-string">&quot;produtos&quot;</span>, base.entryTtl(Duration.ofMinutes(<span class="hljs-number">30</span>)))
+                .withCacheConfiguration(<span class="hljs-string">&quot;pedidos-cliente&quot;</span>, base.entryTtl(Duration.ofSeconds(<span class="hljs-number">60</span>)))
+                .build();
+    }
+}</code></pre></div>
+<p>Os nomes das classes de serialização variam com a versão do Spring Data Redis e do Jackson (no Boot 4, com Jackson 3, há serializadores correspondentes): <strong>confira a documentação da sua versão</strong>. Para os valores guardados, prefira <strong>records/DTOs simples</strong> (serializáveis em JSON), nunca entidades JPA com proxies e coleções preguiçosas.</p>
+<p>Um atalho em <code>application.yml</code>, quando basta o básico:</p>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">cache:</span>
+    <span class="hljs-attr">type:</span> <span class="hljs-string">redis</span>
+    <span class="hljs-attr">redis:</span>
+      <span class="hljs-attr">time-to-live:</span> <span class="hljs-string">10m</span>
+      <span class="hljs-attr">key-prefix:</span> <span class="hljs-string">&quot;pedidos:v1:&quot;</span>
+      <span class="hljs-attr">use-key-prefix:</span> <span class="hljs-literal">true</span></code></pre></div>
+<h2 id="cache-local-caffeine-versus-distribuido-redis">Cache local (Caffeine) versus distribuído (Redis)<a class="anchor" href="#cache-local-caffeine-versus-distribuido-redis" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th><strong>Caffeine</strong> (local)</th>
+<th><strong>Redis</strong> (distribuído)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Onde fica</td>
+<td>Memória da própria JVM</td>
+<td>Servidor externo compartilhado</td>
+</tr>
+<tr>
+<td>Velocidade</td>
+<td><strong>Nanossegundos</strong></td>
+<td>Sub-milissegundo + rede</td>
+</tr>
+<tr>
+<td>Entre instâncias</td>
+<td>Cada uma tem o seu (<strong>pode divergir</strong>)</td>
+<td><strong>Uma visão única</strong></td>
+</tr>
+<tr>
+<td>Invalidação</td>
+<td>Local; difícil propagar</td>
+<td>Central</td>
+</tr>
+<tr>
+<td>Sobrevive a restart</td>
+<td>Não</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td>Uso típico</td>
+<td>Dados pequenos, estáveis, tolerantes a atraso</td>
+<td>Dados compartilhados, consistência entre instâncias</td>
+</tr>
+</tbody>
+</table></div>
+<p>Padrão avançado: <strong>cache em dois níveis</strong> (Caffeine na frente do Redis).</p>
+<h2 id="as-armadilhas-do-spring-cache-leia-com-atencao">As armadilhas do Spring Cache (leia com atenção)<a class="anchor" href="#as-armadilhas-do-spring-cache-leia-com-atencao" aria-label="Link para esta seção">#</a></h2>
+<p>Como tudo é feito por <strong>proxy</strong>, valem as mesmas regras de <code>@Transactional</code> (Fase 4):</p>
+<ol>
+<li><strong>Auto-invocação:</strong> chamar um método <code>@Cacheable</code> de dentro da <strong>mesma classe</strong> ignora o proxy: sem cache.</li>
+<li>Só métodos <strong>públicos</strong> de beans do Spring; <code>private</code> e <code>final</code> não são interceptados.</li>
+<li><strong>Invalidação esquecida:</strong> se uma operação altera o dado por outro caminho (outro serviço, SQL manual, outro sistema), o cache fica desatualizado.</li>
+<li><strong>Ordem com <code>@Transactional</code>:</strong> o cache pode ser atualizado e a transação depois falhar (<em>rollback</em>), deixando o cache com um valor que não existe. Para dados críticos, invalide <strong>após o commit</strong> (<code>@TransactionalEventListener(AFTER_COMMIT)</code>, Fase 4).</li>
+<li><strong>Retornar objeto mutável:</strong> se o cache devolve a <strong>mesma instância</strong> (cache local), quem a altera corrompe o cache para todos. Cache valores imutáveis (records).</li>
+<li><strong><code>null</code> e coleções vazias:</strong> decida conscientemente se cacheia o &quot;não encontrado&quot;.</li>
+<li><strong>Chaves incompletas:</strong> o bug de dados trocados entre usuários.</li>
+</ol>
+<h2 id="quando-nao-cachear">Quando NÃO cachear<a class="anchor" href="#quando-nao-cachear" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Dado</th>
+<th>Motivo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Saldo, estoque crítico, autorização</td>
+<td>Precisa de consistência forte</td>
+</tr>
+<tr>
+<td>Dados únicos por usuário e pouco reutilizados</td>
+<td>Taxa de acerto baixa</td>
+</tr>
+<tr>
+<td>Consultas já baratas</td>
+<td>O cache só acrescenta complexidade</td>
+</tr>
+<tr>
+<td>Resultados que mudam a cada requisição</td>
+<td>Nunca dá <em>hit</em></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Meca antes:</strong> cache sem medição é chute. Observe a <strong>taxa de acerto</strong> (<em>hit ratio</em>) pelo Actuator (métricas <code>cache.gets</code> com tag <code>result=hit/miss</code>, Fase 4): taxa baixa significa cache inútil; alta, cache valioso.</p>
+<h2 id="boas-praticas">Boas práticas<a class="anchor" href="#boas-praticas" aria-label="Link para esta seção">#</a></h2>
+<ul>
+<li>Defina <strong>TTL em todo cache</strong> e um limite de tamanho (Caffeine <code>maximumSize</code>).</li>
+<li>Padronize nomes de cache e chaves; <strong>versione</strong> o prefixo ao mudar o formato dos dados.</li>
+<li>Cache de <strong>leituras caras e frequentes</strong> de dados pouco alterados.</li>
+<li>Encapsule a lógica de cache na camada de serviço, e não no controller.</li>
+<li>Trate falha do Redis: a aplicação deve <strong>continuar</strong> consultando o banco (configure um <code>CacheErrorHandler</code> que registre e ignore o erro).</li>
+<li>Teste o comportamento: um teste que chama duas vezes e verifica que o repositório foi consultado <strong>uma vez</strong>.</li>
+</ul>
+<h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
+<ul>
+<li>Cache sem TTL (dado velho para sempre).</li>
+<li>Chave que não inclui um parâmetro relevante.</li>
+<li>Cachear entidade JPA (proxies e <code>LazyInitializationException</code>).</li>
+<li>Auto-invocação e métodos privados.</li>
+<li>Não invalidar na escrita.</li>
+<li>Serialização Java padrão no Redis.</li>
+<li>Não medir a taxa de acerto.</li>
+<li>Assumir que o Redis nunca cai.</li>
+</ul>
+<h2 id="exercicios">Exercícios<a class="anchor" href="#exercicios" aria-label="Link para esta seção">#</a></h2>
+<ol>
+<li>Anote <code>buscar(id)</code> com <code>@Cacheable</code>, prove (por log ou contador) que o 2º acesso não executa o método e meça os tempos.</li>
+<li>Implemente <code>@CachePut</code> na atualização e <code>@CacheEvict</code> na exclusão, e demonstre o comportamento correto após cada operação.</li>
+<li>Configure TTLs diferentes por cache no Redis e confira os <code>TTL</code> das chaves no <code>redis-cli</code>.</li>
+<li>Reproduza o bug de <strong>chave incompleta</strong> (dados de um cliente aparecendo para outro) e corrija.</li>
+<li>Reproduza a <strong>auto-invocação</strong> e corrija movendo o método para outro bean.</li>
+<li>Use <code>sync = true</code> e simule 100 requisições simultâneas a uma chave expirada: o banco deve ser consultado uma vez.</li>
+<li>Exponha <code>cache.gets</code> no Actuator e calcule a taxa de acerto.</li>
+</ol>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-5.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/14-redis-para-cache.html"><span>Anterior</span><strong>14. Redis para cache</strong></a><a class="next" href="../fase-5/projeto-integrador.html"><span>Próxima</span><strong>Projeto integrador</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#habilitando">Habilitando</a></li><li class="l2"><a href="#as-anotacoes">As anotações</a></li><li class="l2"><a href="#chaves-e-condicoes-spel">Chaves e condições (SpEL)</a></li><li class="l2"><a href="#configurando-o-redis-como-provedor-com-ttl">Configurando o Redis como provedor, com TTL</a></li><li class="l2"><a href="#cache-local-caffeine-versus-distribuido-redis">Cache local (Caffeine) versus distribuído (Redis)</a></li><li class="l2"><a href="#as-armadilhas-do-spring-cache-leia-com-atencao">As armadilhas do Spring Cache (leia com atenção)</a></li><li class="l2"><a href="#quando-nao-cachear">Quando NÃO cachear</a></li><li class="l2"><a href="#boas-praticas">Boas práticas</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

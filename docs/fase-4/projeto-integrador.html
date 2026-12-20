@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projeto integrador: API de gestão empresarial · Spring Boot Estudos</title>
+<meta name="description" content="Evolua a API da Fase 3 para uma API completa de gestão empresarial que use, de forma integrada, os 11 tópicos. O objetivo não é volume de telas, e sim cada conceito aparecer num lu">
+<meta property="og:title" content="Projeto integrador: API de gestão empresarial · Spring Boot Estudos">
+<meta property="og:description" content="Evolua a API da Fase 3 para uma API completa de gestão empresarial que use, de forma integrada, os 11 tópicos. O objetivo não é volume de telas, e sim cada conceito aparecer num lu">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e0234e'/%3E%3Cpath d='M9 22c8 2 14-2 14-11-6 1-10 4-10 8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="26" height="26"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M9 22c8 2 14-2 14-11-6 1-10 4-10 8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group" open><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-spring-core.html">1. Spring Core</a></li><li><a class="side-link" href="../fase-4/02-spring-beans.html">2. Spring Beans</a></li><li><a class="side-link" href="../fase-4/03-spring-boot.html">3. Spring Boot</a></li><li><a class="side-link" href="../fase-4/04-spring-mvc.html">4. Spring MVC</a></li><li><a class="side-link" href="../fase-4/05-spring-web.html">5. Spring Web</a></li><li><a class="side-link" href="../fase-4/06-spring-validation.html">6. Spring Validation</a></li><li><a class="side-link" href="../fase-4/07-spring-profiles.html">7. Spring Profiles</a></li><li><a class="side-link" href="../fase-4/08-spring-configuration.html">8. Spring Configuration</a></li><li><a class="side-link" href="../fase-4/09-spring-actuator.html">9. Spring Actuator</a></li><li><a class="side-link" href="../fase-4/10-spring-events.html">10. Spring Events</a></li><li><a class="side-link" href="../fase-4/11-spring-aop.html">11. Spring AOP</a></li><li><a class="side-link active" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-sql-avancado.html">1. SQL avançado</a></li><li><a class="side-link" href="../fase-5/02-modelagem-relacional.html">2. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/03-normalizacao.html">3. Normalização</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subqueries.html">4. Joins e Subqueries</a></li><li><a class="side-link" href="../fase-5/05-indices-e-otimizacao-de-consultas.html">5. Índices e otimização de consultas</a></li><li><a class="side-link" href="../fase-5/06-transactions-e-acid.html">6. Transactions e ACID</a></li><li><a class="side-link" href="../fase-5/07-postgresql.html">7. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/08-jdbc.html">8. JDBC</a></li><li><a class="side-link" href="../fase-5/09-jpa.html">9. JPA</a></li><li><a class="side-link" href="../fase-5/10-hibernate.html">10. Hibernate</a></li><li><a class="side-link" href="../fase-5/11-spring-data-jpa.html">11. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/12-jpql-e-criteria-api.html">12. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/13-migrations-com-flyway-ou-liquibase.html">13. Migrations com Flyway ou Liquibase</a></li><li><a class="side-link" href="../fase-5/14-redis-para-cache.html">14. Redis para cache</a></li><li><a class="side-link" href="../fase-5/15-spring-cache-abstraction.html">15. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc">
+<header class="hero-doc"><p class="eyebrow">Fase 4 · Projeto</p><h1>Projeto integrador: API de gestão empresarial</h1></header>
+<p>Evolua a API da Fase 3 para uma <strong>API completa de gestão empresarial</strong> que use, de forma integrada, os 11 tópicos. O objetivo não é volume de telas, e sim <strong>cada conceito aparecer num lugar com motivo real</strong>.</p>
+<h2 id="dominio">Domínio<a class="anchor" href="#dominio" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Módulo</th>
+<th>Entidades</th>
+<th>Regras de exemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Pessoas</strong></td>
+<td>Departamento, Funcionário</td>
+<td>Funcionário pertence a um departamento; e-mail único; salário mínimo</td>
+</tr>
+<tr>
+<td><strong>Comercial</strong></td>
+<td>Cliente, Produto</td>
+<td>Produto com estoque e preço em <code>BigDecimal</code>; cliente com CPF/CNPJ válido</td>
+</tr>
+<tr>
+<td><strong>Vendas</strong></td>
+<td>Pedido, ItemPedido</td>
+<td>Total calculado; limite de itens configurável; estoque suficiente</td>
+</tr>
+<tr>
+<td><strong>Auditoria</strong></td>
+<td>Registro</td>
+<td>Quem fez o quê e quando</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="requisitos-funcionais-crud-regras">Requisitos funcionais (CRUD + regras)<a class="anchor" href="#requisitos-funcionais-crud-regras" aria-label="Link para esta seção">#</a></h2>
+<ol>
+<li>CRUD de departamentos, funcionários, clientes e produtos com paginação e filtros.</li>
+<li>Criar pedido com itens: valida estoque, calcula total, aplica desconto até o máximo configurado.</li>
+<li>Cancelar pedido devolve o estoque.</li>
+<li>Consultar endereço por CEP ao cadastrar cliente (integração externa).</li>
+<li>Relatório de pedidos por período, validando que <code>fim</code> é posterior a <code>inicio</code>.</li>
+</ol>
+<h2 id="requisitos-tecnicos-mapeados-aos-topicos">Requisitos técnicos (mapeados aos tópicos)<a class="anchor" href="#requisitos-tecnicos-mapeados-aos-topicos" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tópico</th>
+<th>O que implementar no projeto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 Core</td>
+<td>Camadas controller/service/repository; <strong>injeção por construtor</strong>; repositórios como <strong>interfaces</strong> com implementação em memória (<code>ConcurrentHashMap</code>); <code>Map&lt;String, Desconto&gt;</code> para estratégias de desconto por tipo de cliente</td>
+</tr>
+<tr>
+<td>2 Beans</td>
+<td>Cache de categorias carregado em <code>@PostConstruct</code>; <code>Clock</code> injetável; um bean <code>@RequestScope</code> com o <code>correlationId</code></td>
+</tr>
+<tr>
+<td>3 Boot</td>
+<td>Pacote por funcionalidade; <code>ApplicationRunner</code> que cria dados iniciais só em <code>dev</code>; <code>server.shutdown=graceful</code>; relatório <code>--debug</code> lido e comentado</td>
+</tr>
+<tr>
+<td>4 MVC</td>
+<td>Filtro de correlation id (MDC), interceptor de tempo (<code>X-Tempo-Ms</code>), CORS para o front, <code>@RestControllerAdvice</code> com Problem Details</td>
+</tr>
+<tr>
+<td>5 Web</td>
+<td>DTOs em records, códigos de status corretos, <code>Location</code> no POST, <code>RestClient</code> com timeout para o ViaCEP, Swagger/OpenAPI</td>
+</tr>
+<tr>
+<td>6 Validation</td>
+<td>Validação aninhada nos itens do pedido, <code>@CpfValido</code>/<code>@CnpjValido</code>, <code>@PeriodoValido</code>, mensagens em <code>pt_BR</code> e <code>en</code></td>
+</tr>
+<tr>
+<td>7 Profiles</td>
+<td><code>dev</code> (notificador no console, log DEBUG), <code>test</code>, <code>prod</code> (log INFO, Actuator restrito); sem segredos no repositório</td>
+</tr>
+<tr>
+<td>8 Configuration</td>
+<td><code>@ConfigurationProperties</code> validadas (<code>app.pedido.*</code>, <code>app.cep.*</code>), variáveis de ambiente documentadas, <code>configuration-processor</code></td>
+</tr>
+<tr>
+<td>9 Actuator</td>
+<td><code>health</code> com <code>HealthIndicator</code> do serviço de CEP, <code>info</code> com versão e perfis, métricas <code>pedidos.criados</code> e <code>pedidos.tempo.criacao</code>, sondas de liveness/readiness</td>
+</tr>
+<tr>
+<td>10 Events</td>
+<td><code>PedidoCriado</code> e <code>PedidoCancelado</code> consumidos por <strong>Estoque</strong>, <strong>Auditoria</strong> e <strong>Notificação</strong> (<code>@Async</code> + <code>AFTER_COMMIT</code> quando aplicável)</td>
+</tr>
+<tr>
+<td>11 AOP</td>
+<td><code>@Auditado</code> em operações sensíveis, aspecto de medição de tempo dos serviços, um caso de auto-invocação <strong>reproduzido e corrigido</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="estrutura-sugerida">Estrutura sugerida<a class="anchor" href="#estrutura-sugerida" aria-label="Link para esta seção">#</a></h2>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">gestao/
+ ├─ GestaoApplication.java
+ ├─ config/       WebConfig, AsyncConfig, ClientesConfig, *Properties
+ ├─ shared/       exceções, ErrosHandler, filtros, interceptors, aspectos
+ ├─ pessoas/      departamento/, funcionario/
+ ├─ comercial/    cliente/, produto/, cep/ (RestClient)
+ ├─ vendas/       pedido/ (service, eventos, listeners, desconto/)
+ └─ auditoria/    Registro, AuditoriaAspect, AuditoriaListener</code></pre></div>
+<h2 id="roteiro-de-implementacao-em-6-etapas">Roteiro de implementação (em 6 etapas)<a class="anchor" href="#roteiro-de-implementacao-em-6-etapas" aria-label="Link para esta seção">#</a></h2>
+<ol>
+<li><strong>Esqueleto e perfis:</strong> projeto no Initializr, estrutura de pacotes, <code>application.yml</code> + <code>-dev</code> e <code>-prod</code>.</li>
+<li><strong>Núcleo:</strong> Departamento e Funcionário (controller, service, interface de repositório e implementação em memória), DTOs e validações.</li>
+<li><strong>Comercial e integração:</strong> Cliente e Produto, ViaCEP com <code>RestClient</code>, timeouts, tratamento de falha.</li>
+<li><strong>Vendas:</strong> Pedido com regras, estratégias de desconto por <code>Map</code>, propriedades configuráveis.</li>
+<li><strong>Eventos e aspectos:</strong> listeners (estoque, auditoria, notificação), <code>@Auditado</code>, aspecto de tempo, filtros/interceptors.</li>
+<li><strong>Operação:</strong> Actuator (health, info, métricas), documentação OpenAPI, README com instruções e variáveis de ambiente.</li>
+</ol>
+<h2 id="criterios-de-aceitacao">Critérios de aceitação<a class="anchor" href="#criterios-de-aceitacao" aria-label="Link para esta seção">#</a></h2>
+<ul>
+<li>Trocar <code>SPRING_PROFILES_ACTIVE</code> muda o comportamento (notificador, logs, Actuator) <strong>sem recompilar</strong>.</li>
+<li>Nenhuma classe cria suas dependências com <code>new</code>; todas vêm por construtor.</li>
+<li>A aplicação <strong>não sobe</strong> com propriedade de negócio inválida.</li>
+<li>Falha do ViaCEP <strong>não derruba</strong> o cadastro de cliente (resposta clara e <code>health</code> refletindo o estado).</li>
+<li>Criar um pedido gera, por evento, baixa de estoque, registro de auditoria e notificação; falha da notificação não desfaz o pedido.</li>
+<li>Todo erro devolve <strong>Problem Details</strong> consistente, em português, sem <em>stack trace</em>.</li>
+<li><code>/actuator/health/readiness</code> responde; <code>env</code> e <code>heapdump</code> não estão expostos no perfil <code>prod</code>.</li>
+<li>README explica como rodar, quais variáveis existem e quais decisões foram tomadas e por quê.</li>
+</ul>
+<h2 id="desafios-extras">Desafios extras<a class="anchor" href="#desafios-extras" aria-label="Link para esta seção">#</a></h2>
+<ul>
+<li>Versionamento da API (<code>/v1</code> e <code>/v2</code>) com mudança de contrato num DTO.</li>
+<li><em>Rate limiting</em> simples por filtro (contador por IP em <code>ConcurrentHashMap</code>).</li>
+<li>Idempotência no <code>POST /pedidos</code> com header <code>Idempotency-Key</code>.</li>
+<li>Escrever sua própria auto-configuração condicional (<code>app.auditoria.ativa</code>).</li>
+<li>Imprimir, na subida, um quadro com os perfis ativos e as propriedades principais (sem segredos).</li>
+</ul>
+<h2 id="como-saber-que-terminou">Como saber que terminou<a class="anchor" href="#como-saber-que-terminou" aria-label="Link para esta seção">#</a></h2>
+<p>Explique, sem olhar o código, o caminho completo de um <code>POST /api/pedidos</code>: filtro → DispatcherServlet → validação → controller → proxy de AOP → serviço → evento → listeners → resposta. Se você consegue narrar isso e apontar <strong>onde</strong> cada coisa é configurada, o Spring deixou de ser mágica.</p>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-4.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/11-spring-aop.html"><span>Anterior</span><strong>11. Spring AOP</strong></a><a class="next" href="../fase-4/checklist.html"><span>Próxima</span><strong>Fase 4: Checklist de domínio</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#dominio">Domínio</a></li><li class="l2"><a href="#requisitos-funcionais-crud-regras">Requisitos funcionais (CRUD + regras)</a></li><li class="l2"><a href="#requisitos-tecnicos-mapeados-aos-topicos">Requisitos técnicos (mapeados aos tópicos)</a></li><li class="l2"><a href="#estrutura-sugerida">Estrutura sugerida</a></li><li class="l2"><a href="#roteiro-de-implementacao-em-6-etapas">Roteiro de implementação (em 6 etapas)</a></li><li class="l2"><a href="#criterios-de-aceitacao">Critérios de aceitação</a></li><li class="l2"><a href="#desafios-extras">Desafios extras</a></li><li class="l2"><a href="#como-saber-que-terminou">Como saber que terminou</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>
