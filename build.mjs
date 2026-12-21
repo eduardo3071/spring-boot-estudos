@@ -27,6 +27,8 @@ const OUT = join(ROOT, 'docs');
 const REPO = 'https://github.com/eduardo3071/spring-boot-estudos';
 const SITE_NAME = 'Spring Boot Estudos';
 const UPDATED = '2026-12-20';
+// Prefixo absoluto só para a página 404 (GitHub Pages: /spring-boot-estudos/; Vercel/domínio próprio: SITE_BASE=/)
+const BASE = process.env.SITE_BASE || '/spring-boot-estudos/';
 
 const PHASES = [
   {
@@ -449,9 +451,9 @@ function main() {
 
   // --- 404
   writeFileSync(join(OUT, '404.html'), layout({
-    root: '/spring-boot-estudos/', url: '404.html', title: 'Página não encontrada', description: 'Página não encontrada',
-    sidebar: sidebarHtml(phases, '/spring-boot-estudos/', '404.html'),
-    main: '<header class="hero-doc"><p class="eyebrow">404</p><h1>Página não encontrada</h1></header><p>O endereço não existe. Volte ao <a href="/spring-boot-estudos/index.html">início</a> ou use a busca (Ctrl K).</p>',
+    root: BASE, url: '404.html', title: 'Página não encontrada', description: 'Página não encontrada',
+    sidebar: sidebarHtml(phases, BASE, '404.html'),
+    main: `<header class="hero-doc"><p class="eyebrow">404</p><h1>Página não encontrada</h1></header><p>O endereço não existe. Volte ao <a href="${BASE}index.html">início</a> ou use a busca (Ctrl K).</p>`,
     toc: [], prev: null, next: null, sourceFile: null, hero: ''
   }));
 

@@ -44,3 +44,7 @@ Convenções do Markdown: títulos de tópico no formato `## N. Título: subtít
 ## Publicação
 
 O site é estático. No GitHub: **Settings → Pages → Deploy from a branch → `main` → `/docs`**.
+
+### Vercel
+
+O repositório tem um `vercel.json` que desliga a detecção automática de framework (o site **não** usa Next.js) e publica a pasta `docs/`. Se o projeto na Vercel já foi criado com o preset *Next.js*, vá em **Settings → General → Framework Preset** e escolha **Other**; o `vercel.json` já define o comando de build (`SITE_BASE=/ npm run build`) e o diretório de saída (`docs`).
