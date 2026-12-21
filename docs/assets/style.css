@@ -263,3 +263,139 @@ tbody tr:hover td { background: color-mix(in srgb, var(--bg-soft) 60%, transpare
   .code { box-shadow: none; }
   .code pre { white-space: pre-wrap; }
 }
+
+/* =====================================================================
+   TEMA HÍBRIDO — react.dev (ciano, caixas didáticas, hero escuro)
+   + docs.nestjs.com (vermelho, código escuro, menu lateral)
+   ===================================================================== */
+:root {
+  --react: #087ea4;
+  --react-ink: #066283;
+  --react-soft: rgba(8, 126, 164, .09);
+  --amber: #8a5a00;
+  --amber-bg: #fff8e5;
+  --amber-line: #f3d98a;
+  --text: #23272f;
+  --text-soft: #4a5263;
+}
+:root[data-theme="dark"] {
+  --react: #58c4dc;
+  --react-ink: #7fd3e6;
+  --react-soft: rgba(88, 196, 220, .12);
+  --amber: #f2c14e;
+  --amber-bg: rgba(242, 193, 78, .09);
+  --amber-line: rgba(242, 193, 78, .35);
+  --bg: #1b1e24;
+  --bg-soft: #23272f;
+  --bg-elev: #23272f;
+  --line: #333843;
+  --code-bg: #16181d;
+  --code-head: #1d2027;
+  --accent: #ff4d73;
+  --accent-soft: rgba(255, 77, 115, .14);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --react: #58c4dc; --react-ink: #7fd3e6; --react-soft: rgba(88,196,220,.12);
+    --amber: #f2c14e; --amber-bg: rgba(242,193,78,.09); --amber-line: rgba(242,193,78,.35);
+    --bg: #1b1e24; --bg-soft: #23272f; --bg-elev: #23272f; --line: #333843;
+    --code-bg: #16181d; --code-head: #1d2027; --accent: #ff4d73; --accent-soft: rgba(255,77,115,.14);
+  }
+}
+/* links: ciano (React); marca e estados ativos: vermelho (Nest) */
+a, :root[data-theme="dark"] a { color: var(--react-ink); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) a { color: var(--react-ink); } }
+.lg-bg { fill: #14171c; } .lg-orbit { stroke: #58c4dc; } .lg-leaf { stroke: #ff4d73; }
+.brand .mark { color: inherit; }
+.brand b { color: var(--accent); }
+.top { background: color-mix(in srgb, var(--bg) 82%, transparent); }
+.search-btn { min-width: 300px; border-radius: 999px; background: var(--bg-soft); }
+.search-btn:hover { border-color: var(--react); }
+.top-links a:hover { color: var(--react-ink) !important; }
+
+/* sidebar: barra vermelha no item ativo, títulos de grupo em ciano */
+.g-num { color: var(--react-ink); }
+.side-link { border-radius: 0 8px 8px 0; border-left: 3px solid transparent; padding-left: 10px; }
+.side-link.active, :root[data-theme="dark"] .side-link.active { background: var(--react-soft); color: var(--react-ink) !important; border-left-color: var(--accent); }
+.group ul { border-left-color: var(--line); }
+.toc li a.on, :root[data-theme="dark"] .toc li a.on { color: var(--react-ink) !important; border-left-color: var(--accent); }
+
+/* título da página (grande, estilo react.dev) */
+.hero-doc { border-bottom: 0; padding-bottom: 0; margin-bottom: 20px; }
+.hero-doc h1 { font-size: clamp(34px, 5vw, 52px); font-weight: 800; letter-spacing: -.035em; line-height: 1.08; }
+.hero-doc h1::after { content: ""; display: block; width: 72px; height: 5px; margin-top: 20px; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--react)); }
+.eyebrow { color: var(--react-ink); }
+.doc > h1 + p, .hero-doc + p { font-size: 20px; line-height: 1.6; color: var(--text-soft); }
+.doc h2 { font-size: 28px; font-weight: 750; letter-spacing: -.02em; border-top: 0; margin-top: 2.6em; }
+.doc h3 { font-size: 21px; font-weight: 700; }
+
+/* citações = "Nota" */
+blockquote { border-left: 4px solid var(--react); background: var(--react-soft); }
+blockquote::before { content: "Nota"; display: block; margin-top: 8px; font-size: 12px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--react-ink); }
+
+/* "Você vai aprender" */
+.learn { margin: 0 0 2em; padding: 18px 22px; border-radius: 16px; background: var(--react-soft); border: 1px solid color-mix(in srgb, var(--react) 28%, transparent); }
+.learn-t { margin: 0 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--react-ink); }
+.learn ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 28px; }
+.learn li { break-inside: avoid; margin: 0; padding: 3px 0 3px 22px; position: relative; font-size: 15px; }
+.learn li::before { content: ""; position: absolute; left: 3px; top: .8em; width: 7px; height: 7px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(-45deg); }
+.learn a { color: var(--text) !important; }
+.learn a:hover { color: var(--react-ink) !important; }
+
+/* caixas: armadilhas (amarelo) e desafios (ciano) */
+.box { margin: 2.6em 0 1.6em; padding: 6px 24px 18px; border-radius: 18px; }
+.box > h2 { margin: .7em 0 .5em !important; padding-top: 0 !important; font-size: 13.5px !important; font-weight: 800 !important; letter-spacing: .1em; text-transform: uppercase; display: flex; align-items: center; gap: 10px; border: 0 !important; }
+.box > h2::before { content: ""; width: 22px; height: 22px; flex: none; background-size: contain; background-repeat: no-repeat; }
+.box .anchor { display: none; }
+.box.pitfall { background: var(--amber-bg); border: 1px solid var(--amber-line); }
+.box.pitfall > h2 { color: var(--amber); }
+.box.pitfall > h2::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d99a00' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E"); }
+.box.pitfall ul { margin: .4em 0; }
+.box.challenges { background: var(--bg-soft); border: 1px solid var(--line); }
+.box.challenges > h2 { color: var(--react-ink); }
+.box.challenges > h2::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23149eca' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='4.5'/%3E%3Ccircle cx='12' cy='12' r='.6'/%3E%3C/svg%3E"); }
+.box.challenges ol { list-style: none; padding: 0; margin: .6em 0 0; counter-reset: ch; display: grid; gap: 10px; }
+.box.challenges ol > li { counter-increment: ch; margin: 0; padding: 12px 16px 12px 62px; position: relative; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 12px; }
+.box.challenges ol > li::before { content: counter(ch); position: absolute; left: 14px; top: 11px; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font: 800 15px var(--sans); color: #fff; background: linear-gradient(135deg, var(--accent), var(--react)); }
+.box.challenges ol > li > p { margin: 0; }
+:root[data-theme="dark"] .box.pitfall > h2 { color: #f2c14e; }
+
+/* código: abas de linguagem (Nest) com cantos suaves (React) */
+.code { border-radius: 16px; }
+.code-head { padding: 9px 10px 9px 18px; }
+.code-lang { color: var(--react); background: color-mix(in srgb, var(--react) 14%, transparent); padding: 2px 9px; border-radius: 999px; letter-spacing: .07em; }
+:root:not([data-theme="dark"]) .code-lang { color: #58c4dc; }
+
+/* cartões */
+.card:hover, .big-card:hover, .btn:hover { border-color: var(--react); }
+.card-n, .bc-n { color: var(--react-ink); }
+.big-card { border-radius: 18px; position: relative; overflow: hidden; }
+.big-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--accent), var(--react)); opacity: 0; transition: opacity .15s; }
+.big-card:hover::before { opacity: 1; }
+.tags li { color: var(--text-soft); }
+.steps li::marker { color: var(--react-ink); }
+.task-list-item input { accent-color: var(--react); }
+.progress .bar i { background: linear-gradient(90deg, var(--accent), var(--react)); }
+.pager strong, :root[data-theme="dark"] .pager strong { color: var(--react-ink); }
+.pager a:hover { border-color: var(--react); }
+.sm-f { color: var(--react-ink); }
+.sm-res li.sel a, .sm-res li a:hover { background: var(--react-soft); }
+
+/* hero da página inicial (painel escuro, como a home do react.dev) */
+.home-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 28px; align-items: center; margin: -8px -24px 8px; padding: 44px 40px; border-radius: 28px; color: #f4f6fa; background: radial-gradient(60% 90% at 100% 0%, rgba(88,196,220,.28), transparent 60%), radial-gradient(55% 80% at 0% 100%, rgba(255,77,115,.26), transparent 62%), #14171c; box-shadow: var(--shadow); }
+.home-hero .eyebrow { color: #7fd3e6; }
+.home-hero h1 { color: #fff; font-size: clamp(34px, 4.6vw, 52px); font-weight: 800; letter-spacing: -.035em; }
+.home-hero .lead { color: #b8c0cf; font-size: 18px; margin: 16px 0 24px; }
+.home-hero .btn { background: transparent; border-color: rgba(255,255,255,.28); color: #fff !important; }
+.home-hero .btn:hover { border-color: #58c4dc; }
+.home-hero .btn.primary { background: #58c4dc; border-color: #58c4dc; color: #0e1a1f !important; }
+.home-hero .btn.primary:hover { background: #7fd3e6; }
+.home-hero .stats dd { color: #98a3b8; }
+.hero-code { background: rgba(10,13,20,.82); border: 1px solid rgba(255,255,255,.1); border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.hc-bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; background: rgba(255,255,255,.05); border-bottom: 1px solid rgba(255,255,255,.07); }
+.hc-bar i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; } .hc-bar i:nth-child(2) { background: #febc2e; } .hc-bar i:nth-child(3) { background: #28c840; }
+.hc-bar span { margin-left: 10px; font: 12px var(--mono); color: #8d98ad; }
+.hero-code pre { margin: 0; padding: 16px 18px; overflow-x: auto; font: 11.5px/1.65 var(--mono); color: #d7dce6; }
+.hero-code code { font: inherit; background: none; color: inherit; padding: 0; }
+.hero-code .k { color: #7ee787; } .hero-code .t { color: #ffa657; } .hero-code .f { color: #d2a8ff; } .hero-code .s { color: #a5d6ff; }
+@media (max-width: 980px) { .home-hero { grid-template-columns: 1fr; margin: 0 -8px; padding: 30px 22px; } .hero-code { display: none; } .learn ul { columns: 1; } .search-btn { min-width: 0; } }

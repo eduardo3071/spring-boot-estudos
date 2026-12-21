@@ -134,6 +134,23 @@ function renderBody(md, src, shift) {
       cur.text.push(t.content);
     }
   }
+  // caixas "Armadilhas" e "Desafios" (estilo react.dev): envolve a seção até o próximo h2
+  const kindOf = (txt) => (/^erros comuns/i.test(txt) ? 'pitfall' : /^exerc[ií]cios/i.test(txt) ? 'challenges' : null);
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    const t = tokens[i];
+    if (t.type !== 'heading_open' || t.tag !== 'h2') continue;
+    const kind = kindOf(inlineText(tokens[i + 1]));
+    if (!kind) continue;
+    let end = tokens.length;
+    for (let j = i + 3; j < tokens.length; j++) {
+      const boxOpen = tokens[j].type === 'html_block' && tokens[j].content.startsWith('<section class="box');
+      if (boxOpen || (tokens[j].type === 'heading_open' && (tokens[j].tag === 'h2' || tokens[j].tag === 'h1'))) { end = j; break; }
+    }
+    const close = new Token('html_block', '', 0); close.content = '</section>\n';
+    const open = new Token('html_block', '', 0); open.content = `<section class="box ${kind}">\n`;
+    tokens.splice(end, 0, close);
+    tokens.splice(i, 0, open);
+  }
   return { html: md.renderer.render(tokens, md.options, {}), toc, sections, firstPara };
 }
 
@@ -188,7 +205,8 @@ function parsePhase(cfg) {
 
 /* ---------------------------------------------------------------- template */
 
-const FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e0234e'/%3E%3Cpath d='M9 22c8 2 14-2 14-11-6 1-10 4-10 8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E";
+const FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E";
+const LOGO = `<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" class="lg-bg"/><ellipse cx="16" cy="16" rx="11" ry="4.6" fill="none" class="lg-orbit" stroke-width="1.6" transform="rotate(-30 16 16)"/><path d="M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6" fill="none" class="lg-leaf" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 
 function sidebarHtml(phases, root, currentUrl) {
   const home = `<a class="side-link home${currentUrl === 'index.html' ? ' active' : ''}" href="${root}index.html">Início</a>`;
@@ -234,7 +252,7 @@ function layout({ root, url, title, description, sidebar, main, toc, prev, next,
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 <header class="top">
   <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <a class="brand" href="${root}index.html"><span class="mark"><svg viewBox="0 0 32 32" width="26" height="26"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M9 22c8 2 14-2 14-11-6 1-10 4-10 8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <a class="brand" href="${root}index.html"><span class="mark">${LOGO}</span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
   <nav class="top-links" aria-label="Fases">${PHASES.map((p) => `<a href="${root}${p.slug}/index.html">Fase ${p.n}</a>`).join('')}</nav>
   <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
   <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
@@ -338,9 +356,13 @@ function main() {
       const { prev, next } = around(url);
       const eyebrow = pg.kind === 'topic' ? `Fase ${cfg.n} · Tópico ${pg.num} de ${ph.topics.length}` : `Fase ${cfg.n} · ${pg.kind === 'project' ? 'Projeto' : 'Revisão'}`;
       const desc = (r.firstPara || pg.title).replace(/[*_`]/g, '').slice(0, 180);
+      const learn = r.toc.filter((x) => x.level === 2 && !/^(erros comuns|exerc[ií]cios|refer[eê]ncias|pr[oó]ximo passo)/i.test(x.text));
+      const learnHtml = pg.kind === 'topic' && learn.length > 2
+        ? `<div class="learn"><p class="learn-t">Você vai aprender</p><ul>${learn.slice(0, 8).map((x) => `<li><a href="#${x.id}">${esc(x.text)}</a></li>`).join('')}</ul></div>\n`
+        : '';
       writeFileSync(join(OUT, url), layout({
         root: '../', url, title: pg.title, description: desc,
-        sidebar: sidebarFor(url), main: r.html, toc: r.toc, prev, next, sourceFile: cfg.file,
+        sidebar: sidebarFor(url), main: learnHtml + r.html, toc: r.toc, prev, next, sourceFile: cfg.file,
         hero: heroHtml({ eyebrow, title: pg.title, lead: pg.kind === 'topic' ? null : null })
       }));
       addIndex(pg.title, `Fase ${cfg.n}`, url, r.sections.map((s, i) => (i === 0 ? { ...s, h: '' } : s)));
@@ -362,11 +384,27 @@ function main() {
       </a>`).join('');
     const homeMain = `
 <section class="home-hero">
-  <p class="eyebrow">Trilha Java Backend · Fases 4 a 6</p>
-  <h1>Spring Boot, do núcleo à segurança</h1>
-  <p class="lead">Material de estudo detalhado em português: cada tópico traz o conceito, código, tabelas, erros comuns e exercícios, e cada fase termina com um projeto integrador e um checklist de domínio.</p>
-  <div class="cta"><a class="btn primary" href="fase-4/index.html">Começar pela Fase 4</a><a class="btn" href="${REPO}" target="_blank" rel="noopener">Repositório</a></div>
-  <dl class="stats"><div><dt>${phases.length}</dt><dd>fases</dd></div><div><dt>${totalTopics}</dt><dd>tópicos</dd></div><div><dt>${phases.length}</dt><dd>projetos</dd></div></dl>
+  <div class="hh-text">
+    <p class="eyebrow">Trilha Java Backend · Fases 4 a 6</p>
+    <h1>Spring Boot, do núcleo à segurança</h1>
+    <p class="lead">Material de estudo detalhado em português: cada tópico traz o conceito, código, tabelas, erros comuns e exercícios, e cada fase termina com um projeto integrador e um checklist de domínio.</p>
+    <div class="cta"><a class="btn primary" href="fase-4/index.html">Começar pela Fase 4</a><a class="btn" href="${REPO}" target="_blank" rel="noopener">Repositório</a></div>
+    <dl class="stats"><div><dt>${phases.length}</dt><dd>fases</dd></div><div><dt>${totalTopics}</dt><dd>tópicos</dd></div><div><dt>${phases.length}</dt><dd>projetos</dd></div></dl>
+  </div>
+  <div class="hero-code" aria-hidden="true">
+    <div class="hc-bar"><i></i><i></i><i></i><span>SecurityConfig.java</span></div>
+<pre><code><span class="k">@Bean</span>
+<span class="t">SecurityFilterChain</span> <span class="f">api</span>(<span class="t">HttpSecurity</span> http) {
+  http
+    .<span class="f">sessionManagement</span>(s -&gt; s.<span class="f">sessionCreationPolicy</span>(<span class="t">STATELESS</span>))
+    .<span class="f">authorizeHttpRequests</span>(a -&gt; a
+      .<span class="f">requestMatchers</span>(<span class="s">"/api/auth/**"</span>).<span class="f">permitAll</span>()
+      .<span class="f">requestMatchers</span>(<span class="s">"/api/admin/**"</span>).<span class="f">hasRole</span>(<span class="s">"ADMIN"</span>)
+      .<span class="f">anyRequest</span>().<span class="f">authenticated</span>())
+    .<span class="f">oauth2ResourceServer</span>(o -&gt; o.<span class="f">jwt</span>(<span class="t">Customizer</span>.<span class="f">withDefaults</span>()));
+  <span class="k">return</span> http.<span class="f">build</span>();
+}</code></pre>
+  </div>
 </section>
 <h2 id="fases">As fases<a class="anchor" href="#fases">#</a></h2>
 <div class="big-cards">${cards}</div>
