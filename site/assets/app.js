@@ -19,6 +19,20 @@
     store.set('theme', next);
   });
 
+  /* ---------- estilo visual ---------- */
+  var pick = $('.style-pick'), smenu = $('.style-menu'), sbtn = $('.style-btn');
+  var markStyle = function () {
+    var cur = root.dataset.style || 'hibrido';
+    $$('button[data-style]', smenu).forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.style === cur)); });
+  };
+  markStyle();
+  sbtn.addEventListener('click', function (e) { e.stopPropagation(); smenu.hidden = !smenu.hidden; sbtn.setAttribute('aria-expanded', String(!smenu.hidden)); });
+  smenu.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-style]'); if (!b) return;
+    root.dataset.style = b.dataset.style; store.set('style', b.dataset.style); markStyle(); smenu.hidden = true;
+  });
+  doc.addEventListener('click', function (e) { if (!pick.contains(e.target)) { smenu.hidden = true; sbtn.setAttribute('aria-expanded', 'false'); } });
+
   /* ---------- menu mobile ---------- */
   var menuBtn = $('.menu-btn');
   menuBtn.addEventListener('click', function () { doc.body.classList.toggle('menu-open'); });

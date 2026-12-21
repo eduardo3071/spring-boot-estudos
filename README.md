@@ -10,7 +10,7 @@ Site de estudos em português sobre **Spring Boot**, cobrindo as **Fases 4 a 6**
 
 Cada tópico traz conceito, código, tabelas, erros comuns e exercícios. Cada fase termina com um **projeto integrador** e um **checklist de domínio** (as marcações ficam salvas no navegador).
 
-O layout segue o padrão de documentações técnicas: menu lateral por fase, índice "Nesta página", blocos de código com botão de copiar, busca (`Ctrl K` ou `/`), tema claro/escuro e navegação anterior/próxima.
+O layout segue o padrão de documentações técnicas: menu lateral por fase, índice "Nesta página", blocos de código com botão de copiar, busca (`Ctrl K` ou `/`), tema claro/escuro, trilha de navegação (breadcrumbs) e navegação anterior/próxima. O ícone de paleta no topo alterna o **estilo visual**: Híbrido (padrão: React + NestJS + Next.js), React (ciano), NestJS (vermelho) ou Next.js (monocromático). A escolha fica salva no navegador.
 
 > **Aviso:** o texto foi escrito sem compilar nem executar os exemplos. Nomes de *starters*, propriedades e APIs do Spring Boot 4 podem mudar; confira na [documentação oficial](https://docs.spring.io/spring-boot/) e no [Spring Initializr](https://start.spring.io).
 

@@ -245,7 +245,7 @@ function layout({ root, url, title, description, sidebar, main, toc, prev, next,
 <meta property="og:description" content="${esc(description)}">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="${FAVICON}">
-<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
 <link rel="stylesheet" href="${root}assets/style.css">
 </head>
 <body>
@@ -256,6 +256,13 @@ function layout({ root, url, title, description, sidebar, main, toc, prev, next,
   <nav class="top-links" aria-label="Fases">${PHASES.map((p) => `<a href="${root}${p.slug}/index.html">Fase ${p.n}</a>`).join('')}</nav>
   <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
   <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <div class="style-pick"><button class="icon-btn style-btn" type="button" aria-label="Escolher estilo visual" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4c.6.7.2 3.1-2.6 3.1z"/></svg></button>
+    <ul class="style-menu" hidden role="menu"><li class="sm-title">Estilo visual</li>
+      <li><button type="button" data-style="hibrido" role="menuitemradio"><b>Híbrido</b><small>React + NestJS + Next.js</small></button></li>
+      <li><button type="button" data-style="react" role="menuitemradio"><b>React</b><small>react.dev: ciano</small></button></li>
+      <li><button type="button" data-style="nest" role="menuitemradio"><b>NestJS</b><small>docs.nestjs.com: vermelho</small></button></li>
+      <li><button type="button" data-style="next" role="menuitemradio"><b>Next.js</b><small>nextjs.org/docs: monocromático</small></button></li>
+    </ul></div>
   <a class="icon-btn gh" href="${REPO}" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
 </header>
 <div class="shell">
@@ -286,8 +293,11 @@ ${nav}
 
 /* ------------------------------------------------------------------- build */
 
-function heroHtml({ eyebrow, title, lead }) {
-  return `<header class="hero-doc"><p class="eyebrow">${esc(eyebrow)}</p><h1>${esc(title)}</h1>${lead ? `<p class="lead">${esc(lead)}</p>` : ''}</header>`;
+function heroHtml({ eyebrow, title, lead, crumbs }) {
+  const bc = crumbs && crumbs.length
+    ? `<nav class="crumbs" aria-label="Trilha de navegação">${crumbs.map((c, i) => (c.url && i < crumbs.length - 1 ? `<a href="${c.url}">${esc(c.label)}</a>` : `<span>${esc(c.label)}</span>`)).join('<i>/</i>')}</nav>`
+    : '';
+  return `<header class="hero-doc">${bc}<p class="eyebrow">${esc(eyebrow)}</p><h1>${esc(title)}</h1>${lead ? `<p class="lead">${esc(lead)}</p>` : ''}</header>`;
 }
 
 function main() {
@@ -342,7 +352,7 @@ function main() {
       writeFileSync(join(OUT, url), layout({
         root: '../', url, title: ph.h1, description: leadPara.slice(0, 200),
         sidebar: sidebarFor(url), main: mainHtml, toc, prev, next, sourceFile: cfg.file,
-        hero: heroHtml({ eyebrow: `Fase ${cfg.n}`, title: cfg.short, lead: null })
+        hero: heroHtml({ eyebrow: `Fase ${cfg.n}`, title: cfg.short, lead: null, crumbs: [{ label: 'Início', url: '../index.html' }, { label: `Fase ${cfg.n}` }] })
       }));
       addIndex(`Fase ${cfg.n}: visão geral`, `Fase ${cfg.n}`, url, [{ h: '', id: '', text: [leadPara] }, ...body.sections]);
       pagesOut.push(url);
@@ -363,7 +373,7 @@ function main() {
       writeFileSync(join(OUT, url), layout({
         root: '../', url, title: pg.title, description: desc,
         sidebar: sidebarFor(url), main: learnHtml + r.html, toc: r.toc, prev, next, sourceFile: cfg.file,
-        hero: heroHtml({ eyebrow, title: pg.title, lead: pg.kind === 'topic' ? null : null })
+        hero: heroHtml({ eyebrow, title: pg.title, lead: null, crumbs: [{ label: 'Início', url: '../index.html' }, { label: `Fase ${cfg.n}`, url: 'index.html' }, { label: pg.short }] })
       }));
       addIndex(pg.title, `Fase ${cfg.n}`, url, r.sections.map((s, i) => (i === 0 ? { ...s, h: '' } : s)));
       pagesOut.push(url);
