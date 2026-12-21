@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 4</a><i>/</i><span>Spring Beans</span></nav><p class="eyebrow">Fase 4 · Tópico 2 de 11</p><h1>Spring Beans: escopos e ciclo de vida</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#escopos-scopes">Escopos (scopes)</a></li><li><a href="#ciclo-de-vida-de-um-bean">Ciclo de vida de um bean</a></li><li><a href="#quando-usar-cada-gancho">Quando usar cada gancho</a></li><li><a href="#inicializacao-tardia-lazy">Inicialização tardia (lazy)</a></li><li><a href="#criando-beans-condicionalmente">Criando beans condicionalmente</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#escopos-scopes">Escopos (scopes)</a></li><li><a href="#ciclo-de-vida-de-um-bean">Ciclo de vida de um bean</a></li><li><a href="#quando-usar-cada-gancho">Quando usar cada gancho</a></li><li><a href="#inicializacao-tardia-lazy">Inicialização tardia (lazy)</a></li><li><a href="#criando-beans-condicionalmente">Criando beans condicionalmente</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>Saber <strong>quando</strong> um bean nasce, quantas instâncias existem e <strong>quando morre</strong> evita bugs sutis de estado compartilhado, vazamento de recursos e inicialização fora de ordem.</p>
 <h2 id="escopos-scopes">Escopos (scopes)<a class="anchor" href="#escopos-scopes" aria-label="Link para esta seção">#</a></h2>
 <div class="table-wrap"><table>
@@ -173,6 +173,130 @@
     <span class="hljs-type">GatewayExterno</span> <span class="hljs-title function_">gatewayFake</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">GatewayFake</span>(); }
 }</code></pre></div>
 <p>Esse é o mesmo mecanismo que o Boot usa na auto-configuração (próximo tópico).</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="ciclo-de-vida-completo-observado">Ciclo de vida completo, observado<a class="anchor" href="#ciclo-de-vida-completo-observado" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ConexaoLegado</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">InitializingBean</span>, DisposableBean {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> String url;
+
+    ConexaoLegado(<span class="hljs-meta">@Value(&quot;${app.legado.url}&quot;)</span> String url) {
+        <span class="hljs-built_in">this</span>.url = url;
+        System.out.println(<span class="hljs-string">&quot;1. construtor&quot;</span>);
+    }
+
+    <span class="hljs-meta">@PostConstruct</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">abrir</span><span class="hljs-params">()</span> { System.out.println(<span class="hljs-string">&quot;2. @PostConstruct — abrindo &quot;</span> + url); }
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">afterPropertiesSet</span><span class="hljs-params">()</span> { System.out.println(<span class="hljs-string">&quot;3. afterPropertiesSet&quot;</span>); }
+
+    <span class="hljs-meta">@PreDestroy</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">fechar</span><span class="hljs-params">()</span> { System.out.println(<span class="hljs-string">&quot;4. @PreDestroy — liberando recursos&quot;</span>); }
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">destroy</span><span class="hljs-params">()</span> { System.out.println(<span class="hljs-string">&quot;5. destroy&quot;</span>); }
+}</code></pre></div>
+<p>Prefira <strong><code>@PostConstruct</code>/<code>@PreDestroy</code></strong> (padrão Jakarta, sem acoplar ao Spring) às interfaces <code>InitializingBean</code>/<code>DisposableBean</code>.</p>
+<blockquote>
+<p>Trabalho pesado na inicialização atrasa a subida da aplicação e quebra <em>health checks</em>. Para pré-aquecer caches, ouça <code>ApplicationReadyEvent</code> (tópico 10) em vez de usar <code>@PostConstruct</code>.</p>
+</blockquote>
+<h3 id="prototype-dentro-de-singleton-o-erro-e-as-tres-saidas">Prototype dentro de singleton: o erro e as três saídas<a class="anchor" href="#prototype-dentro-de-singleton-o-erro-e-as-tres-saidas" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Rascunho</span> { <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> <span class="hljs-type">String</span> <span class="hljs-variable">id</span> <span class="hljs-operator">=</span> UUID.randomUUID().toString(); <span class="hljs-type">String</span> <span class="hljs-title function_">id</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> id; } }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Errado</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Rascunho rascunho;                 <span class="hljs-comment">// injetado UMA vez; sempre o mesmo objeto</span>
+    Errado(Rascunho rascunho) { <span class="hljs-built_in">this</span>.rascunho = rascunho; }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ComProvider</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ObjectProvider&lt;Rascunho&gt; provider;
+    ComProvider(ObjectProvider&lt;Rascunho&gt; provider) { <span class="hljs-built_in">this</span>.provider = provider; }
+    <span class="hljs-type">String</span> <span class="hljs-title function_">novo</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> provider.getObject().id(); }      <span class="hljs-comment">// novo a cada chamada</span>
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@Scope(value = ConfigurableBeanFactory.SCOPE_PROTOTYPE, proxyMode = ScopedProxyMode.TARGET_CLASS)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">RascunhoProxy</span> { }        <span class="hljs-comment">// injetável direto: o proxy resolve um novo objeto a cada uso</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">FabricaConfig</span> {
+    <span class="hljs-meta">@Bean</span> <span class="hljs-meta">@Scope(&quot;prototype&quot;)</span>
+    <span class="hljs-type">Rascunho</span> <span class="hljs-title function_">rascunho</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Rascunho</span>(); }
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">Supplier</span>&lt;Rascunho&gt; <span class="hljs-title function_">fabricaDeRascunho</span><span class="hljs-params">(ObjectProvider&lt;Rascunho&gt; p)</span> { <span class="hljs-keyword">return</span> p::getObject; }
+}</code></pre></div>
+<h3 id="escopos-web">Escopos web<a class="anchor" href="#escopos-web" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@RequestScope</span>                       <span class="hljs-comment">// um objeto por requisição HTTP</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ContextoRequisicao</span> {
+    <span class="hljs-keyword">private</span> String correlationId;
+    <span class="hljs-comment">// getters/setters</span>
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@SessionScope</span>                       <span class="hljs-comment">// um por sessão HTTP</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CarrinhoSessao</span> { <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> <span class="hljs-type">List</span>&lt;Item&gt; <span class="hljs-variable">itens</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;&gt;(); }</code></pre></div>
+<p><code>@RequestScope</code> e <code>@SessionScope</code> já aplicam proxy, então podem ser injetados dentro de singletons. Em uma API <strong>stateless</strong> (Fase 6), evite <code>@SessionScope</code>.</p>
+<h3 id="conditional-beans-que-so-existem-em-certas-condicoes"><code>@Conditional</code>: beans que só existem em certas condições<a class="anchor" href="#conditional-beans-que-so-existem-em-certas-condicoes" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ArmazenamentoConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-meta">@ConditionalOnMissingBean(Armazenamento.class)</span>      <span class="hljs-comment">// só se ninguém definiu outro</span>
+    <span class="hljs-type">Armazenamento</span> <span class="hljs-title function_">armazenamentoLocal</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArmazenamentoLocal</span>(); }
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-meta">@ConditionalOnProperty(name = &quot;app.storage&quot;, havingValue = &quot;s3&quot;)</span>
+    <span class="hljs-type">Armazenamento</span> <span class="hljs-title function_">armazenamentoS3</span><span class="hljs-params">(<span class="hljs-meta">@Value(&quot;${app.s3.bucket}&quot;)</span> String bucket)</span> {
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArmazenamentoS3</span>(bucket);
+    }
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-meta">@ConditionalOnClass(name = &quot;io.micrometer.core.instrument.MeterRegistry&quot;)</span>
+    <span class="hljs-type">ColetorDeMetricas</span> <span class="hljs-title function_">coletor</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ColetorMicrometer</span>(); }
+}</code></pre></div>
+<p>Condição própria, quando as prontas não bastam:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">class</span> <span class="hljs-title class_">EmLinuxCondition</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">Condition</span> {
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">matches</span><span class="hljs-params">(ConditionContext ctx, AnnotatedTypeMetadata meta)</span> {
+        <span class="hljs-keyword">return</span> System.getProperty(<span class="hljs-string">&quot;os.name&quot;</span>, <span class="hljs-string">&quot;&quot;</span>).toLowerCase().contains(<span class="hljs-string">&quot;linux&quot;</span>);
+    }
+}
+
+<span class="hljs-meta">@Bean</span> <span class="hljs-meta">@Conditional(EmLinuxCondition.class)</span>
+<span class="hljs-type">MonitorSistema</span> <span class="hljs-title function_">monitorLinux</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">MonitorLinux</span>(); }</code></pre></div>
+<h3 id="beanpostprocessor-enxergando-o-conteiner-trabalhar"><code>BeanPostProcessor</code>: enxergando o contêiner trabalhar<a class="anchor" href="#beanpostprocessor-enxergando-o-conteiner-trabalhar" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">LogDeCriacao</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">BeanPostProcessor</span> {
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Object</span> <span class="hljs-title function_">postProcessAfterInitialization</span><span class="hljs-params">(Object bean, String nome)</span> {
+        <span class="hljs-keyword">if</span> (bean.getClass().getPackageName().startsWith(<span class="hljs-string">&quot;br.com.exemplo&quot;</span>)) {
+            System.out.printf(<span class="hljs-string">&quot;bean pronto: %-28s → %s%n&quot;</span>, nome, bean.getClass().getSimpleName());
+        }
+        <span class="hljs-keyword">return</span> bean;     <span class="hljs-comment">// aqui é onde proxies (@Transactional, @Cacheable…) são colocados no lugar</span>
+    }
+}</code></pre></div>
+<h3 id="ordem-de-inicializacao-e-dependson">Ordem de inicialização e <code>@DependsOn</code><a class="anchor" href="#ordem-de-inicializacao-e-dependson" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component(&quot;migrador&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">MigradorDeEsquema</span> { <span class="hljs-meta">@PostConstruct</span> <span class="hljs-type">void</span> <span class="hljs-title function_">rodar</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* aplica migrations */</span> } }
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@DependsOn(&quot;migrador&quot;)</span>                      <span class="hljs-comment">// só nasce depois do migrador</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CacheDeParametros</span> { <span class="hljs-meta">@PostConstruct</span> <span class="hljs-type">void</span> <span class="hljs-title function_">carregar</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* lê tabela já migrada */</span> } }</code></pre></div>
+<h3 id="inspecionando-os-beans-em-tempo-de-execucao">Inspecionando os beans em tempo de execução<a class="anchor" href="#inspecionando-os-beans-em-tempo-de-execucao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Inventario</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">CommandLineRunner</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ApplicationContext ctx;
+    Inventario(ApplicationContext ctx) { <span class="hljs-built_in">this</span>.ctx = ctx; }
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">run</span><span class="hljs-params">(String... args)</span> {
+        System.out.println(<span class="hljs-string">&quot;total de beans: &quot;</span> + ctx.getBeanDefinitionCount());
+        Arrays.stream(ctx.getBeanNamesForType(CalculadoraFrete.class)).forEach(System.out::println);
+        System.out.println(<span class="hljs-string">&quot;escopo singleton? &quot;</span> + ctx.isSingleton(<span class="hljs-string">&quot;freteService&quot;</span>));
+    }
+}</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -197,7 +321,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/01-spring-core.html"><span>Anterior</span><strong>1. Spring Core</strong></a><a class="next" href="../fase-4/03-spring-boot.html"><span>Próxima</span><strong>3. Spring Boot</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#escopos-scopes">Escopos (scopes)</a></li><li class="l2"><a href="#ciclo-de-vida-de-um-bean">Ciclo de vida de um bean</a></li><li class="l2"><a href="#quando-usar-cada-gancho">Quando usar cada gancho</a></li><li class="l2"><a href="#inicializacao-tardia-lazy">Inicialização tardia (lazy)</a></li><li class="l2"><a href="#criando-beans-condicionalmente">Criando beans condicionalmente</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#escopos-scopes">Escopos (scopes)</a></li><li class="l2"><a href="#ciclo-de-vida-de-um-bean">Ciclo de vida de um bean</a></li><li class="l2"><a href="#quando-usar-cada-gancho">Quando usar cada gancho</a></li><li class="l2"><a href="#inicializacao-tardia-lazy">Inicialização tardia (lazy)</a></li><li class="l2"><a href="#criando-beans-condicionalmente">Criando beans condicionalmente</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#ciclo-de-vida-completo-observado">Ciclo de vida completo, observado</a></li><li class="l3"><a href="#prototype-dentro-de-singleton-o-erro-e-as-tres-saidas">Prototype dentro de singleton: o erro e as três saídas</a></li><li class="l3"><a href="#escopos-web">Escopos web</a></li><li class="l3"><a href="#conditional-beans-que-so-existem-em-certas-condicoes">@Conditional: beans que só existem em certas condições</a></li><li class="l3"><a href="#beanpostprocessor-enxergando-o-conteiner-trabalhar">BeanPostProcessor: enxergando o contêiner trabalhar</a></li><li class="l3"><a href="#ordem-de-inicializacao-e-dependson">Ordem de inicialização e @DependsOn</a></li><li class="l3"><a href="#inspecionando-os-beans-em-tempo-de-execucao">Inspecionando os beans em tempo de execução</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

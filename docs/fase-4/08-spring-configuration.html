@@ -201,6 +201,168 @@
 <li>Falhar rápido: valide as propriedades na subida.</li>
 <li>Documente cada propriedade própria (Javadoc no campo gera metadados via processor).</li>
 </ul>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="configurationproperties-com-record-validacao-e-valores-padrao"><code>@ConfigurationProperties</code> com record, validação e valores padrão<a class="anchor" href="#configurationproperties-com-record-validacao-e-valores-padrao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Validated</span>
+<span class="hljs-meta">@ConfigurationProperties(prefix = &quot;app.pedido&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">PedidoProperties</span><span class="hljs-params">(
+
+    @DefaultValue(&quot;10&quot;)</span> <span class="hljs-meta">@Min(1)</span> <span class="hljs-meta">@Max(100)</span>
+    <span class="hljs-type">int</span> limiteItens,
+
+    <span class="hljs-meta">@NotNull</span> <span class="hljs-meta">@DefaultValue(&quot;PT15M&quot;)</span>
+    Duration prazoPagamento,
+
+    <span class="hljs-meta">@NotBlank</span>
+    String emailSuporte,
+
+    <span class="hljs-meta">@DefaultValue(&quot;true&quot;)</span>
+    <span class="hljs-type">boolean</span> notificarCliente,
+
+    <span class="hljs-meta">@Valid</span> <span class="hljs-meta">@NotNull</span>
+    Retentativa retentativa,
+
+    Map&lt;String, BigDecimal&gt; taxasPorEstado,
+
+    List&lt;<span class="hljs-meta">@NotBlank</span> String&gt; statusBloqueados) {
+
+    <span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">Retentativa</span><span class="hljs-params">(@Min(0)</span> <span class="hljs-meta">@DefaultValue(&quot;3&quot;)</span> <span class="hljs-type">int</span> tentativas,
+                              <span class="hljs-meta">@DefaultValue(&quot;PT2S&quot;)</span> Duration intervalo) {}
+}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">app:</span>
+  <span class="hljs-attr">pedido:</span>
+    <span class="hljs-attr">limite-itens:</span> <span class="hljs-number">20</span>
+    <span class="hljs-attr">prazo-pagamento:</span> <span class="hljs-string">30m</span>            <span class="hljs-comment"># Duration aceita 30m, PT30M, 1800s</span>
+    <span class="hljs-attr">email-suporte:</span> <span class="hljs-string">suporte@loja.com</span>
+    <span class="hljs-attr">retentativa:</span>
+      <span class="hljs-attr">tentativas:</span> <span class="hljs-number">5</span>
+      <span class="hljs-attr">intervalo:</span> <span class="hljs-string">3s</span>
+    <span class="hljs-attr">taxas-por-estado:</span>
+      <span class="hljs-attr">SP:</span> <span class="hljs-number">0.12</span>
+      <span class="hljs-attr">RJ:</span> <span class="hljs-number">0.14</span>
+    <span class="hljs-attr">status-bloqueados:</span> [<span class="hljs-string">CANCELADO</span>, <span class="hljs-string">FRAUDE</span>]</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@SpringBootApplication</span>
+<span class="hljs-meta">@ConfigurationPropertiesScan</span>            <span class="hljs-comment">// registra todas as @ConfigurationProperties do pacote</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">LojaApplication</span> { }</code></pre></div>
+<p>Com validação ligada, um valor fora da faixa <strong>impede a aplicação de subir</strong>, com uma mensagem clara, em vez de causar um erro estranho em produção horas depois.</p>
+<h3 id="nomes-relaxed-binding">Nomes: relaxed binding<a class="anchor" href="#nomes-relaxed-binding" aria-label="Link para esta seção">#</a></h3>
+<p>Uma mesma propriedade aceita várias grafias, e isso é o que permite configurar por variável de ambiente:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Forma</th>
+<th>Exemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kebab-case (recomendado em YAML)</td>
+<td><code>app.pedido.limite-itens</code></td>
+</tr>
+<tr>
+<td>camelCase</td>
+<td><code>app.pedido.limiteItens</code></td>
+</tr>
+<tr>
+<td>Variável de ambiente</td>
+<td><code>APP_PEDIDO_LIMITEITENS</code></td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-built_in">export</span> APP_PEDIDO_LIMITEITENS=50
+<span class="hljs-built_in">export</span> APP_PEDIDO_RETENTATIVA_TENTATIVAS=7
+<span class="hljs-built_in">export</span> APP_PEDIDO_TAXASPORESTADO_SP=0.13</code></pre></div>
+<h3 id="value-configurationproperties"><code>@Value</code> × <code>@ConfigurationProperties</code><a class="anchor" href="#value-configurationproperties" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ComValue</span> {                                  <span class="hljs-comment">// ok para 1 ou 2 valores soltos</span>
+    ComValue(<span class="hljs-meta">@Value(&quot;${app.pedido.limite-itens:10}&quot;)</span> <span class="hljs-type">int</span> limite,
+             <span class="hljs-meta">@Value(&quot;${app.pedido.email-suporte}&quot;)</span> String email,
+             <span class="hljs-meta">@Value(&quot;#{T(java.time.LocalDate).now().getYear()}&quot;)</span> <span class="hljs-type">int</span> ano) {}   <span class="hljs-comment">// SpEL</span>
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ComProperties</span> {                             <span class="hljs-comment">// preferível a partir de 3 valores</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PedidoProperties props;
+    ComProperties(PedidoProperties props) { <span class="hljs-built_in">this</span>.props = props; }
+}</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th><code>@Value</code></th>
+<th><code>@ConfigurationProperties</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Agrupa valores</td>
+<td>Não</td>
+<td><strong>Sim</strong></td>
+</tr>
+<tr>
+<td>Valida</td>
+<td>Não</td>
+<td><strong>Sim</strong> (<code>@Validated</code>)</td>
+</tr>
+<tr>
+<td>Tipos complexos (lista, mapa, aninhado)</td>
+<td>Limitado</td>
+<td><strong>Sim</strong></td>
+</tr>
+<tr>
+<td>Autocompletar no IDE</td>
+<td>Não</td>
+<td><strong>Sim</strong> (com o <em>configuration processor</em>)</td>
+</tr>
+<tr>
+<td>SpEL</td>
+<td><strong>Sim</strong></td>
+<td>Não</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="autocompletar-e-metadados-no-ide">Autocompletar e metadados no IDE<a class="anchor" href="#autocompletar-e-metadados-no-ide" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="xml"><div class="code-head"><span class="code-lang">xml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">dependency</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">groupId</span>&gt;</span>org.springframework.boot<span class="hljs-tag">&lt;/<span class="hljs-name">groupId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">artifactId</span>&gt;</span>spring-boot-configuration-processor<span class="hljs-tag">&lt;/<span class="hljs-name">artifactId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">optional</span>&gt;</span>true<span class="hljs-tag">&lt;/<span class="hljs-name">optional</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">dependency</span>&gt;</span></code></pre></div>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">json</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-json"><span class="hljs-comment">// gerado em target/classes/META-INF/spring-configuration-metadata.json</span>
+<span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;properties&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;app.pedido.limite-itens&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;java.lang.Integer&quot;</span><span class="hljs-punctuation">,</span>
+                    <span class="hljs-attr">&quot;defaultValue&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">10</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;description&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Máximo de itens por pedido.&quot;</span> <span class="hljs-punctuation">}</span> <span class="hljs-punctuation">]</span> <span class="hljs-punctuation">}</span></code></pre></div>
+<h3 id="propriedades-que-mudam-sem-reiniciar">Propriedades que mudam sem reiniciar<a class="anchor" href="#propriedades-que-mudam-sem-reiniciar" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@ConfigurationProperties(prefix = &quot;app.promocao&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PromocaoProperties</span> {              <span class="hljs-comment">// classe mutável + @RefreshScope (Spring Cloud) = recarregável</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-type">BigDecimal</span> <span class="hljs-variable">desconto</span> <span class="hljs-operator">=</span> BigDecimal.ZERO;
+    <span class="hljs-comment">// getters e setters</span>
+}</code></pre></div>
+<p>Sem o Spring Cloud Config (Fase 10), uma alternativa simples é guardar parâmetros que mudam com frequência <strong>no banco</strong>, com cache (Fase 5), e deixar no arquivo apenas o que é de infraestrutura.</p>
+<h3 id="segredos-fora-do-repositorio">Segredos fora do repositório<a class="anchor" href="#segredos-fora-do-repositorio" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">datasource:</span>
+    <span class="hljs-attr">url:</span> <span class="hljs-string">${DB_URL}</span>                       <span class="hljs-comment"># falha na subida se faltar: isso é bom</span>
+    <span class="hljs-attr">username:</span> <span class="hljs-string">${DB_USER}</span>
+    <span class="hljs-attr">password:</span> <span class="hljs-string">${DB_PASSWORD}</span>
+<span class="hljs-attr">app:</span>
+  <span class="hljs-attr">jwt.secret:</span> <span class="hljs-string">${JWT_SECRET}</span></code></pre></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-comment"># .env NUNCA versionado; .gitignore com .env, *.pem, *.p12</span>
+<span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;.env&quot;</span> &gt;&gt; .gitignore</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// máscara em logs: nunca imprima o objeto inteiro de configuração sensível</span>
+<span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">toString</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;DbProps[url=%s, user=%s, password=***]&quot;</span>.formatted(url, user); }</code></pre></div>
+<h3 id="lendo-qualquer-configuracao-pelo-environment">Lendo qualquer configuração pelo <code>Environment</code><a class="anchor" href="#lendo-qualquer-configuracao-pelo-environment" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Diagnostico</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Environment env;
+    Diagnostico(Environment env) { <span class="hljs-built_in">this</span>.env = env; }
+
+    <span class="hljs-type">void</span> <span class="hljs-title function_">imprimir</span><span class="hljs-params">()</span> {
+        System.out.println(env.getProperty(<span class="hljs-string">&quot;app.pedido.limite-itens&quot;</span>, Integer.class, <span class="hljs-number">10</span>));
+        System.out.println(env.getRequiredProperty(<span class="hljs-string">&quot;spring.application.name&quot;</span>));
+        ((AbstractEnvironment) env).getPropertySources()
+            .forEach(ps -&gt; System.out.println(<span class="hljs-string">&quot;fonte: &quot;</span> + ps.getName()));   <span class="hljs-comment">// ordem de precedência real</span>
+    }
+}</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -226,7 +388,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/07-spring-profiles.html"><span>Anterior</span><strong>7. Spring Profiles</strong></a><a class="next" href="../fase-4/09-spring-actuator.html"><span>Próxima</span><strong>9. Spring Actuator</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#properties-ou-yml">.properties ou .yml?</a></li><li class="l2"><a href="#de-onde-vem-cada-valor-ordem-de-precedencia">De onde vem cada valor: ordem de precedência</a></li><li class="l2"><a href="#variaveis-de-ambiente-o-mapeamento">Variáveis de ambiente: o mapeamento</a></li><li class="l2"><a href="#placeholders-e-valores-padrao">Placeholders e valores padrão</a></li><li class="l2"><a href="#lendo-valores-no-codigo-duas-formas">Lendo valores no código: duas formas</a></li><li class="l2"><a href="#importando-configuracoes-adicionais">Importando configurações adicionais</a></li><li class="l2"><a href="#observando-o-resultado">Observando o resultado</a></li><li class="l2"><a href="#boas-praticas">Boas práticas</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#properties-ou-yml">.properties ou .yml?</a></li><li class="l2"><a href="#de-onde-vem-cada-valor-ordem-de-precedencia">De onde vem cada valor: ordem de precedência</a></li><li class="l2"><a href="#variaveis-de-ambiente-o-mapeamento">Variáveis de ambiente: o mapeamento</a></li><li class="l2"><a href="#placeholders-e-valores-padrao">Placeholders e valores padrão</a></li><li class="l2"><a href="#lendo-valores-no-codigo-duas-formas">Lendo valores no código: duas formas</a></li><li class="l2"><a href="#importando-configuracoes-adicionais">Importando configurações adicionais</a></li><li class="l2"><a href="#observando-o-resultado">Observando o resultado</a></li><li class="l2"><a href="#boas-praticas">Boas práticas</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#configurationproperties-com-record-validacao-e-valores-padrao">@ConfigurationProperties com record, validação e valores padrão</a></li><li class="l3"><a href="#nomes-relaxed-binding">Nomes: relaxed binding</a></li><li class="l3"><a href="#value-configurationproperties">@Value × @ConfigurationProperties</a></li><li class="l3"><a href="#autocompletar-e-metadados-no-ide">Autocompletar e metadados no IDE</a></li><li class="l3"><a href="#propriedades-que-mudam-sem-reiniciar">Propriedades que mudam sem reiniciar</a></li><li class="l3"><a href="#segredos-fora-do-repositorio">Segredos fora do repositório</a></li><li class="l3"><a href="#lendo-qualquer-configuracao-pelo-environment">Lendo qualquer configuração pelo Environment</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

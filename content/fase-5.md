@@ -256,6 +256,202 @@ INSERT INTO cliente (nome, email) VALUES ('Ana', 'ana@x.com') RETURNING id;
 SELECT * FROM pedido WHERE id > :ultimo_id ORDER BY id LIMIT 20;   -- usa o índice, custo constante
 ```
 
+### Mais exemplos na prática
+
+Os exemplos abaixo usam um esquema pequeno de loja. Crie-o para acompanhar:
+
+```sql
+create table cliente (
+  id        bigint generated always as identity primary key,
+  nome      varchar(120) not null,
+  estado    char(2)      not null,
+  criado_em date         not null default current_date
+);
+
+create table pedido (
+  id         bigint generated always as identity primary key,
+  cliente_id bigint        not null references cliente(id),
+  status     varchar(20)   not null,
+  total      numeric(12,2) not null,
+  criado_em  timestamptz   not null default now()
+);
+
+insert into cliente (nome, estado) values ('Ana','SP'),('Bruno','RJ'),('Carla','SP'),('Diego','MG');
+insert into pedido (cliente_id, status, total) values
+ (1,'PAGO',250.00),(1,'PAGO',120.50),(2,'CANCELADO',80.00),
+ (2,'PAGO',310.90),(3,'PENDENTE',59.90),(1,'PENDENTE',20.00);
+```
+
+#### Agregação com `GROUP BY` e `HAVING`
+
+```sql
+-- faturamento por estado, só onde passou de R$ 200
+select  c.estado,
+        count(*)                     as qtd_pedidos,
+        sum(p.total)                 as faturamento,
+        round(avg(p.total), 2)       as ticket_medio,
+        min(p.total)                 as menor,
+        max(p.total)                 as maior
+from    pedido p
+join    cliente c on c.id = p.cliente_id
+where   p.status = 'PAGO'                 -- WHERE filtra LINHAS (antes de agrupar)
+group by c.estado
+having  sum(p.total) > 200                -- HAVING filtra GRUPOS (depois de agrupar)
+order by faturamento desc;
+```
+
+| estado | qtd_pedidos | faturamento | ticket_medio |
+| --- | --- | --- | --- |
+| SP | 2 | 370.50 | 185.25 |
+| RJ | 1 | 310.90 | 310.90 |
+
+#### `CASE`: pivô e classificação
+
+```sql
+select  c.estado,
+        count(*) filter (where p.status = 'PAGO')      as pagos,       -- sintaxe PostgreSQL
+        count(*) filter (where p.status = 'PENDENTE')  as pendentes,
+        sum(case when p.status = 'CANCELADO' then 1 else 0 end) as cancelados,  -- SQL padrão
+        case
+          when sum(p.total) >= 300 then 'ouro'
+          when sum(p.total) >= 100 then 'prata'
+          else 'bronze'
+        end as faixa
+from    pedido p join cliente c on c.id = p.cliente_id
+group by c.estado;
+```
+
+#### Funções de janela: o que o `GROUP BY` não faz
+
+A diferença essencial: `GROUP BY` **colapsa** linhas; a função de janela **mantém** cada linha e calcula olhando um conjunto delas.
+
+```sql
+select  p.id,
+        c.nome,
+        p.total,
+        sum(p.total)  over (partition by p.cliente_id)                   as total_do_cliente,
+        round(100 * p.total / sum(p.total) over (partition by p.cliente_id), 1) as pct_do_cliente,
+        row_number()  over (partition by p.cliente_id order by p.total desc)    as posicao,
+        rank()        over (order by p.total desc)                       as rank_geral,
+        lag(p.total)  over (partition by p.cliente_id order by p.criado_em)     as pedido_anterior,
+        sum(p.total)  over (order by p.criado_em rows between unbounded preceding and current row)
+                                                                          as acumulado
+from    pedido p join cliente c on c.id = p.cliente_id
+order by c.nome, p.criado_em;
+```
+
+| Função | Para quê |
+| --- | --- |
+| `row_number()` | Numeração sem empate (1,2,3) |
+| `rank()` / `dense_rank()` | Com empate (1,1,3) / (1,1,2) |
+| `lag()` / `lead()` | Valor da linha anterior / seguinte |
+| `sum() over (order by …)` | Soma acumulada |
+| `ntile(4)` | Divide em quartis |
+| `first_value()` / `last_value()` | Primeiro/último da janela |
+
+#### "O pedido mais caro de cada cliente"
+
+```sql
+-- com função de janela (portável)
+with ranqueado as (
+  select p.*, row_number() over (partition by cliente_id order by total desc, id) as rn
+  from   pedido p
+)
+select cliente_id, id, total from ranqueado where rn = 1;
+```
+
+```sql
+-- com DISTINCT ON (PostgreSQL: mais curto e costuma ser mais rápido)
+select distinct on (cliente_id) cliente_id, id, total
+from   pedido
+order  by cliente_id, total desc, id;
+```
+
+#### CTE e CTE recursiva
+
+```sql
+with pagos as (
+  select cliente_id, sum(total) as total from pedido where status = 'PAGO' group by cliente_id
+),
+media as (
+  select avg(total) as m from pagos
+)
+select c.nome, p.total
+from   pagos p join cliente c on c.id = p.cliente_id, media
+where  p.total > media.m;
+```
+
+```sql
+-- hierarquia de categorias (árvore)
+with recursive arvore as (
+  select id, nome, pai_id, 1 as nivel, nome::text as caminho
+  from   categoria where pai_id is null
+  union all
+  select c.id, c.nome, c.pai_id, a.nivel + 1, a.caminho || ' > ' || c.nome
+  from   categoria c join arvore a on c.pai_id = a.id
+)
+select repeat('  ', nivel - 1) || nome as hierarquia, caminho from arvore order by caminho;
+```
+
+#### `UPSERT`, `RETURNING` e atualização em lote
+
+```sql
+-- insere ou atualiza (ON CONFLICT é do PostgreSQL; MySQL usa ON DUPLICATE KEY)
+insert into estoque (produto_id, quantidade)
+values (10, 5)
+on conflict (produto_id)
+do update set quantidade = estoque.quantidade + excluded.quantidade
+returning produto_id, quantidade;
+```
+
+```sql
+-- UPDATE lendo de outra tabela
+update pedido p
+set    status = 'EXPIRADO'
+from   cliente c
+where  c.id = p.cliente_id
+  and  p.status = 'PENDENTE'
+  and  p.criado_em < now() - interval '7 days'
+returning p.id, c.nome;
+```
+
+```sql
+-- DELETE seguro: sempre rode o SELECT equivalente antes
+select * from pedido where status = 'CANCELADO' and criado_em < now() - interval '1 year';
+delete  from pedido where status = 'CANCELADO' and criado_em < now() - interval '1 year';
+```
+
+#### `NULL`: a fonte silenciosa de bugs
+
+```sql
+select null = null;          -- NULL (não é "true"!)
+select null is null;         -- true
+select count(*), count(telefone) from cliente;      -- count(coluna) IGNORA nulos
+select coalesce(telefone, 'não informado') from cliente;
+select nullif(divisor, 0);                           -- evita divisão por zero
+select sum(total) from pedido where status = 'INEXISTENTE';   -- NULL, não 0
+select coalesce(sum(total), 0) from pedido where status = 'INEXISTENTE';   -- 0
+```
+
+```sql
+-- NOT IN com subconsulta que devolve NULL não retorna nada: use NOT EXISTS
+select * from cliente c where not exists (select 1 from pedido p where p.cliente_id = c.id);
+```
+
+#### Datas e intervalos
+
+```sql
+select now(), current_date, current_timestamp;
+select date_trunc('month', criado_em) as mes, sum(total)
+from   pedido group by 1 order by 1;                          -- faturamento mensal
+select criado_em + interval '30 days' as vencimento from pedido;
+select age(now(), criado_em) from pedido;
+select extract(dow from criado_em) as dia_da_semana from pedido;
+select generate_series(date '2026-01-01', date '2026-12-01', interval '1 month');  -- calendário
+```
+
+---
+
 ### Erros comuns
 
 - `SELECT *` em código de produção (traz colunas desnecessárias, quebra se o esquema mudar).
@@ -369,6 +565,170 @@ Sistemas reais raramente apagam dados. Duas práticas comuns:
 
 Antes de codificar, desenhe o **DER** (Diagrama Entidade-Relacionamento) com entidades, atributos e a notação de cardinalidade (pé de galinha). Ferramentas: dbdiagram.io, draw.io, ou o diagrama do DBeaver/IntelliJ gerado a partir do banco. Revise com a pergunta: *"que perguntas o sistema precisa responder, e este modelo as responde sem malabarismo?"*
 
+### Mais exemplos na prática
+
+#### Um esquema completo e comentado
+
+```sql
+create table categoria (
+  id        bigint generated always as identity primary key,
+  nome      varchar(80) not null,
+  pai_id    bigint      references categoria(id),          -- auto-relacionamento (árvore)
+  constraint uk_categoria_nome unique (nome)
+);
+
+create table produto (
+  id           bigint generated always as identity primary key,
+  sku          varchar(40)   not null,
+  nome         varchar(160)  not null,
+  preco        numeric(12,2) not null,
+  categoria_id bigint        not null,
+  ativo        boolean       not null default true,
+  criado_em    timestamptz   not null default now(),
+
+  constraint uk_produto_sku      unique (sku),
+  constraint ck_produto_preco    check (preco >= 0),
+  constraint fk_produto_categoria foreign key (categoria_id)
+      references categoria(id) on delete restrict            -- não deixa apagar categoria em uso
+);
+
+create table pedido (
+  id          bigint generated always as identity primary key,
+  cliente_id  bigint      not null references cliente(id),
+  status      varchar(20) not null default 'PENDENTE',
+  criado_em   timestamptz not null default now(),
+  constraint ck_pedido_status check (status in ('PENDENTE','PAGO','ENVIADO','ENTREGUE','CANCELADO'))
+);
+
+create table item_pedido (
+  pedido_id      bigint        not null,
+  produto_id     bigint        not null,
+  quantidade     integer       not null,
+  preco_unitario numeric(12,2) not null,                    -- preço CONGELADO na compra
+
+  constraint pk_item primary key (pedido_id, produto_id),    -- chave composta
+  constraint fk_item_pedido  foreign key (pedido_id)  references pedido(id) on delete cascade,
+  constraint fk_item_produto foreign key (produto_id) references produto(id) on delete restrict,
+  constraint ck_item_qtd     check (quantidade > 0)
+);
+```
+
+> `preco_unitario` repetido no item **não** é desnormalização por descuido: é um **fato histórico**. Se o produto mudar de preço amanhã, o pedido de ontem não pode mudar junto.
+
+#### Cardinalidades, na prática
+
+```sql
+-- 1:1 → mesma PK nas duas tabelas (ou unique na FK)
+create table usuario (id bigint generated always as identity primary key, email varchar(180) not null unique);
+create table perfil  (usuario_id bigint primary key references usuario(id) on delete cascade,
+                      bio text, avatar_url varchar(300));
+
+-- 1:N → a FK fica no lado "muitos"
+create table endereco (id bigint generated always as identity primary key,
+                       cliente_id bigint not null references cliente(id) on delete cascade,
+                       logradouro varchar(200) not null, cep char(8) not null);
+
+-- N:N → tabela de ligação, com PK composta
+create table produto_tag (
+  produto_id bigint not null references produto(id) on delete cascade,
+  tag_id     bigint not null references tag(id)     on delete cascade,
+  primary key (produto_id, tag_id)
+);
+
+-- N:N com atributos → a ligação vira entidade própria
+create table matricula (
+  aluno_id bigint not null references aluno(id),
+  turma_id bigint not null references turma(id),
+  data_matricula date not null default current_date,
+  nota numeric(4,2),
+  primary key (aluno_id, turma_id)
+);
+```
+
+#### Escolhendo os tipos certos
+
+| Precisa de | Use | Evite |
+| --- | --- | --- |
+| Dinheiro | `numeric(12,2)` | `float`, `double`, `money` |
+| Texto variável | `varchar(n)` ou `text` | `char(n)` com desperdício |
+| Data e hora com fuso | `timestamptz` | `timestamp` sem fuso |
+| Verdadeiro/falso | `boolean` | `char(1)` com 'S'/'N' |
+| Identificador | `bigint identity` ou `uuid` | `varchar` com número |
+| Conjunto fixo | `varchar` + `check` (ou `enum`) | Número mágico sem documentação |
+| Documento semiestruturado | `jsonb` | `text` com JSON dentro |
+
+```sql
+-- por que não usar float para dinheiro
+select 0.1::float8 + 0.2::float8 = 0.3::float8;    -- false
+select 0.1::numeric + 0.2::numeric = 0.3::numeric; -- true
+```
+
+#### Ações referenciais
+
+```sql
+on delete cascade     -- apagou o pedido, apagam-se os itens (relação de composição)
+on delete restrict    -- impede apagar enquanto houver filhos (o padrão mais seguro)
+on delete set null    -- o filho sobrevive sem o pai (ex.: produto sem categoria)
+on update cascade     -- raro quando a PK é artificial e nunca muda
+```
+
+#### Chave natural × chave artificial
+
+```sql
+-- artificial (surrogate): padrão recomendado
+id bigint generated always as identity primary key
+
+-- natural: CPF como PK parece bom até o dia em que precisa mudar ou é digitado errado
+cpf char(11) primary key
+
+-- solução usual: id artificial como PK + unique na chave natural
+id  bigint generated always as identity primary key,
+cpf char(11) not null unique
+```
+
+```sql
+-- UUID: bom para ids expostos publicamente e geração distribuída
+id uuid primary key default gen_random_uuid()
+```
+
+> UUID aleatório como PK em tabelas muito grandes fragmenta índices. Um padrão comum é `bigint` como PK interna e um `uuid` público (`unique`) para a API.
+
+#### Soft delete e auditoria
+
+```sql
+alter table produto add column excluido_em timestamptz;
+create unique index uk_produto_sku_ativo on produto (sku) where excluido_em is null;  -- índice parcial
+
+-- "apagar"
+update produto set excluido_em = now() where id = 10;
+-- consultar
+select * from produto where excluido_em is null;
+```
+
+```sql
+create table produto_auditoria (
+  id          bigint generated always as identity primary key,
+  produto_id  bigint      not null,
+  operacao    char(1)     not null,       -- I, U, D
+  dados_antes jsonb,
+  dados_depois jsonb,
+  usuario     varchar(120),
+  em          timestamptz not null default now()
+);
+```
+
+#### Modelo lógico em uma figura
+
+```text
+cliente 1 ────< endereco
+   │ 1
+   └──< pedido 1 ────< item_pedido >──── 1 produto >──── 1 categoria
+            │                                 │
+            └ 1 ──── 1 pagamento              └──< produto_tag >──── tag
+```
+
+---
+
 ### Erros comuns
 
 - Tabelas sem PK ou sem FK declaradas (integridade só "na aplicação").
@@ -451,6 +811,154 @@ Quando desnormalizar, você assume a responsabilidade de **manter a cópia consi
 ### Normalização e ORM
 
 O modelo normalizado mapeia naturalmente para entidades JPA com `@ManyToOne`, `@OneToMany` e `@ManyToMany`. Por isso este tópico antecede o JPA: o ORM é só tradutor, o desenho é seu.
+
+### Mais exemplos na prática
+
+#### O mesmo dado, antes e depois de normalizar
+
+**Tabela crua (0FN):** repete cliente, mistura vários produtos em uma coluna e guarda um total que pode divergir.
+
+| pedido_id | cliente | cliente_email | produtos | total |
+| --- | --- | --- | --- | --- |
+| 1 | Ana Souza | ana@x.com | Caneca; Camiseta | 79.80 |
+| 2 | Ana Sousa | ana@x.com | Caneca | 19.90 |
+
+Problemas visíveis: o nome foi digitado de duas formas, `produtos` não é consultável, e não dá para saber a quantidade nem o preço de cada item.
+
+**1FN — um valor por célula:**
+
+```sql
+create table pedido_item_1fn (
+  pedido_id   bigint not null,
+  cliente     varchar(120) not null,
+  cliente_email varchar(180) not null,
+  produto     varchar(160) not null,
+  quantidade  integer not null,
+  preco       numeric(12,2) not null,
+  primary key (pedido_id, produto)
+);
+```
+
+**2FN — nada depende de parte da chave.** `cliente` depende só de `pedido_id`, não do par (`pedido_id`, `produto`):
+
+```sql
+create table pedido_2fn (
+  id bigint primary key,
+  cliente varchar(120) not null,
+  cliente_email varchar(180) not null
+);
+create table item_2fn (
+  pedido_id bigint not null references pedido_2fn(id),
+  produto   varchar(160) not null,
+  quantidade integer not null,
+  preco numeric(12,2) not null,
+  primary key (pedido_id, produto)
+);
+```
+
+**3FN — nenhum campo depende de outro campo não-chave.** `cliente_email` depende do cliente, não do pedido:
+
+```sql
+create table cliente_3fn (
+  id bigint generated always as identity primary key,
+  nome varchar(120) not null,
+  email varchar(180) not null unique
+);
+create table pedido_3fn (
+  id bigint generated always as identity primary key,
+  cliente_id bigint not null references cliente_3fn(id)
+);
+create table produto_3fn (
+  id bigint generated always as identity primary key,
+  nome varchar(160) not null,
+  preco_atual numeric(12,2) not null
+);
+create table item_3fn (
+  pedido_id bigint not null references pedido_3fn(id) on delete cascade,
+  produto_id bigint not null references produto_3fn(id),
+  quantidade integer not null check (quantidade > 0),
+  preco_unitario numeric(12,2) not null,          -- histórico, não é redundância
+  primary key (pedido_id, produto_id)
+);
+```
+
+#### O total calculado, não armazenado
+
+```sql
+create view pedido_total as
+select p.id, p.cliente_id, sum(i.quantidade * i.preco_unitario) as total
+from   pedido_3fn p
+join   item_3fn   i on i.pedido_id = p.id
+group  by p.id, p.cliente_id;
+```
+
+```sql
+select * from pedido_total where id = 1;     -- sempre coerente com os itens
+```
+
+#### Quando desnormalizar (e como manter a coerência)
+
+Desnormalize **depois** de medir, não por antecipação. Casos legítimos: relatório muito lido, contador caro de calcular, dado histórico.
+
+```sql
+-- 1) coluna derivada mantida por trigger
+alter table pedido_3fn add column total numeric(12,2) not null default 0;
+
+create or replace function recalcular_total() returns trigger as $$
+begin
+  update pedido_3fn p
+  set    total = coalesce((select sum(quantidade * preco_unitario) from item_3fn i where i.pedido_id = p.id), 0)
+  where  p.id = coalesce(new.pedido_id, old.pedido_id);
+  return null;
+end; $$ language plpgsql;
+
+create trigger trg_item_total
+after insert or update or delete on item_3fn
+for each row execute function recalcular_total();
+```
+
+```sql
+-- 2) visão materializada para relatório pesado
+create materialized view faturamento_mensal as
+select date_trunc('month', p.criado_em) as mes, sum(i.quantidade * i.preco_unitario) as total
+from   pedido_3fn p join item_3fn i on i.pedido_id = p.id
+group  by 1;
+
+create unique index on faturamento_mensal (mes);
+refresh materialized view concurrently faturamento_mensal;     -- em um job noturno
+```
+
+#### Quando o JSON é a escolha certa
+
+Atributos que variam por tipo de produto não precisam virar 40 colunas nulas:
+
+```sql
+alter table produto add column atributos jsonb not null default '{}'::jsonb;
+
+update produto set atributos = '{"voltagem":"220v","garantiaMeses":24}'::jsonb where id = 1;
+
+select nome, atributos->>'voltagem' as voltagem
+from   produto
+where  atributos @> '{"voltagem":"220v"}';
+
+create index idx_produto_atributos on produto using gin (atributos);   -- índice para jsonb
+```
+
+Regra prática: o que você **filtra, agrupa e relaciona** merece coluna; o que é **descritivo e variável** pode ser `jsonb`.
+
+#### Checklist rápido de modelagem
+
+```text
+[ ] Cada tabela representa UMA coisa e tem chave primária.
+[ ] Nenhuma coluna guarda lista (CSV) ou vários significados.
+[ ] Toda coluna depende da chave inteira e só dela.
+[ ] Valores que se repetem viram tabela de referência (status, categoria).
+[ ] Dado histórico (preço na compra) é copiado de propósito e documentado.
+[ ] Dado calculável não é armazenado — a não ser por desempenho medido, com trigger ou view materializada.
+[ ] Restrições (not null, unique, check, FK) estão no banco, não só no Java.
+```
+
+---
 
 ### Erros comuns
 
@@ -585,6 +1093,186 @@ CROSS JOIN LATERAL (
 
 `LATERAL` permite que a subconsulta use colunas das tabelas anteriores: resolve o clássico "top N por grupo" com ótima performance quando há índice.
 
+### Mais exemplos na prática
+
+#### Os tipos de join, com o mesmo par de tabelas
+
+```sql
+-- INNER: só quem tem correspondência dos dois lados
+select c.nome, p.id, p.total
+from   cliente c
+join   pedido  p on p.cliente_id = c.id;
+
+-- LEFT: todos os clientes, mesmo sem pedido (colunas de pedido vêm NULL)
+select c.nome, p.id
+from   cliente c
+left join pedido p on p.cliente_id = c.id;
+
+-- clientes SEM pedido (anti-join)
+select c.nome
+from   cliente c
+left join pedido p on p.cliente_id = c.id
+where  p.id is null;
+
+-- FULL: tudo dos dois lados
+select c.nome, p.id from cliente c full join pedido p on p.cliente_id = c.id;
+
+-- CROSS: produto cartesiano (útil para gerar combinações, perigoso por acidente)
+select t.nome, s.nome from tamanho t cross join sabor s;
+```
+
+> O erro mais comum: pôr o filtro da tabela à direita no `WHERE` de um `LEFT JOIN`. Isso o transforma em `INNER JOIN` silenciosamente.
+
+```sql
+-- ERRADO: vira inner join
+select c.nome, p.id from cliente c
+left join pedido p on p.cliente_id = c.id
+where p.status = 'PAGO';
+
+-- CERTO: a condição vai para o ON
+select c.nome, p.id from cliente c
+left join pedido p on p.cliente_id = c.id and p.status = 'PAGO';
+```
+
+#### Join de várias tabelas, com agregação
+
+```sql
+select  c.nome                                   as cliente,
+        cat.nome                                 as categoria,
+        count(distinct p.id)                     as pedidos,
+        sum(i.quantidade)                        as pecas,
+        sum(i.quantidade * i.preco_unitario)     as valor
+from        cliente    c
+join        pedido     p   on p.cliente_id  = c.id
+join        item_pedido i  on i.pedido_id   = p.id
+join        produto    pr  on pr.id         = i.produto_id
+join        categoria  cat on cat.id        = pr.categoria_id
+left join   pagamento  pg  on pg.pedido_id  = p.id
+where   p.status = 'PAGO'
+  and   p.criado_em >= date_trunc('year', now())
+group by c.nome, cat.nome
+having  sum(i.quantidade * i.preco_unitario) > 100
+order by valor desc
+limit 20;
+```
+
+#### Self join
+
+```sql
+-- cada funcionário com o nome do gestor
+select f.nome as funcionario, g.nome as gestor
+from   funcionario f
+left join funcionario g on g.id = f.gestor_id;
+```
+
+```sql
+-- pares de produtos comprados juntos
+select a.produto_id as produto_a, b.produto_id as produto_b, count(*) as vezes
+from   item_pedido a
+join   item_pedido b on b.pedido_id = a.pedido_id and b.produto_id > a.produto_id
+group  by 1, 2
+having count(*) >= 3
+order  by vezes desc;
+```
+
+#### Subconsultas: os três lugares onde aparecem
+
+```sql
+-- 1) escalar, no SELECT (uma linha, uma coluna)
+select c.nome,
+       (select count(*) from pedido p where p.cliente_id = c.id)            as qtd_pedidos,
+       (select max(p.criado_em) from pedido p where p.cliente_id = c.id)    as ultimo_pedido
+from   cliente c;
+
+-- 2) no WHERE, com IN / EXISTS
+select * from cliente c
+where  c.id in (select cliente_id from pedido where total > 300);
+
+select * from cliente c
+where  exists (select 1 from pedido p where p.cliente_id = c.id and p.total > 300);
+
+-- 3) no FROM (tabela derivada)
+select estado, round(avg(total), 2) as media
+from  (select c.estado, p.total from pedido p join cliente c on c.id = p.cliente_id
+       where p.status = 'PAGO') t
+group by estado;
+```
+
+#### `EXISTS` × `IN` × `JOIN`
+
+| Situação | Prefira |
+| --- | --- |
+| Só verificar existência | `EXISTS` (para na primeira linha encontrada) |
+| Lista pequena e fixa de valores | `IN (1, 2, 3)` |
+| Precisa de colunas da outra tabela | `JOIN` |
+| Negação com possibilidade de `NULL` | **`NOT EXISTS`** (nunca `NOT IN`) |
+
+```sql
+-- a armadilha do NOT IN com NULL
+select * from cliente where id not in (select cliente_id from pedido);
+-- se QUALQUER cliente_id for NULL, o resultado é VAZIO. Use:
+select * from cliente c where not exists (select 1 from pedido p where p.cliente_id = c.id);
+```
+
+#### `LATERAL`: subconsulta que enxerga a linha de fora
+
+```sql
+-- os 3 pedidos mais recentes de cada cliente
+select c.nome, u.id, u.total, u.criado_em
+from   cliente c
+cross join lateral (
+    select p.id, p.total, p.criado_em
+    from   pedido p
+    where  p.cliente_id = c.id             -- referencia a linha externa: só possível com LATERAL
+    order  by p.criado_em desc
+    limit  3
+) u
+order by c.nome, u.criado_em desc;
+```
+
+#### Conjuntos: `UNION`, `INTERSECT`, `EXCEPT`
+
+```sql
+select email from cliente
+union                       -- remove duplicatas (mais caro)
+select email from lead;
+
+select email from cliente
+union all                   -- mantém duplicatas (mais rápido; use quando sabe que não há)
+select email from lead;
+
+select email from cliente intersect select email from lead;   -- em ambos
+select email from lead     except    select email from cliente; -- leads que ainda não compraram
+```
+
+#### Lendo um plano de execução de join
+
+```sql
+explain analyze
+select c.nome, count(*) from cliente c join pedido p on p.cliente_id = c.id group by c.nome;
+```
+
+```text
+HashAggregate  (cost=… rows=4) (actual time=0.120..0.123 rows=3 loops=1)
+  ->  Hash Join  (cost=… rows=6) (actual time=0.060..0.085 rows=6 loops=1)
+        Hash Cond: (p.cliente_id = c.id)
+        ->  Seq Scan on pedido p
+        ->  Hash
+              ->  Seq Scan on cliente c
+Planning Time: 0.３ ms
+Execution Time: 0.２ ms
+```
+
+| Estratégia | Quando o planejador escolhe |
+| --- | --- |
+| **Nested Loop** | Um lado é muito pequeno, e há índice do outro lado |
+| **Hash Join** | Conjuntos médios/grandes sem ordenação útil |
+| **Merge Join** | Ambos já ordenados pela chave de junção |
+
+Se aparecer `Seq Scan` em tabela grande dentro de um join frequente, falta índice na coluna de FK (tópico 5).
+
+---
+
 ### Erros comuns
 
 - `INNER JOIN` onde deveria ser `LEFT JOIN`, escondendo clientes sem pedidos.
@@ -715,6 +1403,167 @@ CREATE INDEX CONCURRENTLY idx_x ON tabela (coluna);
 7. Em aplicações, **reduza o número de idas ao banco** (problema N+1, tópico 10): 1 consulta grande costuma vencer 1000 pequenas.
 8. Considere cache (tópicos 14 e 15) para dados lidos muito e alterados pouco.
 
+### Mais exemplos na prática
+
+#### Criando os índices que faltam
+
+```sql
+-- FK quase sempre merece índice: o banco NÃO cria sozinho (o PostgreSQL só indexa a PK)
+create index idx_pedido_cliente on pedido (cliente_id);
+
+-- filtro + ordenação na mesma consulta
+create index idx_pedido_status_data on pedido (status, criado_em desc);
+
+-- unicidade de negócio (e índice de brinde)
+create unique index uk_produto_sku on produto (sku);
+
+-- índice parcial: menor e mais rápido, só para o subconjunto consultado
+create index idx_pedido_abertos on pedido (criado_em) where status in ('PENDENTE','PAGO');
+
+-- índice por expressão: necessário quando a consulta aplica função na coluna
+create index idx_cliente_email_lower on cliente (lower(email));
+
+-- coberto (index only scan): inclui colunas lidas, sem ir à tabela
+create index idx_pedido_cobertura on pedido (cliente_id) include (status, total);
+
+-- em produção, sem travar escrita
+create index concurrently idx_pedido_criado_em on pedido (criado_em);
+```
+
+#### A regra da ordem em índice composto
+
+Um índice `(a, b, c)` serve para filtros em `a`, `(a, b)` e `(a, b, c)` — mas **não** para um filtro só em `b` ou `c`. Pense em lista telefônica: ordenada por sobrenome e depois nome, ela não ajuda a achar "todos os João".
+
+```sql
+create index idx_abc on pedido (status, cliente_id, criado_em);
+
+select … where status = 'PAGO';                                   -- usa
+select … where status = 'PAGO' and cliente_id = 7;                -- usa
+select … where status = 'PAGO' and cliente_id = 7 order by criado_em;  -- usa (inclusive na ordenação)
+select … where cliente_id = 7;                                    -- NÃO usa bem
+```
+
+#### O que impede o índice de ser usado
+
+```sql
+-- função sobre a coluna
+where lower(email) = 'ana@x.com'           -- só com índice por expressão
+where date(criado_em) = '2026-12-01'       -- reescreva:
+where criado_em >= '2026-12-01' and criado_em < '2026-12-02'
+
+-- LIKE com curinga à esquerda
+where nome like '%silva'                   -- não usa B-tree; considere trigramas (pg_trgm)
+where nome like 'silva%'                   -- usa
+
+-- tipos diferentes (cast implícito)
+where cpf = 12345678901                    -- cpf é varchar → vira cast e ignora o índice
+where cpf = '12345678901'
+
+-- negação e OR amplo
+where status <> 'PAGO'
+where status = 'PAGO' or total > 1000      -- às vezes compensa UNION ALL de duas consultas
+```
+
+#### `EXPLAIN ANALYZE`: o que olhar
+
+```sql
+explain (analyze, buffers, verbose)
+select * from pedido where status = 'PAGO' and criado_em > now() - interval '30 days';
+```
+
+```text
+Bitmap Heap Scan on pedido  (cost=12.4..98.7 rows=420 width=64) (actual time=0.21..0.88 rows=438 loops=1)
+  Recheck Cond: ((status)::text = 'PAGO'::text)
+  Filter: (criado_em > (now() - '30 days'::interval))
+  Buffers: shared hit=63
+  ->  Bitmap Index Scan on idx_pedido_status_data  (actual time=0.09..0.09 rows=438 loops=1)
+Planning Time: 0.３ ms
+Execution Time: 1.１ ms
+```
+
+| Sinal no plano | O que costuma significar |
+| --- | --- |
+| `Seq Scan` em tabela grande | Falta índice (ou o filtro pega quase tudo) |
+| `rows` estimado ≫ ou ≪ `rows` real | Estatísticas desatualizadas: rode `ANALYZE` |
+| `Nested Loop` com `loops=` alto | Consulta N+1 do lado do banco |
+| `Sort` com `external merge Disk` | `work_mem` pequeno para essa ordenação |
+| `Index Only Scan` | Ótimo: nem foi à tabela |
+
+```sql
+analyze pedido;                                   -- atualiza estatísticas
+vacuum (analyze, verbose) pedido;                 -- limpa linhas mortas e atualiza
+```
+
+#### Achando as consultas lentas
+
+```sql
+create extension if not exists pg_stat_statements;
+
+select  round(mean_exec_time::numeric, 2) as media_ms,
+        calls,
+        round(total_exec_time::numeric)   as total_ms,
+        left(query, 90)                   as consulta
+from    pg_stat_statements
+order by total_exec_time desc
+limit 10;
+```
+
+```sql
+-- índices que ninguém usa (ocupam espaço e deixam a escrita mais lenta)
+select relname as tabela, indexrelname as indice, idx_scan as usos,
+       pg_size_pretty(pg_relation_size(indexrelid)) as tamanho
+from   pg_stat_user_indexes
+where  idx_scan = 0
+order by pg_relation_size(indexrelid) desc;
+```
+
+```sql
+-- tabelas com mais leitura sequencial do que indexada
+select relname, seq_scan, idx_scan, n_live_tup
+from   pg_stat_user_tables
+where  seq_scan > idx_scan and n_live_tup > 10000
+order by seq_scan desc;
+```
+
+#### Paginação que não degrada
+
+```sql
+-- OFFSET grande é lento: o banco lê e descarta tudo que vem antes
+select * from pedido order by id limit 20 offset 100000;     -- lê 100.020 linhas
+
+-- keyset pagination (cursor): sempre rápido
+select * from pedido where id > :ultimoIdVisto order by id limit 20;
+```
+
+```java
+// no Spring Data (Fase 5, tópico 11)
+interface PedidoRepository extends JpaRepository<Pedido, Long> {
+    List<Pedido> findTop20ByIdGreaterThanOrderByIdAsc(Long ultimoId);
+}
+```
+
+#### Tipos de índice do PostgreSQL
+
+| Tipo | Para |
+| --- | --- |
+| **B-tree** (padrão) | Igualdade, faixa, ordenação |
+| **GIN** | `jsonb`, arrays, busca textual |
+| **GiST** | Geometria, intervalos |
+| **BRIN** | Tabelas enormes com dados em ordem natural (data de inserção) |
+| **Hash** | Só igualdade (raro usar) |
+
+```sql
+create extension if not exists pg_trgm;
+create index idx_produto_nome_trgm on produto using gin (nome gin_trgm_ops);
+select * from produto where nome ilike '%cane%';       -- agora usa índice
+```
+
+#### O custo de indexar demais
+
+Cada índice é atualizado em todo `INSERT`, `UPDATE` e `DELETE`. Uma tabela com 12 índices pode ter a escrita várias vezes mais lenta. Indexe **o que as consultas reais pedem** — e remova o que `pg_stat_user_indexes` mostra sem uso.
+
+---
+
 ### Erros comuns
 
 - Criar índice em todas as colunas.
@@ -831,6 +1680,219 @@ T1 trava A e quer B; T2 trava B e quer A: nenhuma avança. O Postgres detecta e 
 - `SAVEPOINT` permite desfazer só uma parte.
 - Trate falhas de serialização/deadlock com retentativa.
 - Operações idempotentes ajudam muito (Fase 9).
+
+### Mais exemplos na prática
+
+#### ACID em uma transferência
+
+```sql
+begin;
+  update conta set saldo = saldo - 100 where id = 1;
+  update conta set saldo = saldo + 100 where id = 2;
+commit;        -- ou rollback: ou os dois acontecem, ou nenhum (Atomicidade)
+```
+
+```sql
+-- savepoint: desfaz só uma parte
+begin;
+  insert into pedido (cliente_id, status, total) values (1, 'PENDENTE', 50);
+  savepoint antes_do_item;
+  insert into item_pedido values (999, 1, 1, 50);     -- falha: pedido 999 não existe
+  rollback to antes_do_item;                          -- desfaz só o item
+  insert into item_pedido values (currval('pedido_id_seq'), 1, 1, 50);
+commit;
+```
+
+#### Os níveis de isolamento e o que cada um permite
+
+| Nível | Leitura suja | Leitura não repetível | Fantasma |
+| --- | --- | --- | --- |
+| READ UNCOMMITTED | Sim | Sim | Sim |
+| **READ COMMITTED** (padrão no PostgreSQL) | Não | Sim | Sim |
+| REPEATABLE READ | Não | Não | Não (no PostgreSQL) |
+| SERIALIZABLE | Não | Não | Não |
+
+```sql
+-- sessão A
+begin isolation level repeatable read;
+select saldo from conta where id = 1;      -- 500
+
+-- sessão B
+update conta set saldo = 400 where id = 1; commit;
+
+-- sessão A (mesma transação)
+select saldo from conta where id = 1;      -- ainda 500: a "foto" é do início da transação
+commit;
+```
+
+#### A condição de corrida clássica, e as três soluções
+
+```java
+// PROBLEMA: duas requisições leem 10 em estoque e ambas gravam 9. Uma venda sumiu.
+Produto p = repo.findById(id).orElseThrow();
+p.setEstoque(p.getEstoque() - 1);
+repo.save(p);
+```
+
+```sql
+-- 1) UPDATE atômico: o banco resolve, sem ler antes
+update produto set estoque = estoque - 1 where id = :id and estoque > 0;
+-- se afetou 0 linhas, não havia estoque
+```
+
+```java
+// 2) bloqueio pessimista: segura a linha até o fim da transação
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select p from Produto p where p.id = :id")
+Optional<Produto> buscarParaAtualizar(@Param("id") Long id);
+```
+
+```java
+// 3) bloqueio otimista: ninguém espera; quem chegar atrasado recebe erro e tenta de novo
+@Entity
+class Produto {
+    @Id Long id;
+    @Version Integer versao;      // o Hibernate adiciona "and versao = ?" no UPDATE
+    int estoque;
+}
+```
+
+```java
+@Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 3)
+@Transactional
+void baixar(Long id) { /* … */ }
+```
+
+| Abordagem | Boa quando | Custo |
+| --- | --- | --- |
+| `UPDATE` atômico | A regra cabe em uma instrução | Nenhum; é a primeira opção |
+| Pessimista | Conflito **frequente**, operação curta | Espera e risco de deadlock |
+| Otimista | Conflito **raro** | Precisa tratar a falha e repetir |
+
+#### `@Transactional`: o que realmente importa
+
+```java
+@Service
+class PedidoService {
+
+    @Transactional                                     // abre, faz commit no fim, rollback em RuntimeException
+    public Pedido criar(PedidoRequest req) { /* … */ }
+
+    @Transactional(readOnly = true)                    // otimiza: sem dirty checking, pode ir a réplica
+    public Pedido porId(Long id) { /* … */ }
+
+    @Transactional(rollbackFor = Exception.class)      // também desfaz em exceção VERIFICADA
+    public void importar() throws IOException { /* … */ }
+
+    @Transactional(timeout = 5)                        // segundos
+    public void relatorioPesado() { /* … */ }
+
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    public void conciliar() { /* … */ }
+}
+```
+
+> Por padrão o Spring faz rollback em `RuntimeException` e `Error`, **mas não** em exceções verificadas (`checked`). Se o seu código lança `IOException` e você espera rollback, declare `rollbackFor`.
+
+#### Propagação
+
+```java
+@Transactional(propagation = Propagation.REQUIRED)       // padrão: entra na transação existente
+@Transactional(propagation = Propagation.REQUIRES_NEW)   // suspende a atual e abre outra
+@Transactional(propagation = Propagation.NESTED)         // savepoint dentro da atual
+@Transactional(propagation = Propagation.SUPPORTS)       // usa se houver, senão roda sem
+@Transactional(propagation = Propagation.NOT_SUPPORTED)  // suspende a transação
+@Transactional(propagation = Propagation.MANDATORY)      // exige uma existente, senão erro
+@Transactional(propagation = Propagation.NEVER)          // erro se houver transação
+```
+
+Caso clássico de `REQUIRES_NEW`: gravar a auditoria **mesmo quando** a operação principal falha.
+
+```java
+@Service
+class AuditoriaService {
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void registrar(String acao) { repo.save(new Auditoria(acao)); }   // commit independente
+}
+```
+
+#### Erros que anulam a transação
+
+```java
+@Service
+class Armadilhas {
+
+    @Transactional
+    public void metodoPublico() { metodoInterno(); }     // 1) auto-invocação: o proxy não participa
+
+    @Transactional                                       // ignorado quando chamado de dentro da classe
+    public void metodoInterno() { }
+
+    @Transactional
+    private void privado() { }                           // 2) private: o proxy CGLIB não intercepta
+
+    @Transactional
+    public void engolindo() {
+        try { repo.save(x); } catch (Exception e) { log.error("erro", e); }   // 3) sem relançar: commit!
+    }
+}
+```
+
+```java
+// 4) transação aberta durante uma chamada HTTP lenta: segura conexão e lock
+@Transactional
+public void ruim(Long id) {
+    Pedido p = repo.buscar(id);
+    gateway.cobrar(p);           // 5 segundos de rede com a transação aberta
+    p.pagar();
+}
+
+// melhor: cobre FORA e grave depois, em transação curta
+public void bom(Long id) {
+    Pedido p = service.buscar(id);
+    Recibo r = gateway.cobrar(p);         // sem transação
+    service.registrarPagamento(id, r);    // @Transactional curto
+}
+```
+
+#### Deadlock: causa e prevenção
+
+```sql
+-- sessão A                        -- sessão B
+begin;                             begin;
+update conta set … where id = 1;   update conta set … where id = 2;
+update conta set … where id = 2;   update conta set … where id = 1;   -- deadlock
+```
+
+Prevenção: **acesse os recursos sempre na mesma ordem** (por exemplo, sempre do menor id para o maior), mantenha transações curtas e trate `DeadlockLoserDataAccessException` com nova tentativa.
+
+```java
+Long primeiro = Math.min(origemId, destinoId);
+Long segundo  = Math.max(origemId, destinoId);
+repo.bloquear(primeiro); repo.bloquear(segundo);
+```
+
+#### Controle programático, quando a anotação não cabe
+
+```java
+@Service
+class ImportacaoService {
+
+    private final TransactionTemplate tx;
+    ImportacaoService(PlatformTransactionManager tm) { this.tx = new TransactionTemplate(tm); }
+
+    void importarEmLotes(List<Registro> registros) {
+        for (List<Registro> lote : Lists.partition(registros, 500)) {
+            tx.executeWithoutResult(status -> {        // uma transação por lote
+                try { repo.saveAll(lote); }
+                catch (Exception e) { status.setRollbackOnly(); throw e; }
+            });
+        }
+    }
+}
+```
+
+---
 
 ### Erros comuns
 
@@ -959,6 +2021,170 @@ O driver é a dependência `org.postgresql:postgresql` (escopo `runtime`).
 ### Testes com Postgres de verdade
 
 Testar com H2 "em modo Postgres" engana: o comportamento de tipos, `JSONB`, locks e SQL específico diverge. A prática recomendada é o **Testcontainers**: sobe um Postgres real em Docker durante o teste (Fase 7). H2 serve para demonstrações rápidas, não como prova de que seu SQL funciona em produção.
+
+### Mais exemplos na prática
+
+#### Subindo e conectando
+
+```yaml
+# docker-compose.yml
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: loja
+      POSTGRES_USER: loja
+      POSTGRES_PASSWORD: loja
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loja"]
+      interval: 5s
+volumes: { pgdata: }
+```
+
+```bash
+docker compose up -d
+docker compose exec db psql -U loja -d loja
+```
+
+```text
+\l                 lista bancos          \d tabela      descreve a tabela
+\dt                lista tabelas         \d+ tabela     com tamanhos e índices
+\di                lista índices         \du            lista usuários/roles
+\dn                lista schemas         \x             saída vertical (ótimo para linhas largas)
+\timing            mostra o tempo        \e             abre o editor
+\copy (select …) to 'saida.csv' csv header
+```
+
+#### Tipos que só o PostgreSQL tem (e valem a pena)
+
+```sql
+-- JSONB
+alter table produto add column atributos jsonb not null default '{}';
+select * from produto where atributos @> '{"cor":"azul"}';
+select atributos->>'cor' as cor, atributos#>>'{dimensoes,altura}' as altura from produto;
+update produto set atributos = atributos || '{"promocao":true}'::jsonb where id = 1;
+create index idx_produto_attrs on produto using gin (atributos);
+
+-- ARRAY
+alter table produto add column tags text[] default '{}';
+update produto set tags = array['oferta','novo'] where id = 1;
+select * from produto where 'oferta' = any(tags);
+select * from produto where tags && array['novo','usado'];     -- interseção
+create index idx_produto_tags on produto using gin (tags);
+
+-- ENUM
+create type status_pedido as enum ('PENDENTE','PAGO','ENVIADO','ENTREGUE','CANCELADO');
+alter table pedido alter column status type status_pedido using status::status_pedido;
+
+-- RANGE
+create table reserva (sala_id bigint, periodo tstzrange,
+  exclude using gist (sala_id with =, periodo with &&));       -- impede sobreposição no banco!
+
+-- UUID e geração
+create extension if not exists "pgcrypto";
+select gen_random_uuid();
+
+-- full-text search
+alter table produto add column busca tsvector
+  generated always as (to_tsvector('portuguese', nome || ' ' || coalesce(descricao,''))) stored;
+create index idx_produto_busca on produto using gin (busca);
+select nome from produto where busca @@ plainto_tsquery('portuguese', 'caneca térmica');
+```
+
+#### MVCC, bloat e manutenção
+
+O PostgreSQL não sobrescreve a linha ao atualizar: cria uma nova versão e marca a antiga como morta. Isso é o que permite leitura sem bloqueio, e é por isso que o `VACUUM` existe.
+
+```sql
+select relname,
+       n_live_tup as vivas, n_dead_tup as mortas,
+       round(100.0 * n_dead_tup / nullif(n_live_tup + n_dead_tup, 0), 1) as pct_morta,
+       last_autovacuum
+from   pg_stat_user_tables
+order by n_dead_tup desc limit 10;
+
+vacuum (analyze) pedido;
+reindex index concurrently idx_pedido_cliente;
+```
+
+```sql
+-- tamanho de tudo
+select relname,
+       pg_size_pretty(pg_total_relation_size(relid)) as total,
+       pg_size_pretty(pg_relation_size(relid))       as dados,
+       pg_size_pretty(pg_indexes_size(relid))        as indices
+from   pg_catalog.pg_statio_user_tables
+order by pg_total_relation_size(relid) desc limit 10;
+```
+
+#### Diagnóstico ao vivo
+
+```sql
+-- quem está rodando agora
+select pid, state, wait_event_type, now() - query_start as duracao, left(query, 80)
+from   pg_stat_activity
+where  state <> 'idle' and pid <> pg_backend_pid()
+order by duracao desc;
+
+-- quem está bloqueando quem
+select blocked.pid as bloqueado, blocking.pid as bloqueador,
+       left(blocked.query, 60) as consulta_bloqueada
+from   pg_stat_activity blocked
+join   pg_stat_activity blocking on blocking.pid = any(pg_blocking_pids(blocked.pid));
+
+-- matar uma consulta travada (com cuidado)
+select pg_cancel_backend(12345);      -- educado
+select pg_terminate_backend(12345);   -- força
+```
+
+#### Usuário da aplicação com menor privilégio
+
+```sql
+create role loja_app login password 'trocar';
+grant connect on database loja to loja_app;
+grant usage on schema public to loja_app;
+grant select, insert, update, delete on all tables in schema public to loja_app;
+grant usage, select on all sequences in schema public to loja_app;
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to loja_app;
+-- NÃO conceda: superuser, create, drop
+```
+
+#### Configuração do pool no Spring (HikariCP)
+
+```yaml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/loja?ApplicationName=loja-api
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10          # regra prática: comece baixo; mais não é melhor
+      minimum-idle: 2
+      connection-timeout: 3000       # falha rápido quando o pool esgota
+      idle-timeout: 600000
+      max-lifetime: 1700000          # menor que o timeout do banco/proxy
+      pool-name: loja-pool
+  jpa:
+    properties:
+      hibernate.jdbc.batch_size: 50
+      hibernate.order_inserts: true
+```
+
+> Dimensionamento: o limite real costuma ser o **banco**, não a aplicação. Se `max_connections` do PostgreSQL é 100 e você tem 8 instâncias, 10 conexões por instância já consomem 80.
+
+#### Backup e restauração
+
+```bash
+pg_dump -U loja -Fc loja > loja.dump                 # formato custom (recomendado)
+pg_restore -U loja -d loja_restore --clean loja.dump
+pg_dump -U loja --schema-only loja > esquema.sql     # só a estrutura
+psql -U loja -d loja -c "\copy pedido to 'pedidos.csv' csv header"
+```
+
+---
 
 ### Erros comuns
 
@@ -1140,6 +2366,186 @@ class ClienteJdbcRepository {
 - Relacionamentos (`pedido` + `itens`) montados à mão.
 - Gerenciamento manual de transações e recursos.
 - Código repetitivo para CRUD.
+
+### Mais exemplos na prática
+
+#### JDBC puro: todos os passos (e por que não se faz mais assim)
+
+```java
+String sql = "select id, nome, preco from produto where categoria_id = ? and ativo = true";
+
+try (Connection conn = dataSource.getConnection();
+     PreparedStatement ps = conn.prepareStatement(sql)) {
+
+    ps.setLong(1, categoriaId);
+
+    try (ResultSet rs = ps.executeQuery()) {
+        List<Produto> produtos = new ArrayList<>();
+        while (rs.next()) {
+            produtos.add(new Produto(rs.getLong("id"), rs.getString("nome"), rs.getBigDecimal("preco")));
+        }
+        return produtos;
+    }
+} catch (SQLException e) {
+    throw new DataAccessResourceFailureException("falha ao listar produtos", e);
+}
+```
+
+São 15 linhas para uma consulta trivial, e qualquer esquecimento no `try-with-resources` vaza conexão. Daí o `JdbcClient`.
+
+#### `JdbcClient`: a forma atual
+
+```java
+@Repository
+class ProdutoJdbcRepository {
+
+    private final JdbcClient jdbc;
+    ProdutoJdbcRepository(JdbcClient jdbc) { this.jdbc = jdbc; }
+
+    List<Produto> porCategoria(Long categoriaId) {
+        return jdbc.sql("select id, nome, preco from produto where categoria_id = :cat and ativo")
+                   .param("cat", categoriaId)
+                   .query(Produto.class)                 // mapeia por nome de coluna → record
+                   .list();
+    }
+
+    Optional<Produto> porId(Long id) {
+        return jdbc.sql("select id, nome, preco from produto where id = :id")
+                   .param("id", id)
+                   .query(Produto.class)
+                   .optional();
+    }
+
+    long contarAtivos() {
+        return jdbc.sql("select count(*) from produto where ativo").query(Long.class).single();
+    }
+
+    int inativar(Long id) {
+        return jdbc.sql("update produto set ativo = false where id = :id").param("id", id).update();
+    }
+}
+```
+
+> `JdbcClient` chegou no Spring Framework 6.1. Em bases mais antigas, o equivalente é `NamedParameterJdbcTemplate`.
+
+#### `RowMapper` quando o mapeamento não é direto
+
+```java
+private static final RowMapper<PedidoResumo> RESUMO = (rs, i) -> new PedidoResumo(
+    rs.getLong("id"),
+    rs.getString("cliente"),
+    StatusPedido.valueOf(rs.getString("status")),
+    rs.getBigDecimal("total"),
+    rs.getObject("criado_em", OffsetDateTime.class).toInstant());
+
+List<PedidoResumo> resumo() {
+    return jdbc.sql("""
+            select p.id, c.nome as cliente, p.status, p.total, p.criado_em
+            from   pedido p join cliente c on c.id = p.cliente_id
+            order  by p.criado_em desc
+            limit  50
+            """)
+        .query(RESUMO)
+        .list();
+}
+```
+
+#### Recuperando a chave gerada
+
+```java
+Long inserir(Produto p) {
+    var keys = new GeneratedKeyHolder();
+    jdbc.sql("insert into produto (sku, nome, preco, categoria_id) values (:sku, :nome, :preco, :cat)")
+        .param("sku", p.sku()).param("nome", p.nome())
+        .param("preco", p.preco()).param("cat", p.categoriaId())
+        .update(keys);
+    return keys.getKeyAs(Long.class);
+}
+```
+
+```java
+// alternativa em PostgreSQL: RETURNING
+Long inserirComReturning(Produto p) {
+    return jdbc.sql("insert into produto (sku, nome, preco) values (:sku, :nome, :preco) returning id")
+               .param("sku", p.sku()).param("nome", p.nome()).param("preco", p.preco())
+               .query(Long.class).single();
+}
+```
+
+#### Lote: a diferença entre 10 segundos e 200 milissegundos
+
+```java
+@Repository
+class CargaRepository {
+
+    private final JdbcTemplate jdbcTemplate;
+    CargaRepository(JdbcTemplate jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
+
+    void inserirTodos(List<Produto> produtos) {
+        jdbcTemplate.batchUpdate(
+            "insert into produto (sku, nome, preco, categoria_id) values (?, ?, ?, ?)",
+            produtos, 500,                                   // tamanho do lote
+            (ps, p) -> {
+                ps.setString(1, p.sku());
+                ps.setString(2, p.nome());
+                ps.setBigDecimal(3, p.preco());
+                ps.setLong(4, p.categoriaId());
+            });
+    }
+}
+```
+
+```text
+jdbc:postgresql://localhost:5432/loja?reWriteBatchedInserts=true
+```
+
+Esse parâmetro faz o driver transformar vários `INSERT` em um só, com várias tuplas, e costuma dar um ganho grande em carga.
+
+#### Streaming de resultado grande, sem estourar a memória
+
+```java
+void exportar(Writer saida) {
+    jdbcTemplate.setFetchSize(500);                       // não traz tudo de uma vez
+    jdbcTemplate.query("select id, nome, preco from produto", rs -> {
+        while (rs.next()) {
+            saida.write("%d;%s;%s%n".formatted(rs.getLong(1), rs.getString(2), rs.getBigDecimal(3)));
+        }
+        return null;
+    });
+}
+```
+
+#### Hierarquia de exceções (sem `SQLException` espalhada)
+
+```java
+try {
+    repo.inserir(produto);
+} catch (DuplicateKeyException e) {            // viola unique
+    throw new SkuJaCadastrado(produto.sku());
+} catch (DataIntegrityViolationException e) {  // viola FK, check, not null
+    throw new DadosInvalidos("verifique categoria e preço");
+} catch (CannotAcquireLockException e) {       // deadlock/timeout de lock
+    throw new TenteNovamente();
+} catch (DataAccessException e) {              // raiz de todas: unchecked
+    throw new FalhaDePersistencia(e);
+}
+```
+
+O Spring traduz os códigos de erro de cada banco para essa hierarquia: o seu código fica independente do fornecedor.
+
+#### Quando usar JDBC em vez de JPA
+
+| Caso | Escolha |
+| --- | --- |
+| CRUD por entidade, com relacionamentos | **JPA/Spring Data** |
+| Relatório com joins, janelas e agregações | **JDBC** (ou view no banco) |
+| Carga em lote de milhares de linhas | **JDBC** em lote |
+| Recursos específicos do banco (`jsonb`, CTE, `LATERAL`) | **JDBC** ou query nativa |
+| Consulta de leitura muito sensível a desempenho | **JDBC** com projeção enxuta |
+
+Os dois convivem no mesmo projeto: use JPA para o domínio e JDBC para relatório e carga.
+
+---
 
 ### Erros comuns
 
@@ -1348,6 +2754,230 @@ public abstract class Auditavel {
 
 Não devolva entidades na API REST: vazam campos, disparam carregamento preguiçoso fora da transação (`LazyInitializationException`) e acoplam o contrato ao banco. Converta para **records** (Fase 3), de preferência já na consulta (projeções, tópico 11).
 
+### Mais exemplos na prática
+
+#### Entidade completa, anotação por anotação
+
+```java
+@Entity
+@Table(name = "produto",
+       uniqueConstraints = @UniqueConstraint(name = "uk_produto_sku", columnNames = "sku"),
+       indexes = @Index(name = "idx_produto_categoria", columnList = "categoria_id"))
+public class Produto {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 40, unique = true)
+    private String sku;
+
+    @Column(nullable = false, length = 160)
+    private String nome;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal preco;                       // NUNCA double para dinheiro
+
+    @Enumerated(EnumType.STRING)                    // STRING, nunca ORDINAL
+    @Column(nullable = false, length = 20)
+    private Situacao situacao = Situacao.ATIVO;
+
+    @Column(name = "criado_em", nullable = false, updatable = false)
+    private Instant criadoEm;
+
+    @Lob @Basic(fetch = FetchType.LAZY)
+    private String descricao;
+
+    @Transient                                      // não vai para o banco
+    private BigDecimal precoComDesconto;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "categoria_id", nullable = false,
+                foreignKey = @ForeignKey(name = "fk_produto_categoria"))
+    private Categoria categoria;
+
+    protected Produto() {}                          // exigido pela JPA
+    public Produto(String sku, String nome, BigDecimal preco, Categoria categoria) { /* … */ }
+
+    @PrePersist void aoCriar() { this.criadoEm = Instant.now(); }
+}
+```
+
+#### Estratégias de geração de id
+
+| Estratégia | Como funciona | Observação |
+| --- | --- | --- |
+| `IDENTITY` | Coluna auto-incremento do banco | Simples; **desabilita o batch de inserts** |
+| `SEQUENCE` | Sequence do banco, com cache | **Melhor desempenho** em carga; recomendada no PostgreSQL |
+| `TABLE` | Tabela de contadores | Portável e lento; evite |
+| `AUTO` | O provedor escolhe | Imprevisível entre bancos |
+
+```java
+@Id
+@GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "produto_seq")
+@SequenceGenerator(name = "produto_seq", sequenceName = "produto_id_seq", allocationSize = 50)
+private Long id;
+```
+
+#### Relacionamentos, com os dois lados corretos
+
+```java
+@Entity
+class Pedido {
+
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "cliente_id")
+    private Cliente cliente;
+
+    @OneToMany(mappedBy = "pedido",                  // mappedBy: o DONO é o outro lado
+               cascade = CascadeType.ALL,
+               orphanRemoval = true)                 // item removido da lista é apagado
+    private List<ItemPedido> itens = new ArrayList<>();
+
+    @OneToOne(mappedBy = "pedido", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private Pagamento pagamento;
+
+    @ManyToMany
+    @JoinTable(name = "pedido_cupom",
+        joinColumns = @JoinColumn(name = "pedido_id"),
+        inverseJoinColumns = @JoinColumn(name = "cupom_id"))
+    private Set<Cupom> cupons = new HashSet<>();
+
+    // métodos de conveniência: mantêm os DOIS lados em sincronia
+    public void adicionar(ItemPedido item) { itens.add(item); item.setPedido(this); }
+    public void remover(ItemPedido item)   { itens.remove(item); item.setPedido(null); }
+}
+```
+
+> Em `@ManyToOne` o padrão é **EAGER** — e é quase sempre errado. Marque `LAZY` em todos e carregue sob demanda com `join fetch` (tópico 12).
+
+#### Chave composta
+
+```java
+@Embeddable
+public record ItemPedidoId(Long pedidoId, Long produtoId) implements Serializable {}
+```
+
+```java
+@Entity
+class ItemPedido {
+    @EmbeddedId private ItemPedidoId id;
+
+    @MapsId("pedidoId") @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pedido_id") private Pedido pedido;
+
+    @MapsId("produtoId") @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "produto_id") private Produto produto;
+
+    private int quantidade;
+    @Column(name = "preco_unitario") private BigDecimal precoUnitario;
+}
+```
+
+#### `@Embeddable`: agrupando colunas sem criar tabela
+
+```java
+@Embeddable
+public record Endereco(String logradouro, String numero, String cidade,
+                       @Column(length = 2) String uf, @Column(length = 8) String cep) {}
+```
+
+```java
+@Entity
+class Cliente {
+    @Embedded private Endereco cobranca;
+
+    @Embedded
+    @AttributeOverrides({
+        @AttributeOverride(name = "logradouro", column = @Column(name = "entrega_logradouro")),
+        @AttributeOverride(name = "cep",        column = @Column(name = "entrega_cep"))
+    })
+    private Endereco entrega;
+}
+```
+
+#### `equals` e `hashCode` em entidade
+
+```java
+@Entity
+class Produto {
+    @Id @GeneratedValue private Long id;
+
+    @Override public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Produto outro)) return false;          // cuidado com proxies: use instanceof
+        return id != null && id.equals(outro.id);
+    }
+
+    @Override public int hashCode() { return getClass().hashCode(); }   // constante: seguro antes do id existir
+}
+```
+
+Nunca use `@Data` do Lombok em entidade: o `equals`/`hashCode` gerado percorre relacionamentos e dispara carregamentos (ou `StackOverflowError` em relação bidirecional).
+
+#### Herança
+
+```java
+@Entity
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)      // 1 tabela, coluna discriminadora (rápido)
+@DiscriminatorColumn(name = "tipo")
+abstract class Pagamento { @Id @GeneratedValue Long id; BigDecimal valor; }
+
+@Entity @DiscriminatorValue("CARTAO")
+class PagamentoCartao extends Pagamento { String bandeira; int parcelas; }
+
+@Entity @DiscriminatorValue("PIX")
+class PagamentoPix extends Pagamento { String chave; }
+```
+
+| Estratégia | Tabelas | Prós | Contras |
+| --- | --- | --- | --- |
+| `SINGLE_TABLE` | 1 | Rápida, sem join | Colunas das subclasses precisam aceitar nulo |
+| `JOINED` | 1 por classe | Normalizada | Join em toda consulta |
+| `TABLE_PER_CLASS` | 1 por concreta | Sem join na subclasse | Consulta polimórfica usa `UNION` |
+
+#### Auditoria automática
+
+```java
+@MappedSuperclass
+@EntityListeners(AuditingEntityListener.class)
+public abstract class EntidadeAuditavel {
+    @CreatedDate   @Column(updatable = false) private Instant criadoEm;
+    @LastModifiedDate private Instant atualizadoEm;
+    @CreatedBy     @Column(updatable = false) private String criadoPor;
+    @LastModifiedBy private String atualizadoPor;
+}
+```
+
+```java
+@Configuration
+@EnableJpaAuditing
+class AuditoriaConfig {
+    @Bean AuditorAware<String> auditor() {
+        return () -> Optional.ofNullable(SecurityContextHolder.getContext().getAuthentication())
+                             .map(Authentication::getName);          // integra com a Fase 6
+    }
+}
+```
+
+#### Entidade não é DTO
+
+```java
+// a entidade pertence ao domínio e ao banco
+@Entity class Cliente { Long id; String nome; String cpf; String senhaHash; List<Pedido> pedidos; }
+
+// o DTO pertence ao contrato da API
+public record ClienteResposta(Long id, String nome) {
+    static ClienteResposta de(Cliente c) { return new ClienteResposta(c.getId(), c.getNome()); }
+}
+```
+
+Expor a entidade vaza `senhaHash`, dispara *lazy loading* na serialização (`LazyInitializationException`) e prende o JSON ao esquema do banco.
+
+---
+
 ### Erros comuns
 
 - Deixar `@ManyToOne` e `@OneToOne` como `EAGER`.
@@ -1518,6 +3148,215 @@ Com `@Version`, o Hibernate acrescenta `AND versao = ?` nos `UPDATE`s e lança `
 - Paginação sempre; nunca `findAll()` sem limite em tabelas grandes.
 - OSIV desligado.
 - Para relatórios pesados, SQL nativo ou `JdbcClient`.
+
+### Mais exemplos na prática
+
+#### Os quatro estados de uma entidade
+
+```java
+Produto p = new Produto("SKU-1", "Caneca", new BigDecimal("19.90"), categoria);  // TRANSIENT
+em.persist(p);                                   // MANAGED: na persistence context
+em.detach(p);                                    // DETACHED: fora do contexto; mudanças não são salvas
+Produto q = em.merge(p);                         // volta a ser gerenciada (q é gerenciada, p não!)
+em.remove(q);                                    // REMOVED: será apagada no flush
+```
+
+```java
+@Transactional
+void aumentarPreco(Long id) {
+    Produto p = repo.findById(id).orElseThrow();
+    p.setPreco(p.getPreco().multiply(new BigDecimal("1.10")));
+    // não existe repo.save(): o DIRTY CHECKING detecta a mudança e emite o UPDATE no commit
+}
+```
+
+#### Ver o SQL que o Hibernate gera
+
+```yaml
+spring:
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
+        highlight_sql: true
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE      # valores dos parâmetros (nome varia por versão: confira)
+    org.hibernate.stat: DEBUG
+```
+
+```yaml
+spring.jpa.properties.hibernate.generate_statistics: true
+```
+
+```text
+Session Metrics { 3 JDBC statements, 1 L2C hit, 0 L2C miss, 12 entities loaded }
+```
+
+Ferramentas como **datasource-proxy** ou **p6spy** mostram o SQL com os parâmetros já substituídos e contam consultas por requisição — excelente para flagrar N+1 em teste.
+
+#### O problema N+1, visto no log
+
+```java
+List<Pedido> pedidos = repo.findAll();                    // 1 consulta
+pedidos.forEach(p -> System.out.println(p.getCliente().getNome()));   // + N consultas
+```
+
+```text
+select * from pedido
+select * from cliente where id = 1
+select * from cliente where id = 2
+select * from cliente where id = 3     ← uma por pedido
+```
+
+Quatro soluções, da mais simples à mais específica:
+
+```java
+// 1) join fetch
+@Query("select p from Pedido p join fetch p.cliente")
+List<Pedido> todosComCliente();
+
+// 2) EntityGraph (declarativo)
+@EntityGraph(attributePaths = {"cliente", "itens"})
+List<Pedido> findAll();
+
+// 3) projeção: traga só o que precisa (nem carrega entidade)
+@Query("select new br.com.loja.dto.PedidoResumo(p.id, c.nome, p.total) from Pedido p join p.cliente c")
+List<PedidoResumo> resumo();
+
+// 4) batch fetch: o Hibernate agrupa as N consultas em poucas (in (?, ?, ?…))
+```
+
+```yaml
+spring.jpa.properties.hibernate.default_batch_fetch_size: 32
+```
+
+> `join fetch` com **duas coleções** ao mesmo tempo gera produto cartesiano. Faça uma coleção por consulta, ou use `default_batch_fetch_size`.
+
+#### Paginação com `join fetch` de coleção
+
+```java
+// PROBLEMA: "firstResult/maxResults specified with collection fetch; applying in memory"
+@Query("select p from Pedido p join fetch p.itens")
+Page<Pedido> ruim(Pageable pageable);          // traz TUDO para a memória e pagina lá
+```
+
+```java
+// SOLUÇÃO em dois passos
+@Query("select p.id from Pedido p where p.status = :s")
+Page<Long> idsPaginados(@Param("s") StatusPedido status, Pageable pageable);
+
+@Query("select distinct p from Pedido p join fetch p.itens where p.id in :ids")
+List<Pedido> comItens(@Param("ids") List<Long> ids);
+```
+
+#### `ddl-auto`: o que usar em cada ambiente
+
+| Valor | Efeito | Onde |
+| --- | --- | --- |
+| `none` | Não mexe no esquema | **Produção** (com Flyway) |
+| `validate` | Confere se o esquema bate com as entidades | **Produção e homologação** |
+| `update` | Tenta alterar o esquema | Protótipo local, nunca em produção |
+| `create` / `create-drop` | Recria do zero | Testes |
+
+```yaml
+spring:
+  jpa:
+    hibernate.ddl-auto: validate      # Flyway (tópico 13) é quem cria e altera
+    open-in-view: false               # DESLIGUE: evita consultas durante a serialização
+```
+
+`open-in-view` ligado (padrão histórico do Boot) mantém a sessão aberta até a resposta ser escrita. Isso esconde N+1 e segura a conexão do pool por mais tempo.
+
+#### Bloqueio otimista com `@Version`
+
+```java
+@Entity
+class Produto {
+    @Id @GeneratedValue private Long id;
+    @Version private Integer versao;
+    private int estoque;
+}
+```
+
+```sql
+-- o Hibernate emite:
+update produto set estoque = ?, versao = 4 where id = ? and versao = 3;
+-- 0 linhas afetadas → OptimisticLockException
+```
+
+```java
+@Transactional
+void baixarEstoque(Long id, int qtd) {
+    try {
+        Produto p = repo.findById(id).orElseThrow();
+        p.baixar(qtd);
+    } catch (OptimisticLockingFailureException e) {
+        throw new ConflitoDeConcorrencia("o produto foi alterado por outra operação; tente de novo");
+    }
+}
+```
+
+#### Carga e escrita em lote
+
+```yaml
+spring:
+  jpa:
+    properties:
+      hibernate:
+        jdbc.batch_size: 50
+        order_inserts: true
+        order_updates: true
+        batch_versioned_data: true
+```
+
+```java
+@Transactional
+void importar(List<Produto> produtos) {
+    for (int i = 0; i < produtos.size(); i++) {
+        em.persist(produtos.get(i));
+        if (i % 50 == 0) { em.flush(); em.clear(); }    // sem isso, a memória cresce sem parar
+    }
+}
+```
+
+Lembre: com `GenerationType.IDENTITY` o Hibernate **não consegue** agrupar inserts, porque precisa do id de cada linha imediatamente. Use `SEQUENCE` com `allocationSize`.
+
+#### Soft delete e filtros
+
+```java
+@Entity
+@SQLDelete(sql = "update produto set excluido_em = now() where id = ?")
+@SQLRestriction("excluido_em is null")              // nas versões anteriores: @Where(clause = …)
+class Produto {
+    private Instant excluidoEm;
+}
+```
+
+> A anotação de filtro mudou de nome entre versões do Hibernate (`@Where` → `@SQLRestriction`). Confira a da sua versão.
+
+#### Cache de segundo nível (quando vale)
+
+```yaml
+spring:
+  jpa:
+    properties:
+      hibernate:
+        cache.use_second_level_cache: true
+        cache.region.factory_class: org.hibernate.cache.jcache.JCacheRegionFactory
+```
+
+```java
+@Entity
+@Cacheable
+@org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+class Categoria { }          // dados de referência, que mudam pouco e são lidos muito
+```
+
+Vale para tabelas de referência (categoria, estado, configuração). **Não** vale para dados que mudam a todo momento: a invalidação vira o problema.
+
+---
 
 ### Erros comuns
 
@@ -1705,6 +3544,220 @@ Para filtros opcionais combináveis (`nome`, `status`, `período`), o repositór
 
 `@EnableJpaAuditing` preenche `@CreatedDate`/`@LastModifiedDate`/`@CreatedBy`. Entidades que estendem `AbstractAggregateRoot` podem registrar eventos (`registerEvent(...)`) publicados ao salvar.
 
+### Mais exemplos na prática
+
+#### Query methods: o nome do método vira a consulta
+
+```java
+public interface ProdutoRepository extends JpaRepository<Produto, Long> {
+
+    Optional<Produto> findBySku(String sku);
+    List<Produto> findByCategoriaIdAndAtivoTrue(Long categoriaId);
+    List<Produto> findByNomeContainingIgnoreCase(String termo);
+    List<Produto> findByPrecoBetween(BigDecimal min, BigDecimal max);
+    List<Produto> findByPrecoLessThanEqualOrderByPrecoAsc(BigDecimal teto);
+    List<Produto> findByCriadoEmAfter(Instant desde);
+    List<Produto> findByCategoriaNomeIgnoreCase(String nomeCategoria);     // navega o relacionamento
+    List<Produto> findTop10ByOrderByCriadoEmDesc();
+    List<Produto> findByIdIn(Collection<Long> ids);
+    List<Produto> findByDescricaoIsNull();
+
+    boolean existsBySku(String sku);
+    long countByCategoriaId(Long categoriaId);
+    void deleteBySku(String sku);
+
+    Page<Produto> findByAtivoTrue(Pageable pageable);
+    Slice<Produto> findByCategoriaId(Long id, Pageable pageable);          // sem count: mais barato
+    Stream<Produto> streamAllByAtivoTrue();                                 // use com try-with-resources
+}
+```
+
+| Palavra-chave | Vira |
+| --- | --- |
+| `And`, `Or` | `and`, `or` |
+| `Between`, `LessThan`, `GreaterThanEqual` | Comparações |
+| `Like`, `Containing`, `StartingWith` | `like` |
+| `IgnoreCase` | `lower(…) = lower(…)` |
+| `In`, `NotIn` | `in (…)` |
+| `IsNull`, `IsNotNull` | `is null` |
+| `OrderBy…Asc/Desc` | `order by` |
+| `Top`/`First` + número | `limit` |
+| `Distinct` | `select distinct` |
+
+> Nome de método é ótimo até três condições. A partir daí ele vira ilegível (`findByCategoriaIdAndAtivoTrueAndPrecoBetweenOrderByNomeAsc`): passe para `@Query` ou `Specification`.
+
+#### `@Query`: JPQL e SQL nativo
+
+```java
+public interface PedidoRepository extends JpaRepository<Pedido, Long> {
+
+    @Query("""
+           select p from Pedido p
+           join fetch p.cliente c
+           where p.status = :status and p.criadoEm >= :desde
+           order by p.criadoEm desc
+           """)
+    List<Pedido> buscar(@Param("status") StatusPedido status, @Param("desde") Instant desde);
+
+    @Query("select coalesce(sum(p.total), 0) from Pedido p where p.cliente.id = :id and p.status = 'PAGO'")
+    BigDecimal totalPagoDoCliente(@Param("id") Long clienteId);
+
+    @Query(value = """
+            select c.estado, sum(p.total) as total
+            from   pedido p join cliente c on c.id = p.cliente_id
+            where  p.status = 'PAGO'
+            group  by c.estado
+            order  by total desc
+            """, nativeQuery = true)
+    List<FaturamentoPorEstado> faturamentoPorEstado();        // projeção por interface
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query("update Pedido p set p.status = 'EXPIRADO' where p.status = 'PENDENTE' and p.criadoEm < :limite")
+    int expirar(@Param("limite") Instant limite);
+}
+```
+
+`@Modifying` passa **por cima** do contexto de persistência: entidades já carregadas ficam desatualizadas. Por isso `clearAutomatically = true`.
+
+#### Projeções: traga só o necessário
+
+```java
+// 1) por interface (fechada): o Spring Data gera o proxy
+public interface ProdutoResumo {
+    Long getId();
+    String getNome();
+    BigDecimal getPreco();
+    @Value("#{target.nome + ' (' + target.sku + ')'}") String getRotulo();   // aberta
+}
+
+List<ProdutoResumo> findByAtivoTrue();
+```
+
+```java
+// 2) por record (DTO), com construtor no JPQL
+public record ProdutoDto(Long id, String nome, BigDecimal preco) {}
+
+@Query("select new br.com.loja.dto.ProdutoDto(p.id, p.nome, p.preco) from Produto p where p.ativo")
+List<ProdutoDto> listarResumo();
+```
+
+```java
+// 3) dinâmica: o mesmo método serve a vários formatos
+<T> List<T> findByCategoriaId(Long id, Class<T> tipo);
+
+List<ProdutoDto> dtos = repo.findByCategoriaId(1L, ProdutoDto.class);
+List<Produto>   todos = repo.findByCategoriaId(1L, Produto.class);
+```
+
+Uma projeção evita carregar colunas pesadas (`@Lob`), não ativa *lazy loading* e reduz muito o tráfego com o banco.
+
+#### `Specification`: filtros que se combinam
+
+```java
+public final class ProdutoSpecs {
+
+    public static Specification<Produto> nomeContem(String termo) {
+        return (root, q, cb) -> termo == null ? null
+            : cb.like(cb.lower(root.get("nome")), "%" + termo.toLowerCase() + "%");
+    }
+
+    public static Specification<Produto> daCategoria(Long id) {
+        return (root, q, cb) -> id == null ? null : cb.equal(root.get("categoria").get("id"), id);
+    }
+
+    public static Specification<Produto> precoAte(BigDecimal teto) {
+        return (root, q, cb) -> teto == null ? null : cb.lessThanOrEqualTo(root.get("preco"), teto);
+    }
+
+    public static Specification<Produto> ativo() {
+        return (root, q, cb) -> cb.isTrue(root.get("ativo"));
+    }
+}
+```
+
+```java
+public interface ProdutoRepository extends JpaRepository<Produto, Long>,
+                                           JpaSpecificationExecutor<Produto> {}
+```
+
+```java
+Page<Produto> buscar(FiltroProduto f, Pageable pageable) {
+    Specification<Produto> spec = ProdutoSpecs.ativo()
+        .and(ProdutoSpecs.nomeContem(f.termo()))
+        .and(ProdutoSpecs.daCategoria(f.categoriaId()))
+        .and(ProdutoSpecs.precoAte(f.precoMaximo()));
+    return repo.findAll(spec, pageable);
+}
+```
+
+> A forma de compor (`Specification.where(...)`, métodos estáticos `allOf`/`anyOf`) mudou entre versões do Spring Data. Confira a documentação da sua versão.
+
+#### Paginação e ordenação
+
+```java
+Pageable p = PageRequest.of(0, 20, Sort.by("nome").ascending().and(Sort.by("preco").descending()));
+Page<Produto> pagina = repo.findByAtivoTrue(p);
+
+pagina.getContent();        // os 20 itens
+pagina.getTotalElements();  // total geral (faz um count: custa uma consulta a mais)
+pagina.getTotalPages();
+pagina.hasNext();
+```
+
+```java
+// Slice evita o count quando você só precisa de "tem próxima?"
+Slice<Produto> slice = repo.findByCategoriaId(1L, PageRequest.of(0, 20));
+```
+
+#### Repositório com implementação própria
+
+```java
+public interface ProdutoRepositoryCustom {
+    List<Produto> buscaComplexa(FiltroProduto filtro);
+}
+```
+
+```java
+class ProdutoRepositoryImpl implements ProdutoRepositoryCustom {    // sufixo Impl é obrigatório
+
+    @PersistenceContext private EntityManager em;
+
+    @Override public List<Produto> buscaComplexa(FiltroProduto f) {
+        var sb = new StringBuilder("select p from Produto p where 1 = 1");
+        var params = new HashMap<String, Object>();
+        if (f.termo() != null) { sb.append(" and lower(p.nome) like :t"); params.put("t", "%" + f.termo().toLowerCase() + "%"); }
+        if (f.categoriaId() != null) { sb.append(" and p.categoria.id = :c"); params.put("c", f.categoriaId()); }
+        var query = em.createQuery(sb.toString(), Produto.class);
+        params.forEach(query::setParameter);
+        return query.getResultList();
+    }
+}
+```
+
+```java
+public interface ProdutoRepository extends JpaRepository<Produto, Long>, ProdutoRepositoryCustom {}
+```
+
+#### `EntityGraph` por método
+
+```java
+@EntityGraph(attributePaths = {"cliente", "itens", "itens.produto"})
+@Query("select p from Pedido p where p.id = :id")
+Optional<Pedido> carregarCompleto(@Param("id") Long id);
+```
+
+#### Bloqueio e timeout no repositório
+
+```java
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+@Query("select p from Produto p where p.id = :id")
+Optional<Produto> bloquearParaAtualizar(@Param("id") Long id);
+```
+
+---
+
 ### Erros comuns
 
 - Achar que `save()` é necessário para persistir alterações numa entidade gerenciada (dirty checking cuida disso) e, ao contrário, **esquecer** de salvar uma entidade detached.
@@ -1871,6 +3924,187 @@ O método da `Specification` que devolve `null` é simplesmente ignorado (compor
 | Relatório complexo, SQL específico do Postgres | **SQL nativo** / `JdbcClient` |
 | Leitura em massa, performance máxima | Projeção DTO + SQL nativo ou JDBC |
 
+### Mais exemplos na prática
+
+#### JPQL pensa em objetos, não em tabelas
+
+```sql
+-- SQL: tabelas e colunas
+select p.* from pedido p join cliente c on c.id = p.cliente_id where c.estado = 'SP';
+```
+
+```java
+// JPQL: entidades e atributos
+select p from Pedido p join p.cliente c where c.estado = 'SP'
+```
+
+#### Receituário de JPQL
+
+```java
+// parâmetros nomeados (prefira) e posicionais
+em.createQuery("select p from Produto p where p.preco > :min", Produto.class)
+  .setParameter("min", new BigDecimal("100"))
+  .getResultList();
+
+// join fetch: evita N+1
+select distinct p from Pedido p join fetch p.itens i join fetch i.produto where p.id = :id
+
+// left join com condição extra
+select c from Cliente c left join c.pedidos p with p.status = 'PAGO'
+
+// agregação e group by
+select c.estado, count(p), sum(p.total) from Pedido p join p.cliente c group by c.estado having sum(p.total) > 1000
+
+// subconsulta
+select p from Produto p where p.preco > (select avg(p2.preco) from Produto p2)
+
+// exists
+select c from Cliente c where exists (select 1 from Pedido p where p.cliente = c and p.total > 500)
+
+// funções
+select upper(p.nome), length(p.nome), concat(p.sku, '-', p.nome), coalesce(p.descricao, 'sem descrição'),
+       size(ped.itens), index(i), current_timestamp
+from Produto p
+
+// construtor (projeção)
+select new br.com.loja.dto.ProdutoDto(p.id, p.nome, p.preco) from Produto p
+
+// case
+select case when p.preco > 100 then 'caro' when p.preco > 50 then 'medio' else 'barato' end from Produto p
+
+// tratamento de herança
+select p from Pagamento p where type(p) = PagamentoPix
+select treat(p as PagamentoCartao).bandeira from Pagamento p where type(p) = PagamentoCartao
+```
+
+#### Consulta nomeada, validada na subida
+
+```java
+@Entity
+@NamedQuery(name = "Produto.ativosPorCategoria",
+            query = "select p from Produto p where p.ativo and p.categoria.id = :id")
+class Produto { }
+```
+
+```java
+List<Produto> lista = em.createNamedQuery("Produto.ativosPorCategoria", Produto.class)
+                        .setParameter("id", 1L).getResultList();
+```
+
+Vantagem: um erro de sintaxe aparece **ao iniciar a aplicação**, não na primeira chamada em produção.
+
+#### Criteria API: filtros dinâmicos com segurança de tipos
+
+```java
+@Repository
+class ProdutoCriteriaRepository {
+
+    @PersistenceContext private EntityManager em;
+
+    List<Produto> buscar(FiltroProduto f) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<Produto> cq = cb.createQuery(Produto.class);
+        Root<Produto> produto = cq.from(Produto.class);
+
+        List<Predicate> filtros = new ArrayList<>();
+        filtros.add(cb.isTrue(produto.get("ativo")));
+
+        if (f.termo() != null && !f.termo().isBlank()) {
+            filtros.add(cb.like(cb.lower(produto.get("nome")), "%" + f.termo().toLowerCase() + "%"));
+        }
+        if (f.categoriaId() != null) {
+            Join<Produto, Categoria> cat = produto.join("categoria");
+            filtros.add(cb.equal(cat.get("id"), f.categoriaId()));
+        }
+        if (f.precoMinimo() != null) {
+            filtros.add(cb.greaterThanOrEqualTo(produto.get("preco"), f.precoMinimo()));
+        }
+
+        cq.where(cb.and(filtros.toArray(Predicate[]::new)))
+          .orderBy(cb.asc(produto.get("nome")));
+
+        return em.createQuery(cq)
+                 .setFirstResult(f.pagina() * f.tamanho())
+                 .setMaxResults(f.tamanho())
+                 .getResultList();
+    }
+}
+```
+
+#### Contando o total para paginar
+
+```java
+long contar(FiltroProduto f) {
+    CriteriaBuilder cb = em.getCriteriaBuilder();
+    CriteriaQuery<Long> cq = cb.createQuery(Long.class);
+    Root<Produto> produto = cq.from(Produto.class);
+    cq.select(cb.count(produto)).where(/* os mesmos predicados */);
+    return em.createQuery(cq).getSingleResult();
+}
+```
+
+#### Metamodel: strings viram constantes verificadas na compilação
+
+```xml
+<dependency>
+    <groupId>org.hibernate.orm</groupId>
+    <artifactId>hibernate-jpamodelgen</artifactId>
+    <scope>provided</scope>
+</dependency>
+```
+
+```java
+// gerado automaticamente: Produto_
+filtros.add(cb.equal(produto.get(Produto_.categoria).get(Categoria_.id), f.categoriaId()));
+// se o atributo for renomeado, isso NÃO compila mais (ótimo)
+```
+
+#### Projeção e agregação com Criteria
+
+```java
+CriteriaQuery<ProdutoDto> cq = cb.createQuery(ProdutoDto.class);
+Root<Produto> p = cq.from(Produto.class);
+cq.select(cb.construct(ProdutoDto.class, p.get("id"), p.get("nome"), p.get("preco")));
+```
+
+```java
+CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+Root<Pedido> ped = cq.from(Pedido.class);
+Join<Pedido, Cliente> c = ped.join("cliente");
+cq.multiselect(c.get("estado"), cb.sum(ped.get("total")))
+  .groupBy(c.get("estado"))
+  .having(cb.gt(cb.sum(ped.get("total")), 1000));
+```
+
+#### Consulta nativa com mapeamento
+
+```java
+@Query(value = """
+        select p.id, p.nome, p.preco,
+               rank() over (partition by p.categoria_id order by p.preco desc) as posicao
+        from   produto p where p.ativo
+        """, nativeQuery = true)
+List<ProdutoRankeado> ranking();          // funções de janela não existem em JPQL: vá de nativo
+```
+
+```java
+public interface ProdutoRankeado {
+    Long getId(); String getNome(); BigDecimal getPreco(); Integer getPosicao();
+}
+```
+
+#### Qual usar?
+
+| Precisa de | Use |
+| --- | --- |
+| Consulta fixa e simples | **Query method** (nome do método) |
+| Consulta fixa, mais elaborada | **`@Query` com JPQL** |
+| Filtro **dinâmico** (busca com vários campos opcionais) | **Specification** ou **Criteria** |
+| Recurso do banco (janela, CTE, `jsonb`) | **SQL nativo** |
+| Relatório pesado | **JDBC** (tópico 8) ou view no banco |
+
+---
+
 ### Erros comuns
 
 - Concatenar entrada do usuário na JPQL (injeção de JPQL): use parâmetros.
@@ -2010,6 +4244,219 @@ Algumas operações são perigosas em tabelas grandes: adicionar coluna `NOT NUL
 - Em dev, ao mudar uma entidade, escreva a migration correspondente e rode com `ddl-auto: validate`: o Hibernate avisa se esqueceu algo.
 - Ferramentas (Hibernate/IntelliJ) podem **gerar** um rascunho de DDL; **revise sempre** antes de versionar.
 - `spring.flyway.clean-disabled=true` (padrão nas versões recentes): o comando `clean` apaga tudo; nunca habilite em produção.
+
+### Mais exemplos na prática
+
+#### Estrutura e configuração do Flyway
+
+```text
+src/main/resources/db/migration/
+├── V1__cria_tabela_cliente.sql
+├── V2__cria_tabela_produto.sql
+├── V3__adiciona_coluna_status_em_pedido.sql
+├── V4__cria_indices.sql
+└── R__view_faturamento.sql          # repeatable: roda sempre que o conteúdo muda
+```
+
+```yaml
+spring:
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true        # para banco que já existia antes do Flyway
+    validate-on-migrate: true
+    out-of-order: false
+  jpa:
+    hibernate.ddl-auto: validate     # o Hibernate só CONFERE; quem cria é o Flyway
+```
+
+```xml
+<dependency>
+    <groupId>org.flywaydb</groupId>
+    <artifactId>flyway-core</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.flywaydb</groupId>
+    <artifactId>flyway-database-postgresql</artifactId>   <!-- confira se é necessária na sua versão -->
+</dependency>
+```
+
+#### Regra de ouro: migration aplicada nunca é editada
+
+```text
+V3__adiciona_coluna.sql   ← já rodou em produção
+```
+
+Editar esse arquivo quebra o `checksum` e o Flyway recusa subir:
+
+```text
+FlywayException: Validate failed: Migration checksum mismatch for migration version 3
+```
+
+A correção é **sempre** uma nova migration:
+
+```sql
+-- V5__corrige_tipo_da_coluna.sql
+alter table pedido alter column total type numeric(14,2);
+```
+
+#### Migration de esquema e de dados
+
+```sql
+-- V6__cria_tabela_cupom.sql
+create table cupom (
+  id        bigint generated always as identity primary key,
+  codigo    varchar(30)   not null,
+  desconto  numeric(5,2)  not null check (desconto > 0 and desconto <= 100),
+  validade  date          not null,
+  constraint uk_cupom_codigo unique (codigo)
+);
+
+create index idx_cupom_validade on cupom (validade) where validade >= current_date;
+```
+
+```sql
+-- V7__popula_status_padrao.sql  (migration de DADOS, idempotente quando possível)
+update pedido set status = 'PENDENTE' where status is null;
+alter table pedido alter column status set not null;
+
+insert into papel (nome)
+select 'ADMIN' where not exists (select 1 from papel where nome = 'ADMIN');
+```
+
+#### Mudanças sem derrubar a aplicação (expand/contract)
+
+Renomear uma coluna em um só passo quebra a versão da aplicação que ainda está no ar. O padrão em três fases:
+
+```sql
+-- V10__expand.sql — adiciona o novo, mantendo o antigo
+alter table cliente add column nome_completo varchar(160);
+update cliente set nome_completo = nome where nome_completo is null;
+```
+
+```java
+// a aplicação passa a escrever nos DOIS campos e ler do novo
+```
+
+```sql
+-- V12__contract.sql — só depois que nenhuma instância usa mais o antigo
+alter table cliente drop column nome;
+```
+
+A mesma lógica vale para: tornar coluna `not null` (primeiro preencher, depois restringir), trocar tipo e quebrar tabela em duas.
+
+#### Migrations grandes, sem travar a tabela
+
+```sql
+-- índice sem bloquear escrita (fora de transação: precisa desabilitar a transação do Flyway)
+create index concurrently idx_pedido_criado_em on pedido (criado_em);
+```
+
+```text
+-- V11__indice_concorrente.sql
+-- para o Flyway não abrir transação neste arquivo, use a configuração/convenção
+-- da sua versão (ex.: flyway.postgresql.transactional.lock=false ou script separado)
+```
+
+```sql
+-- adicionar coluna com default em tabela gigante: no PostgreSQL 11+ é barato,
+-- mas em bancos antigos reescreve a tabela inteira. Alternativa em passos:
+alter table pedido add column origem varchar(20);            -- rápido
+update pedido set origem = 'WEB' where origem is null;       -- em lotes, se for enorme
+alter table pedido alter column origem set default 'WEB';
+alter table pedido alter column origem set not null;
+```
+
+#### Comandos e inspeção
+
+```bash
+./mvnw flyway:info      -Dflyway.url=jdbc:postgresql://localhost:5432/loja -Dflyway.user=loja
+./mvnw flyway:validate  …
+./mvnw flyway:repair    …      # conserta o histórico (checksum) sem reexecutar
+./mvnw flyway:clean     …      # APAGA TUDO: jamais em produção (desabilite com cleanDisabled)
+```
+
+```sql
+select installed_rank, version, description, success, execution_time, installed_on
+from   flyway_schema_history order by installed_rank;
+```
+
+```yaml
+spring.flyway.clean-disabled: true     # trave isso em qualquer ambiente real
+```
+
+#### Flyway em testes com Testcontainers
+
+```java
+@SpringBootTest
+@Testcontainers
+class PedidoRepositoryIT {
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer<?> db = new PostgreSQLContainer<>("postgres:17-alpine");
+
+    @Autowired PedidoRepository repo;
+
+    @Test void migrationsAplicamENaoQuebram() {
+        assertThat(repo.count()).isZero();     // o Flyway rodou no container antes do teste
+    }
+}
+```
+
+Isso valida as migrations **de verdade**, no mesmo banco da produção. A Fase 7 aprofunda os testes.
+
+#### Liquibase: a alternativa
+
+```xml
+<dependency>
+    <groupId>org.liquibase</groupId>
+    <artifactId>liquibase-core</artifactId>
+</dependency>
+```
+
+```yaml
+spring:
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+```
+
+```yaml
+# db/changelog/db.changelog-master.yaml
+databaseChangeLog:
+  - include: { file: db/changelog/001-cliente.yaml }
+  - include: { file: db/changelog/002-produto.yaml }
+```
+
+```yaml
+# 001-cliente.yaml
+databaseChangeLog:
+  - changeSet:
+      id: 001-cria-cliente
+      author: eduardo
+      changes:
+        - createTable:
+            tableName: cliente
+            columns:
+              - column: { name: id,    type: bigint, autoIncrement: true,
+                          constraints: { primaryKey: true, nullable: false } }
+              - column: { name: nome,  type: varchar(120), constraints: { nullable: false } }
+              - column: { name: email, type: varchar(180), constraints: { nullable: false, unique: true } }
+      rollback:
+        - dropTable: { tableName: cliente }
+```
+
+| | Flyway | Liquibase |
+| --- | --- | --- |
+| Formato | SQL puro (e Java) | XML, YAML, JSON, SQL |
+| Curva de aprendizado | **Menor** | Maior |
+| Rollback declarativo | Limitado (pago) | **Sim** |
+| Independência de banco | Menor (SQL específico) | **Maior** (abstrai DDL) |
+| Adoção em projetos Spring | Muito alta | Alta |
+
+Para a maioria dos projetos com um único banco, **Flyway com SQL puro** é mais simples e mais transparente.
+
+---
 
 ### Erros comuns
 
@@ -2158,6 +4605,222 @@ class ContadorService {
 | Persistência | RDB/AOF opcionais; **cache não precisa**, mas sessões e contadores podem precisar |
 | Alta disponibilidade | Sentinel/Cluster em produção (Fase 11) |
 | Memória | Defina `maxmemory` e a política de despejo |
+
+### Mais exemplos na prática
+
+#### Subindo e explorando
+
+```yaml
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb",
+              "--maxmemory-policy", "allkeys-lru"]
+    ports: ["6379:6379"]
+```
+
+```bash
+docker compose exec redis redis-cli
+```
+
+```text
+SET produto:7 '{"nome":"Mouse"}' EX 300      # com expiração de 300 s
+GET produto:7
+TTL produto:7                                 # tempo restante
+EXPIRE produto:7 600
+DEL produto:7
+EXISTS produto:7
+INCR visitas:home                             # contador atômico
+SCAN 0 MATCH produto:* COUNT 100              # use SCAN, nunca KEYS, em produção
+INFO memory
+DBSIZE
+```
+
+#### Estruturas de dados e para que servem
+
+```text
+String   SET sessao:abc "dados" EX 1800              cache simples, contador, lock
+Hash     HSET produto:7 nome "Mouse" preco "89.90"   objeto com campos atualizáveis
+List     LPUSH fila:emails "msg"  /  BRPOP           fila simples
+Set      SADD tags:7 "oferta" "novo"  /  SINTER      conjuntos, deduplicação
+ZSet     ZADD ranking 150 "ana"  /  ZREVRANGE        ranking, fila com prioridade
+Stream   XADD eventos * tipo pedido id 42            log de eventos (alternativa leve a Kafka)
+```
+
+#### `RedisTemplate` no Spring
+
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-redis</artifactId>
+</dependency>
+```
+
+```yaml
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+      timeout: 2s
+      lettuce:
+        pool: { max-active: 16, max-idle: 8, min-idle: 2 }
+```
+
+```java
+@Configuration
+class RedisConfig {
+
+    @Bean
+    RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory factory, ObjectMapper mapper) {
+        var template = new RedisTemplate<String, Object>();
+        template.setConnectionFactory(factory);
+        template.setKeySerializer(new StringRedisSerializer());
+        template.setHashKeySerializer(new StringRedisSerializer());
+        var json = new GenericJackson2JsonRedisSerializer(mapper);     // nome/classe variam por versão
+        template.setValueSerializer(json);
+        template.setHashValueSerializer(json);
+        return template;
+    }
+}
+```
+
+> O serializador padrão é o JDK (binário e ilegível no `redis-cli`). Troque por JSON. No Spring Boot 4 com Jackson 3, confira o nome da classe de serialização na documentação.
+
+```java
+@Service
+class ProdutoCacheService {
+
+    private final RedisTemplate<String, Object> redis;
+    ProdutoCacheService(RedisTemplate<String, Object> redis) { this.redis = redis; }
+
+    void guardar(Produto p) {
+        redis.opsForValue().set("produto:" + p.getId(), p, Duration.ofMinutes(10));
+    }
+
+    Optional<Produto> buscar(Long id) {
+        return Optional.ofNullable((Produto) redis.opsForValue().get("produto:" + id));
+    }
+
+    long incrementarVisitas(Long id) {
+        return redis.opsForValue().increment("produto:visitas:" + id);
+    }
+
+    void ranking(String usuario, double pontos) {
+        redis.opsForZSet().incrementScore("ranking:mensal", usuario, pontos);
+    }
+
+    Set<Object> top10() {
+        return redis.opsForZSet().reverseRange("ranking:mensal", 0, 9);
+    }
+}
+```
+
+#### Padrões de cache
+
+```java
+// cache-aside (o mais comum): a aplicação controla
+Produto porId(Long id) {
+    return cache.buscar(id).orElseGet(() -> {
+        Produto p = repo.findById(id).orElseThrow();
+        cache.guardar(p);
+        return p;
+    });
+}
+
+// write-through: escreve no banco e no cache juntos
+@Transactional
+Produto salvar(Produto p) { Produto salvo = repo.save(p); cache.guardar(salvo); return salvo; }
+
+// write-behind/invalidate: escreve no banco e INVALIDA o cache (mais seguro que atualizar)
+@Transactional
+Produto atualizar(Produto p) { Produto salvo = repo.save(p); cache.remover(p.getId()); return salvo; }
+```
+
+#### Chaves, TTL e nomes
+
+```text
+app:ambiente:entidade:identificador[:variação]
+
+loja:prod:produto:7
+loja:prod:produto:lista:categoria=3:pagina=0
+loja:prod:usuario:42:permissoes
+```
+
+| Tipo de dado | TTL sugerido |
+| --- | --- |
+| Catálogo que muda pouco | 1 a 24 horas |
+| Resultado de busca | 1 a 5 minutos |
+| Sessão | Igual à sessão |
+| Preço/estoque | Segundos, ou nada |
+
+**Sempre** defina TTL. Cache sem expiração é um vazamento de memória com dado velho dentro.
+
+#### Os três problemas clássicos
+
+```java
+// 1) CACHE PENETRATION: id inexistente consultado em massa vai ao banco toda vez
+//    solução: cachear o "não encontrado" por pouco tempo
+redis.opsForValue().set("produto:" + id, NULO, Duration.ofSeconds(30));
+
+// 2) CACHE STAMPEDE: a chave expira e 500 requisições vão ao banco juntas
+//    solução: lock curto para que só uma recalcule
+Boolean meu = redis.opsForValue().setIfAbsent("lock:produto:" + id, "1", Duration.ofSeconds(5));
+if (Boolean.TRUE.equals(meu)) { /* recalcula e grava */ } else { /* espera e relê */ }
+
+// 3) AVALANCHE: tudo expira no mesmo instante
+//    solução: TTL com variação aleatória
+Duration ttl = Duration.ofMinutes(10).plusSeconds(ThreadLocalRandom.current().nextInt(120));
+```
+
+#### Lock distribuído simples
+
+```java
+boolean tentarExecutar(String recurso, Runnable acao) {
+    String chave = "lock:" + recurso;
+    String token = UUID.randomUUID().toString();
+    Boolean obteve = redis.opsForValue().setIfAbsent(chave, token, Duration.ofSeconds(30));
+    if (!Boolean.TRUE.equals(obteve)) return false;
+    try { acao.run(); return true; }
+    finally {
+        // só libera se o lock ainda for MEU (idealmente com script Lua, de forma atômica)
+        if (token.equals(redis.opsForValue().get(chave))) redis.delete(chave);
+    }
+}
+```
+
+Para produção, prefira uma implementação madura (por exemplo, a do **Redisson**), que trata renovação e falhas.
+
+#### Rate limit com Redis
+
+```java
+boolean permitir(String ip, int limite, Duration janela) {
+    String chave = "rl:" + ip + ":" + (Instant.now().getEpochSecond() / janela.toSeconds());
+    Long atual = redis.opsForValue().increment(chave);
+    if (atual != null && atual == 1L) redis.expire(chave, janela);
+    return atual != null && atual <= limite;
+}
+```
+
+#### Sessão compartilhada entre instâncias
+
+```xml
+<dependency>
+    <groupId>org.springframework.session</groupId>
+    <artifactId>spring-session-data-redis</artifactId>
+</dependency>
+```
+
+```yaml
+spring:
+  session:
+    store-type: redis
+    timeout: 30m
+```
+
+Útil em aplicação web com sessão; em API **stateless** com JWT (Fase 6), não é necessário.
+
+---
 
 ### Erros comuns
 
@@ -2333,6 +4996,197 @@ Como tudo é feito por **proxy**, valem as mesmas regras de `@Transactional` (Fa
 - Encapsule a lógica de cache na camada de serviço, e não no controller.
 - Trate falha do Redis: a aplicação deve **continuar** consultando o banco (configure um `CacheErrorHandler` que registre e ignore o erro).
 - Teste o comportamento: um teste que chama duas vezes e verifica que o repositório foi consultado **uma vez**.
+
+### Mais exemplos na prática
+
+#### Ligando o cache
+
+```java
+@Configuration
+@EnableCaching
+class CacheConfig {
+
+    @Bean
+    CacheManager cacheManager(RedisConnectionFactory factory) {
+        RedisCacheConfiguration padrao = RedisCacheConfiguration.defaultCacheConfig()
+            .entryTtl(Duration.ofMinutes(10))
+            .disableCachingNullValues()
+            .prefixCacheNameWith("loja:");
+
+        Map<String, RedisCacheConfiguration> porCache = Map.of(
+            "produtos",   padrao.entryTtl(Duration.ofHours(1)),
+            "categorias", padrao.entryTtl(Duration.ofHours(12)),
+            "busca",      padrao.entryTtl(Duration.ofMinutes(2)));
+
+        return RedisCacheManager.builder(factory)
+            .cacheDefaults(padrao)
+            .withInitialCacheConfigurations(porCache)
+            .build();
+    }
+}
+```
+
+```yaml
+spring:
+  cache:
+    type: redis            # ou simple (ConcurrentHashMap) em dev; caffeine para cache local
+    redis:
+      time-to-live: 10m
+      cache-null-values: false
+```
+
+#### As quatro anotações
+
+```java
+@Service
+class ProdutoService {
+
+    @Cacheable(value = "produtos", key = "#id")
+    public Produto porId(Long id) {
+        return repo.findById(id).orElseThrow(() -> new ProdutoNaoEncontrado(id));
+    }
+
+    @Cacheable(value = "busca", key = "#termo + ':' + #pagina", condition = "#termo.length() >= 3",
+               unless = "#result.isEmpty()")
+    public List<Produto> buscar(String termo, int pagina) { /* … */ }
+
+    @CachePut(value = "produtos", key = "#result.id")       // SEMPRE executa e atualiza o cache
+    public Produto salvar(Produto p) { return repo.save(p); }
+
+    @CacheEvict(value = "produtos", key = "#id")            // remove uma entrada
+    public void excluir(Long id) { repo.deleteById(id); }
+
+    @CacheEvict(value = {"produtos", "busca"}, allEntries = true)   // limpa tudo
+    public void reindexar() { /* … */ }
+
+    @Caching(evict = {
+        @CacheEvict(value = "produtos", key = "#p.id"),
+        @CacheEvict(value = "busca", allEntries = true)
+    })
+    public Produto atualizar(Produto p) { return repo.save(p); }
+}
+```
+
+| Anotação | Executa o método? | Efeito |
+| --- | --- | --- |
+| `@Cacheable` | Só se não houver no cache | Lê e popula |
+| `@CachePut` | **Sempre** | Atualiza a entrada |
+| `@CacheEvict` | Sempre | Remove entrada(s) |
+| `@Caching` | — | Agrupa várias anotações |
+
+#### Chaves: o detalhe que mais causa bug
+
+```java
+// padrão: todos os parâmetros compõem a chave
+@Cacheable("produtos")
+Produto buscar(Long id, boolean incluirInativos) { }     // chave = SimpleKey[id, incluirInativos]
+
+// explícita (recomendado)
+@Cacheable(value = "produtos", key = "#id")
+@Cacheable(value = "produtos", key = "#filtro.categoriaId + '-' + #filtro.termo")
+@Cacheable(value = "permissoes", key = "#usuario.email")
+@Cacheable(value = "relatorio", key = "T(java.time.LocalDate).now().toString()")
+
+// gerador próprio, para chaves complexas
+@Bean("chavePorUsuario")
+KeyGenerator chavePorUsuario() {
+    return (target, method, params) -> method.getName() + ":" +
+        SecurityContextHolder.getContext().getAuthentication().getName();
+}
+
+@Cacheable(value = "meusPedidos", keyGenerator = "chavePorUsuario")
+List<Pedido> meusPedidos() { }
+```
+
+> Cache de dado **por usuário** sem o usuário na chave é uma falha de segurança: um cliente recebe os dados de outro.
+
+#### Invalidar na hora certa (transação)
+
+```java
+@Service
+class PedidoService {
+
+    @Transactional
+    @CacheEvict(value = "pedidos", key = "#id")
+    public void cancelar(Long id) { /* … */ }
+    // ATENÇÃO: o evict acontece ao sair do método. Se a transação der rollback DEPOIS,
+    // o cache foi limpo à toa (ruim, porém seguro).
+}
+```
+
+```java
+// o contrário é perigoso: popular o cache antes do commit
+@Transactional
+@CachePut(value = "pedidos", key = "#result.id")
+public Pedido criar(PedidoRequest r) { /* se a transação falhar, o cache fica com dado fantasma */ }
+```
+
+Para casos sensíveis, invalide em um listener `AFTER_COMMIT` (Fase 4, tópico 10):
+
+```java
+@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+void aoAtualizar(PedidoAtualizado e) { cacheManager.getCache("pedidos").evict(e.id()); }
+```
+
+#### A armadilha da auto-invocação (de novo)
+
+```java
+@Service
+class RelatorioService {
+    public List<Linha> mensal() { return pesado(); }      // NÃO passa pelo proxy: cache ignorado
+
+    @Cacheable("relatorio")
+    public List<Linha> pesado() { /* … */ }
+}
+```
+
+#### Cache local × distribuído
+
+| | Local (Caffeine) | Distribuído (Redis) |
+| --- | --- | --- |
+| Latência | Nanossegundos | Milissegundo de rede |
+| Compartilhado entre instâncias | **Não** | **Sim** |
+| Invalidação | Só na instância | Global |
+| Bom para | Dado pequeno e imutável | Dado compartilhado, sessão, rate limit |
+
+```java
+// cache em dois níveis: local rápido, Redis como fonte comum
+@Bean
+CacheManager cacheManager(RedisConnectionFactory f) {
+    var local = new CaffeineCacheManager("categorias");
+    local.setCaffeine(Caffeine.newBuilder().maximumSize(1000).expireAfterWrite(Duration.ofMinutes(5)));
+    var remoto = RedisCacheManager.builder(f).build();
+    return new CompositeCacheManager(local, remoto);
+}
+```
+
+#### Medindo: cache que ninguém acerta é só latência a mais
+
+```java
+@Bean
+CacheMetricsRegistrar metricas() { /* o Boot registra métricas de cache automaticamente */ }
+```
+
+```promql
+cache_gets_total{cache="produtos",result="hit"}
+cache_gets_total{cache="produtos",result="miss"}
+# taxa de acerto
+sum(rate(cache_gets_total{result="hit"}[5m])) / sum(rate(cache_gets_total[5m]))
+```
+
+Se a taxa de acerto é baixa, ou a chave está errada, ou o TTL é curto demais, ou o dado simplesmente não se repete.
+
+#### O que NÃO cachear
+
+```text
+✗ Dados que mudam a cada requisição (saldo, estoque em tempo real)
+✗ Resultado que depende do usuário, sem o usuário na chave
+✗ Consultas já instantâneas (cache custa serialização e rede)
+✗ Dados sensíveis sem considerar onde o cache vive e quem o lê
+✓ Catálogo, configurações, tabelas de referência, resultado caro e repetido
+```
+
+---
 
 ### Erros comuns
 

@@ -157,6 +157,131 @@ REFRESH MATERIALIZED <span class="hljs-keyword">VIEW</span> CONCURRENTLY mv_vend
 <p>O driver é a dependência <code>org.postgresql:postgresql</code> (escopo <code>runtime</code>).</p>
 <h2 id="testes-com-postgres-de-verdade">Testes com Postgres de verdade<a class="anchor" href="#testes-com-postgres-de-verdade" aria-label="Link para esta seção">#</a></h2>
 <p>Testar com H2 &quot;em modo Postgres&quot; engana: o comportamento de tipos, <code>JSONB</code>, locks e SQL específico diverge. A prática recomendada é o <strong>Testcontainers</strong>: sobe um Postgres real em Docker durante o teste (Fase 7). H2 serve para demonstrações rápidas, não como prova de que seu SQL funciona em produção.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="subindo-e-conectando">Subindo e conectando<a class="anchor" href="#subindo-e-conectando" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-comment"># docker-compose.yml</span>
+<span class="hljs-attr">services:</span>
+  <span class="hljs-attr">db:</span>
+    <span class="hljs-attr">image:</span> <span class="hljs-string">postgres:17-alpine</span>
+    <span class="hljs-attr">environment:</span>
+      <span class="hljs-attr">POSTGRES_DB:</span> <span class="hljs-string">loja</span>
+      <span class="hljs-attr">POSTGRES_USER:</span> <span class="hljs-string">loja</span>
+      <span class="hljs-attr">POSTGRES_PASSWORD:</span> <span class="hljs-string">loja</span>
+    <span class="hljs-attr">ports:</span> [<span class="hljs-string">&quot;5432:5432&quot;</span>]
+    <span class="hljs-attr">volumes:</span> [<span class="hljs-string">&quot;pgdata:/var/lib/postgresql/data&quot;</span>]
+    <span class="hljs-attr">healthcheck:</span>
+      <span class="hljs-attr">test:</span> [<span class="hljs-string">&quot;CMD-SHELL&quot;</span>, <span class="hljs-string">&quot;pg_isready -U loja&quot;</span>]
+      <span class="hljs-attr">interval:</span> <span class="hljs-string">5s</span>
+<span class="hljs-attr">volumes:</span> { <span class="hljs-attr">pgdata:</span> }</code></pre></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">docker compose up <span class="hljs-attr">-d</span>
+docker compose <span class="hljs-built_in">exec</span> db psql <span class="hljs-attr">-U</span> loja <span class="hljs-attr">-d</span> loja</code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">\l                 lista bancos          \d tabela      descreve a tabela
+\dt                lista tabelas         \d+ tabela     com tamanhos e índices
+\di                lista índices         \du            lista usuários/roles
+\dn                lista schemas         \x             saída vertical (ótimo para linhas largas)
+\timing            mostra o tempo        \e             abre o editor
+\copy (select …) to 'saida.csv' csv header</code></pre></div>
+<h3 id="tipos-que-so-o-postgresql-tem-e-valem-a-pena">Tipos que só o PostgreSQL tem (e valem a pena)<a class="anchor" href="#tipos-que-so-o-postgresql-tem-e-valem-a-pena" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- JSONB</span>
+<span class="hljs-keyword">alter table</span> produto <span class="hljs-keyword">add</span> <span class="hljs-keyword">column</span> atributos jsonb <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> <span class="hljs-string">&#x27;{}&#x27;</span>;
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> produto <span class="hljs-keyword">where</span> atributos @<span class="hljs-operator">&gt;</span> <span class="hljs-string">&#x27;{&quot;cor&quot;:&quot;azul&quot;}&#x27;</span>;
+<span class="hljs-keyword">select</span> atributos<span class="hljs-operator">-</span><span class="hljs-operator">&gt;&gt;</span><span class="hljs-string">&#x27;cor&#x27;</span> <span class="hljs-keyword">as</span> cor, atributos#<span class="hljs-operator">&gt;&gt;</span><span class="hljs-string">&#x27;{dimensoes,altura}&#x27;</span> <span class="hljs-keyword">as</span> altura <span class="hljs-keyword">from</span> produto;
+<span class="hljs-keyword">update</span> produto <span class="hljs-keyword">set</span> atributos <span class="hljs-operator">=</span> atributos <span class="hljs-operator">||</span> <span class="hljs-string">&#x27;{&quot;promocao&quot;:true}&#x27;</span>::jsonb <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;
+<span class="hljs-keyword">create</span> index idx_produto_attrs <span class="hljs-keyword">on</span> produto <span class="hljs-keyword">using</span> gin (atributos);
+
+<span class="hljs-comment">-- ARRAY</span>
+<span class="hljs-keyword">alter table</span> produto <span class="hljs-keyword">add</span> <span class="hljs-keyword">column</span> tags text[] <span class="hljs-keyword">default</span> <span class="hljs-string">&#x27;{}&#x27;</span>;
+<span class="hljs-keyword">update</span> produto <span class="hljs-keyword">set</span> tags <span class="hljs-operator">=</span> <span class="hljs-keyword">array</span>[<span class="hljs-string">&#x27;oferta&#x27;</span>,<span class="hljs-string">&#x27;novo&#x27;</span>] <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> produto <span class="hljs-keyword">where</span> <span class="hljs-string">&#x27;oferta&#x27;</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">any</span>(tags);
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> produto <span class="hljs-keyword">where</span> tags <span class="hljs-operator">&amp;&amp;</span> <span class="hljs-keyword">array</span>[<span class="hljs-string">&#x27;novo&#x27;</span>,<span class="hljs-string">&#x27;usado&#x27;</span>];     <span class="hljs-comment">-- interseção</span>
+<span class="hljs-keyword">create</span> index idx_produto_tags <span class="hljs-keyword">on</span> produto <span class="hljs-keyword">using</span> gin (tags);
+
+<span class="hljs-comment">-- ENUM</span>
+<span class="hljs-keyword">create</span> type status_pedido <span class="hljs-keyword">as</span> enum (<span class="hljs-string">&#x27;PENDENTE&#x27;</span>,<span class="hljs-string">&#x27;PAGO&#x27;</span>,<span class="hljs-string">&#x27;ENVIADO&#x27;</span>,<span class="hljs-string">&#x27;ENTREGUE&#x27;</span>,<span class="hljs-string">&#x27;CANCELADO&#x27;</span>);
+<span class="hljs-keyword">alter table</span> pedido <span class="hljs-keyword">alter</span> <span class="hljs-keyword">column</span> status type status_pedido <span class="hljs-keyword">using</span> status::status_pedido;
+
+<span class="hljs-comment">-- RANGE</span>
+<span class="hljs-keyword">create table</span> reserva (sala_id <span class="hljs-type">bigint</span>, periodo tstzrange,
+  exclude <span class="hljs-keyword">using</span> gist (sala_id <span class="hljs-keyword">with</span> <span class="hljs-operator">=</span>, periodo <span class="hljs-keyword">with</span> <span class="hljs-operator">&amp;&amp;</span>));       <span class="hljs-comment">-- impede sobreposição no banco!</span>
+
+<span class="hljs-comment">-- UUID e geração</span>
+<span class="hljs-keyword">create</span> extension if <span class="hljs-keyword">not</span> <span class="hljs-keyword">exists</span> &quot;pgcrypto&quot;;
+<span class="hljs-keyword">select</span> gen_random_uuid();
+
+<span class="hljs-comment">-- full-text search</span>
+<span class="hljs-keyword">alter table</span> produto <span class="hljs-keyword">add</span> <span class="hljs-keyword">column</span> busca tsvector
+  generated always <span class="hljs-keyword">as</span> (to_tsvector(<span class="hljs-string">&#x27;portuguese&#x27;</span>, nome <span class="hljs-operator">||</span> <span class="hljs-string">&#x27; &#x27;</span> <span class="hljs-operator">||</span> <span class="hljs-built_in">coalesce</span>(descricao,<span class="hljs-string">&#x27;&#x27;</span>))) stored;
+<span class="hljs-keyword">create</span> index idx_produto_busca <span class="hljs-keyword">on</span> produto <span class="hljs-keyword">using</span> gin (busca);
+<span class="hljs-keyword">select</span> nome <span class="hljs-keyword">from</span> produto <span class="hljs-keyword">where</span> busca @@ plainto_tsquery(<span class="hljs-string">&#x27;portuguese&#x27;</span>, <span class="hljs-string">&#x27;caneca térmica&#x27;</span>);</code></pre></div>
+<h3 id="mvcc-bloat-e-manutencao">MVCC, bloat e manutenção<a class="anchor" href="#mvcc-bloat-e-manutencao" aria-label="Link para esta seção">#</a></h3>
+<p>O PostgreSQL não sobrescreve a linha ao atualizar: cria uma nova versão e marca a antiga como morta. Isso é o que permite leitura sem bloqueio, e é por isso que o <code>VACUUM</code> existe.</p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">select</span> relname,
+       n_live_tup <span class="hljs-keyword">as</span> vivas, n_dead_tup <span class="hljs-keyword">as</span> mortas,
+       round(<span class="hljs-number">100.0</span> <span class="hljs-operator">*</span> n_dead_tup <span class="hljs-operator">/</span> <span class="hljs-built_in">nullif</span>(n_live_tup <span class="hljs-operator">+</span> n_dead_tup, <span class="hljs-number">0</span>), <span class="hljs-number">1</span>) <span class="hljs-keyword">as</span> pct_morta,
+       last_autovacuum
+<span class="hljs-keyword">from</span>   pg_stat_user_tables
+<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> n_dead_tup <span class="hljs-keyword">desc</span> limit <span class="hljs-number">10</span>;
+
+vacuum (analyze) pedido;
+reindex index concurrently idx_pedido_cliente;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- tamanho de tudo</span>
+<span class="hljs-keyword">select</span> relname,
+       pg_size_pretty(pg_total_relation_size(relid)) <span class="hljs-keyword">as</span> total,
+       pg_size_pretty(pg_relation_size(relid))       <span class="hljs-keyword">as</span> dados,
+       pg_size_pretty(pg_indexes_size(relid))        <span class="hljs-keyword">as</span> indices
+<span class="hljs-keyword">from</span>   pg_catalog.pg_statio_user_tables
+<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> pg_total_relation_size(relid) <span class="hljs-keyword">desc</span> limit <span class="hljs-number">10</span>;</code></pre></div>
+<h3 id="diagnostico-ao-vivo">Diagnóstico ao vivo<a class="anchor" href="#diagnostico-ao-vivo" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- quem está rodando agora</span>
+<span class="hljs-keyword">select</span> pid, state, wait_event_type, now() <span class="hljs-operator">-</span> query_start <span class="hljs-keyword">as</span> duracao, <span class="hljs-keyword">left</span>(query, <span class="hljs-number">80</span>)
+<span class="hljs-keyword">from</span>   pg_stat_activity
+<span class="hljs-keyword">where</span>  state <span class="hljs-operator">&lt;&gt;</span> <span class="hljs-string">&#x27;idle&#x27;</span> <span class="hljs-keyword">and</span> pid <span class="hljs-operator">&lt;&gt;</span> pg_backend_pid()
+<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> duracao <span class="hljs-keyword">desc</span>;
+
+<span class="hljs-comment">-- quem está bloqueando quem</span>
+<span class="hljs-keyword">select</span> blocked.pid <span class="hljs-keyword">as</span> bloqueado, blocking.pid <span class="hljs-keyword">as</span> bloqueador,
+       <span class="hljs-keyword">left</span>(blocked.query, <span class="hljs-number">60</span>) <span class="hljs-keyword">as</span> consulta_bloqueada
+<span class="hljs-keyword">from</span>   pg_stat_activity blocked
+<span class="hljs-keyword">join</span>   pg_stat_activity blocking <span class="hljs-keyword">on</span> blocking.pid <span class="hljs-operator">=</span> <span class="hljs-keyword">any</span>(pg_blocking_pids(blocked.pid));
+
+<span class="hljs-comment">-- matar uma consulta travada (com cuidado)</span>
+<span class="hljs-keyword">select</span> pg_cancel_backend(<span class="hljs-number">12345</span>);      <span class="hljs-comment">-- educado</span>
+<span class="hljs-keyword">select</span> pg_terminate_backend(<span class="hljs-number">12345</span>);   <span class="hljs-comment">-- força</span></code></pre></div>
+<h3 id="usuario-da-aplicacao-com-menor-privilegio">Usuário da aplicação com menor privilégio<a class="anchor" href="#usuario-da-aplicacao-com-menor-privilegio" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create</span> role loja_app login password <span class="hljs-string">&#x27;trocar&#x27;</span>;
+<span class="hljs-keyword">grant</span> <span class="hljs-keyword">connect</span> <span class="hljs-keyword">on</span> database loja <span class="hljs-keyword">to</span> loja_app;
+<span class="hljs-keyword">grant</span> usage <span class="hljs-keyword">on</span> schema public <span class="hljs-keyword">to</span> loja_app;
+<span class="hljs-keyword">grant</span> <span class="hljs-keyword">select</span>, <span class="hljs-keyword">insert</span>, <span class="hljs-keyword">update</span>, <span class="hljs-keyword">delete</span> <span class="hljs-keyword">on</span> <span class="hljs-keyword">all</span> tables <span class="hljs-keyword">in</span> schema public <span class="hljs-keyword">to</span> loja_app;
+<span class="hljs-keyword">grant</span> usage, <span class="hljs-keyword">select</span> <span class="hljs-keyword">on</span> <span class="hljs-keyword">all</span> sequences <span class="hljs-keyword">in</span> schema public <span class="hljs-keyword">to</span> loja_app;
+<span class="hljs-keyword">alter</span> <span class="hljs-keyword">default</span> privileges <span class="hljs-keyword">in</span> schema public
+  <span class="hljs-keyword">grant</span> <span class="hljs-keyword">select</span>, <span class="hljs-keyword">insert</span>, <span class="hljs-keyword">update</span>, <span class="hljs-keyword">delete</span> <span class="hljs-keyword">on</span> tables <span class="hljs-keyword">to</span> loja_app;
+<span class="hljs-comment">-- NÃO conceda: superuser, create, drop</span></code></pre></div>
+<h3 id="configuracao-do-pool-no-spring-hikaricp">Configuração do pool no Spring (HikariCP)<a class="anchor" href="#configuracao-do-pool-no-spring-hikaricp" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">datasource:</span>
+    <span class="hljs-attr">url:</span> <span class="hljs-string">jdbc:postgresql://localhost:5432/loja?ApplicationName=loja-api</span>
+    <span class="hljs-attr">username:</span> <span class="hljs-string">${DB_USER}</span>
+    <span class="hljs-attr">password:</span> <span class="hljs-string">${DB_PASSWORD}</span>
+    <span class="hljs-attr">hikari:</span>
+      <span class="hljs-attr">maximum-pool-size:</span> <span class="hljs-number">10</span>          <span class="hljs-comment"># regra prática: comece baixo; mais não é melhor</span>
+      <span class="hljs-attr">minimum-idle:</span> <span class="hljs-number">2</span>
+      <span class="hljs-attr">connection-timeout:</span> <span class="hljs-number">3000</span>       <span class="hljs-comment"># falha rápido quando o pool esgota</span>
+      <span class="hljs-attr">idle-timeout:</span> <span class="hljs-number">600000</span>
+      <span class="hljs-attr">max-lifetime:</span> <span class="hljs-number">1700000</span>          <span class="hljs-comment"># menor que o timeout do banco/proxy</span>
+      <span class="hljs-attr">pool-name:</span> <span class="hljs-string">loja-pool</span>
+  <span class="hljs-attr">jpa:</span>
+    <span class="hljs-attr">properties:</span>
+      <span class="hljs-attr">hibernate.jdbc.batch_size:</span> <span class="hljs-number">50</span>
+      <span class="hljs-attr">hibernate.order_inserts:</span> <span class="hljs-literal">true</span></code></pre></div>
+<blockquote>
+<p>Dimensionamento: o limite real costuma ser o <strong>banco</strong>, não a aplicação. Se <code>max_connections</code> do PostgreSQL é 100 e você tem 8 instâncias, 10 conexões por instância já consomem 80.</p>
+</blockquote>
+<h3 id="backup-e-restauracao">Backup e restauração<a class="anchor" href="#backup-e-restauracao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">pg_dump <span class="hljs-attr">-U</span> loja <span class="hljs-attr">-Fc</span> loja &gt; loja.dump                 <span class="hljs-comment"># formato custom (recomendado)</span>
+pg_restore <span class="hljs-attr">-U</span> loja <span class="hljs-attr">-d</span> loja_restore <span class="hljs-attr">--clean</span> loja.dump
+pg_dump <span class="hljs-attr">-U</span> loja <span class="hljs-attr">--schema-only</span> loja &gt; esquema.sql     <span class="hljs-comment"># só a estrutura</span>
+psql <span class="hljs-attr">-U</span> loja <span class="hljs-attr">-d</span> loja <span class="hljs-attr">-c</span> <span class="hljs-string">&quot;\copy pedido to &#x27;pedidos.csv&#x27; csv header&quot;</span></code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -184,7 +309,7 @@ REFRESH MATERIALIZED <span class="hljs-keyword">VIEW</span> CONCURRENTLY mv_vend
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/06-transactions-e-acid.html"><span>Anterior</span><strong>6. Transactions e ACID</strong></a><a class="next" href="../fase-5/08-jdbc.html"><span>Próxima</span><strong>8. JDBC</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#por-que-postgres">Por que Postgres</a></li><li class="l2"><a href="#o-console-psql">O console psql</a></li><li class="l2"><a href="#organizacao-logica">Organização lógica</a></li><li class="l2"><a href="#tipos-que-valem-conhecer">Tipos que valem conhecer</a></li><li class="l2"><a href="#sequences-e-identidade">Sequences e identidade</a></li><li class="l2"><a href="#views-views-materializadas-e-funcoes">Views, views materializadas e funções</a></li><li class="l2"><a href="#usuarios-papeis-e-seguranca">Usuários, papéis e segurança</a></li><li class="l2"><a href="#manutencao-e-operacao-visao-geral">Manutenção e operação (visão geral)</a></li><li class="l2"><a href="#configuracao-basica-no-spring-boot">Configuração básica no Spring Boot</a></li><li class="l2"><a href="#testes-com-postgres-de-verdade">Testes com Postgres de verdade</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#por-que-postgres">Por que Postgres</a></li><li class="l2"><a href="#o-console-psql">O console psql</a></li><li class="l2"><a href="#organizacao-logica">Organização lógica</a></li><li class="l2"><a href="#tipos-que-valem-conhecer">Tipos que valem conhecer</a></li><li class="l2"><a href="#sequences-e-identidade">Sequences e identidade</a></li><li class="l2"><a href="#views-views-materializadas-e-funcoes">Views, views materializadas e funções</a></li><li class="l2"><a href="#usuarios-papeis-e-seguranca">Usuários, papéis e segurança</a></li><li class="l2"><a href="#manutencao-e-operacao-visao-geral">Manutenção e operação (visão geral)</a></li><li class="l2"><a href="#configuracao-basica-no-spring-boot">Configuração básica no Spring Boot</a></li><li class="l2"><a href="#testes-com-postgres-de-verdade">Testes com Postgres de verdade</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#subindo-e-conectando">Subindo e conectando</a></li><li class="l3"><a href="#tipos-que-so-o-postgresql-tem-e-valem-a-pena">Tipos que só o PostgreSQL tem (e valem a pena)</a></li><li class="l3"><a href="#mvcc-bloat-e-manutencao">MVCC, bloat e manutenção</a></li><li class="l3"><a href="#diagnostico-ao-vivo">Diagnóstico ao vivo</a></li><li class="l3"><a href="#usuario-da-aplicacao-com-menor-privilegio">Usuário da aplicação com menor privilégio</a></li><li class="l3"><a href="#configuracao-do-pool-no-spring-hikaricp">Configuração do pool no Spring (HikariCP)</a></li><li class="l3"><a href="#backup-e-restauracao">Backup e restauração</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

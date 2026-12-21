@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 4</a><i>/</i><span>Spring Events</span></nav><p class="eyebrow">Fase 4 · Tópico 10 de 11</p><h1>Spring Events: eventos internos</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#o-modelo">O modelo</a></li><li><a href="#detalhes-importantes-do-comportamento-padrao">Detalhes importantes do comportamento padrão</a></li><li><a href="#listeners-assincronos">Listeners assíncronos</a></li><li><a href="#eventos-e-transacoes-transactionaleventlistener">Eventos e transações: @TransactionalEventListener</a></li><li><a href="#eventos-do-proprio-spring">Eventos do próprio Spring</a></li><li><a href="#eventos-condicionais">Eventos condicionais</a></li><li><a href="#quando-nao-usar-eventos-internos">Quando NÃO usar eventos internos</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#o-modelo">O modelo</a></li><li><a href="#detalhes-importantes-do-comportamento-padrao">Detalhes importantes do comportamento padrão</a></li><li><a href="#listeners-assincronos">Listeners assíncronos</a></li><li><a href="#eventos-e-transacoes-transactionaleventlistener">Eventos e transações: @TransactionalEventListener</a></li><li><a href="#eventos-do-proprio-spring">Eventos do próprio Spring</a></li><li><a href="#eventos-condicionais">Eventos condicionais</a></li><li><a href="#quando-nao-usar-eventos-internos">Quando NÃO usar eventos internos</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>Quando um pedido é criado, várias coisas devem acontecer: baixar estoque, registrar auditoria, avisar o cliente. Se o <code>PedidoService</code> chamar todos esses serviços, ele fica acoplado a todos e cresce a cada nova regra. Com <strong>eventos</strong>, ele apenas <strong>anuncia o que aconteceu</strong>, e quem se importa reage.</p>
 <h2 id="o-modelo">O modelo<a class="anchor" href="#o-modelo" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -209,6 +209,152 @@
 </tbody>
 </table></div>
 <p>Eventos internos desacoplam <strong>código</strong>; não são um sistema de mensageria confiável.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="evento-publicacao-e-escuta">Evento, publicação e escuta<a class="anchor" href="#evento-publicacao-e-escuta" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">PedidoConfirmado</span><span class="hljs-params">(Long pedidoId, String email, BigDecimal total, Instant em)</span> {}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ApplicationEventPublisher eventos;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PedidoRepository repo;
+
+    PedidoService(ApplicationEventPublisher eventos, PedidoRepository repo) {
+        <span class="hljs-built_in">this</span>.eventos = eventos; <span class="hljs-built_in">this</span>.repo = repo;
+    }
+
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Pedido</span> <span class="hljs-title function_">confirmar</span><span class="hljs-params">(Long id)</span> {
+        <span class="hljs-type">Pedido</span> <span class="hljs-variable">p</span> <span class="hljs-operator">=</span> repo.buscar(id);
+        p.confirmar();
+        eventos.publishEvent(<span class="hljs-keyword">new</span> <span class="hljs-title class_">PedidoConfirmado</span>(p.getId(), p.getEmail(), p.getTotal(), Instant.now()));
+        <span class="hljs-keyword">return</span> p;                                 <span class="hljs-comment">// o serviço não conhece e-mail, estoque nem relatório</span>
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">EnviaEmailDeConfirmacao</span> {
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">ao</span><span class="hljs-params">(PedidoConfirmado e)</span> { <span class="hljs-comment">/* envia e-mail */</span> }
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">BaixaEstoque</span> {
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">ao</span><span class="hljs-params">(PedidoConfirmado e)</span> { <span class="hljs-comment">/* reserva itens */</span> }
+}</code></pre></div>
+<p>Para adicionar um novo efeito, cria-se um novo listener. <code>PedidoService</code> <strong>não muda</strong>.</p>
+<h3 id="sincrono-por-padrao-e-o-que-isso-significa">Síncrono por padrão (e o que isso significa)<a class="anchor" href="#sincrono-por-padrao-e-o-que-isso-significa" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ListenerLento</span> {
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">ao</span><span class="hljs-params">(PedidoConfirmado e)</span> <span class="hljs-keyword">throws</span> InterruptedException {
+        Thread.sleep(<span class="hljs-number">3000</span>);          <span class="hljs-comment">// o confirmar() do serviço fica 3 s mais lento</span>
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-meta">@EnableAsync</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AsyncConfig</span> {
+    <span class="hljs-meta">@Bean(&quot;eventosExecutor&quot;)</span>
+    <span class="hljs-type">Executor</span> <span class="hljs-title function_">eventosExecutor</span><span class="hljs-params">()</span> {
+        <span class="hljs-type">var</span> <span class="hljs-variable">ex</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ThreadPoolTaskExecutor</span>();
+        ex.setCorePoolSize(<span class="hljs-number">4</span>);
+        ex.setMaxPoolSize(<span class="hljs-number">8</span>);
+        ex.setQueueCapacity(<span class="hljs-number">500</span>);
+        ex.setThreadNamePrefix(<span class="hljs-string">&quot;evt-&quot;</span>);
+        ex.setRejectedExecutionHandler(<span class="hljs-keyword">new</span> <span class="hljs-title class_">ThreadPoolExecutor</span>.CallerRunsPolicy());
+        ex.initialize();
+        <span class="hljs-keyword">return</span> ex;
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ListenerAssincrono</span> {
+    <span class="hljs-meta">@Async(&quot;eventosExecutor&quot;)</span>
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">ao</span><span class="hljs-params">(PedidoConfirmado e)</span> { <span class="hljs-comment">/* não bloqueia quem publicou */</span> }
+}</code></pre></div>
+<p>Com <code>@Async</code>, a exceção do listener <strong>não</strong> volta para quem publicou: trate-a lá dentro (ou registre um <code>AsyncUncaughtExceptionHandler</code>).</p>
+<h3 id="o-detalhe-que-mais-gera-bug-transacao">O detalhe que mais gera bug: transação<a class="anchor" href="#o-detalhe-que-mais-gera-bug-transacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">EmailPosCommit</span> {
+
+    <span class="hljs-meta">@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">ao</span><span class="hljs-params">(PedidoConfirmado e)</span> {
+        <span class="hljs-comment">// só roda se a transação REALMENTE foi gravada</span>
+        email.enviar(e.email(), <span class="hljs-string">&quot;Pedido %d confirmado&quot;</span>.formatted(e.pedidoId()));
+    }
+
+    <span class="hljs-meta">@TransactionalEventListener(phase = TransactionPhase.AFTER_ROLLBACK)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">aoFalhar</span><span class="hljs-params">(PedidoConfirmado e)</span> { metrics.incrementar(<span class="hljs-string">&quot;pedido.rollback&quot;</span>); }
+}</code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Sem AFTER_COMMIT: publica → listener envia e-mail → a transação dá rollback
+                  → o pedido não existe, mas o cliente recebeu a confirmação.</code></pre></div>
+<h3 id="filtro-por-condicao-e-ordem-entre-listeners">Filtro por condição e ordem entre listeners<a class="anchor" href="#filtro-por-condicao-e-ordem-entre-listeners" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@EventListener(condition = &quot;#evento.total &gt; 1000&quot;)</span>
+<span class="hljs-type">void</span> <span class="hljs-title function_">ao</span><span class="hljs-params">(PedidoConfirmado evento)</span> { <span class="hljs-comment">/* só pedidos acima de mil */</span> }
+
+<span class="hljs-meta">@EventListener</span> <span class="hljs-meta">@Order(1)</span> <span class="hljs-type">void</span> <span class="hljs-title function_">primeiro</span><span class="hljs-params">(PedidoConfirmado e)</span> { }
+<span class="hljs-meta">@EventListener</span> <span class="hljs-meta">@Order(2)</span> <span class="hljs-type">void</span> <span class="hljs-title function_">depois</span><span class="hljs-params">(PedidoConfirmado e)</span> { }</code></pre></div>
+<h3 id="eventos-do-proprio-ciclo-de-vida-da-aplicacao">Eventos do próprio ciclo de vida da aplicação<a class="anchor" href="#eventos-do-proprio-ciclo-de-vida-da-aplicacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CicloDeVida</span> {
+
+    <span class="hljs-meta">@EventListener(ApplicationReadyEvent.class)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">pronto</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* pré-aquecer cache, registrar no service discovery */</span> }
+
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">aoFechar</span><span class="hljs-params">(ContextClosedEvent e)</span> { <span class="hljs-comment">/* liberar recursos */</span> }
+
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">mudouDisponibilidade</span><span class="hljs-params">(AvailabilityChangeEvent&lt;ReadinessState&gt; e)</span> {
+        System.out.println(<span class="hljs-string">&quot;readiness: &quot;</span> + e.getState());
+    }
+}</code></pre></div>
+<h3 id="encadeando-o-listener-que-publica-outro-evento">Encadeando: o listener que publica outro evento<a class="anchor" href="#encadeando-o-listener-que-publica-outro-evento" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Encadeado</span> {
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-type">NotaFiscalSolicitada</span> <span class="hljs-title function_">ao</span><span class="hljs-params">(PedidoConfirmado e)</span> {
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">NotaFiscalSolicitada</span>(e.pedidoId());     <span class="hljs-comment">// o retorno é publicado automaticamente</span>
+    }
+}</code></pre></div>
+<h3 id="onde-eventos-internos-nao-bastam">Onde eventos internos NÃO bastam<a class="anchor" href="#onde-eventos-internos-nao-bastam" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Cenário</th>
+<th>Evento do Spring</th>
+<th>Mensageria (Fase 9)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Efeito dentro do mesmo processo</td>
+<td><strong>Sim</strong></td>
+<td>Exagero</td>
+</tr>
+<tr>
+<td>Precisa sobreviver a um restart</td>
+<td><strong>Não</strong> (some na memória)</td>
+<td><strong>Sim</strong> (durável)</td>
+</tr>
+<tr>
+<td>Outro serviço precisa saber</td>
+<td>Não</td>
+<td><strong>Sim</strong></td>
+</tr>
+<tr>
+<td>Precisa de nova tentativa e DLQ</td>
+<td>Não</td>
+<td><strong>Sim</strong></td>
+</tr>
+<tr>
+<td>Precisa de ordem e replay</td>
+<td>Não</td>
+<td><strong>Sim</strong> (Kafka)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Se o evento <strong>não pode ser perdido</strong>, grave-o no banco na mesma transação e publique depois (padrão <em>Outbox</em>, Fase 9).</p>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -235,7 +381,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/09-spring-actuator.html"><span>Anterior</span><strong>9. Spring Actuator</strong></a><a class="next" href="../fase-4/11-spring-aop.html"><span>Próxima</span><strong>11. Spring AOP</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-modelo">O modelo</a></li><li class="l2"><a href="#detalhes-importantes-do-comportamento-padrao">Detalhes importantes do comportamento padrão</a></li><li class="l2"><a href="#listeners-assincronos">Listeners assíncronos</a></li><li class="l2"><a href="#eventos-e-transacoes-transactionaleventlistener">Eventos e transações: @TransactionalEventListener</a></li><li class="l2"><a href="#eventos-do-proprio-spring">Eventos do próprio Spring</a></li><li class="l2"><a href="#eventos-condicionais">Eventos condicionais</a></li><li class="l2"><a href="#quando-nao-usar-eventos-internos">Quando NÃO usar eventos internos</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-modelo">O modelo</a></li><li class="l2"><a href="#detalhes-importantes-do-comportamento-padrao">Detalhes importantes do comportamento padrão</a></li><li class="l2"><a href="#listeners-assincronos">Listeners assíncronos</a></li><li class="l2"><a href="#eventos-e-transacoes-transactionaleventlistener">Eventos e transações: @TransactionalEventListener</a></li><li class="l2"><a href="#eventos-do-proprio-spring">Eventos do próprio Spring</a></li><li class="l2"><a href="#eventos-condicionais">Eventos condicionais</a></li><li class="l2"><a href="#quando-nao-usar-eventos-internos">Quando NÃO usar eventos internos</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#evento-publicacao-e-escuta">Evento, publicação e escuta</a></li><li class="l3"><a href="#sincrono-por-padrao-e-o-que-isso-significa">Síncrono por padrão (e o que isso significa)</a></li><li class="l3"><a href="#o-detalhe-que-mais-gera-bug-transacao">O detalhe que mais gera bug: transação</a></li><li class="l3"><a href="#filtro-por-condicao-e-ordem-entre-listeners">Filtro por condição e ordem entre listeners</a></li><li class="l3"><a href="#eventos-do-proprio-ciclo-de-vida-da-aplicacao">Eventos do próprio ciclo de vida da aplicação</a></li><li class="l3"><a href="#encadeando-o-listener-que-publica-outro-evento">Encadeando: o listener que publica outro evento</a></li><li class="l3"><a href="#onde-eventos-internos-nao-bastam">Onde eventos internos NÃO bastam</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

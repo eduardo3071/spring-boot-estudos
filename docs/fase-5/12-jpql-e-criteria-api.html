@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 5</a><i>/</i><span>JPQL e Criteria API</span></nav><p class="eyebrow">Fase 5 · Tópico 12 de 15</p><h1>JPQL e Criteria API</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#jpql-sql-sobre-objetos">JPQL: SQL sobre objetos</a></li><li><a href="#exemplos-essenciais">Exemplos essenciais</a></li><li><a href="#consultas-nomeadas-e-query">Consultas nomeadas e @Query</a></li><li><a href="#sql-nativo-quando-e-como">SQL nativo: quando e como</a></li><li><a href="#criteria-api-consultas-montadas-em-java">Criteria API: consultas montadas em Java</a></li><li><a href="#specifications-do-spring-data-o-jeito-pratico">Specifications do Spring Data: o jeito prático</a></li><li><a href="#qual-usar">Qual usar?</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#jpql-sql-sobre-objetos">JPQL: SQL sobre objetos</a></li><li><a href="#exemplos-essenciais">Exemplos essenciais</a></li><li><a href="#consultas-nomeadas-e-query">Consultas nomeadas e @Query</a></li><li><a href="#sql-nativo-quando-e-como">SQL nativo: quando e como</a></li><li><a href="#criteria-api-consultas-montadas-em-java">Criteria API: consultas montadas em Java</a></li><li><a href="#specifications-do-spring-data-o-jeito-pratico">Specifications do Spring Data: o jeito prático</a></li><li><a href="#qual-usar">Qual usar?</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>Quando as consultas derivadas do nome não bastam, você escreve consultas explícitas. A JPA oferece duas linguagens: <strong>JPQL</strong> (texto, orientada a objetos) e <strong>Criteria API</strong> (código Java, tipada e dinâmica). Mais o escape para o <strong>SQL nativo</strong>.</p>
 <h2 id="jpql-sql-sobre-objetos">JPQL: SQL sobre objetos<a class="anchor" href="#jpql-sql-sobre-objetos" aria-label="Link para esta seção">#</a></h2>
 <p>A JPQL (<em>Jakarta Persistence Query Language</em>) parece SQL, mas fala de <strong>entidades e atributos</strong>, não de tabelas e colunas. O Hibernate a traduz para o SQL do banco.</p>
@@ -184,6 +184,158 @@ cq.select(pedido)
 </tr>
 </tbody>
 </table></div>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="jpql-pensa-em-objetos-nao-em-tabelas">JPQL pensa em objetos, não em tabelas<a class="anchor" href="#jpql-pensa-em-objetos-nao-em-tabelas" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- SQL: tabelas e colunas</span>
+<span class="hljs-keyword">select</span> p.<span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> pedido p <span class="hljs-keyword">join</span> cliente c <span class="hljs-keyword">on</span> c.id <span class="hljs-operator">=</span> p.cliente_id <span class="hljs-keyword">where</span> c.estado <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;SP&#x27;</span>;</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// JPQL: entidades e atributos</span>
+select p from Pedido p join p.cliente c where c.estado = <span class="hljs-string">&#x27;SP&#x27;</span></code></pre></div>
+<h3 id="receituario-de-jpql">Receituário de JPQL<a class="anchor" href="#receituario-de-jpql" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// parâmetros nomeados (prefira) e posicionais</span>
+em.createQuery(<span class="hljs-string">&quot;select p from Produto p where p.preco &gt; :min&quot;</span>, Produto.class)
+  .setParameter(<span class="hljs-string">&quot;min&quot;</span>, <span class="hljs-keyword">new</span> <span class="hljs-title class_">BigDecimal</span>(<span class="hljs-string">&quot;100&quot;</span>))
+  .getResultList();
+
+<span class="hljs-comment">// join fetch: evita N+1</span>
+select distinct p from Pedido p join fetch p.itens i join fetch i.produto where p.id = :id
+
+<span class="hljs-comment">// left join com condição extra</span>
+select c from Cliente c left join c.pedidos p with p.status = <span class="hljs-string">&#x27;PAGO&#x27;</span>
+
+<span class="hljs-comment">// agregação e group by</span>
+select c.estado, count(p), sum(p.total) from Pedido p join p.cliente c group by c.estado <span class="hljs-type">having</span> <span class="hljs-title function_">sum</span><span class="hljs-params">(p.total)</span> &gt; <span class="hljs-number">1000</span>
+
+<span class="hljs-comment">// subconsulta</span>
+select p from Produto p where p.preco &gt; (<span class="hljs-type">select</span> <span class="hljs-title function_">avg</span><span class="hljs-params">(p2.preco)</span> from Produto p2)
+
+<span class="hljs-comment">// exists</span>
+select c from Cliente c <span class="hljs-type">where</span> <span class="hljs-title function_">exists</span> <span class="hljs-params">(select <span class="hljs-number">1</span> from Pedido p where p.cliente = c and p.total &gt; <span class="hljs-number">500</span>)</span>
+
+<span class="hljs-comment">// funções</span>
+<span class="hljs-type">select</span> <span class="hljs-title function_">upper</span><span class="hljs-params">(p.nome)</span>, length(p.nome), concat(p.sku, <span class="hljs-string">&#x27;-&#x27;</span>, p.nome), coalesce(p.descricao, <span class="hljs-string">&#x27;sem descrição&#x27;</span>),
+       size(ped.itens), index(i), current_timestamp
+from Produto p
+
+<span class="hljs-comment">// construtor (projeção)</span>
+select <span class="hljs-keyword">new</span> <span class="hljs-title class_">br</span>.com.loja.dto.ProdutoDto(p.id, p.nome, p.preco) from Produto p
+
+<span class="hljs-comment">// case</span>
+select <span class="hljs-keyword">case</span> <span class="hljs-keyword">when</span> p.preco &gt; <span class="hljs-number">100</span> then <span class="hljs-string">&#x27;caro&#x27;</span> <span class="hljs-keyword">when</span> p.preco &gt; <span class="hljs-number">50</span> then <span class="hljs-string">&#x27;medio&#x27;</span> <span class="hljs-keyword">else</span> <span class="hljs-string">&#x27;barato&#x27;</span> end from Produto p
+
+<span class="hljs-comment">// tratamento de herança</span>
+select p from Pagamento p <span class="hljs-type">where</span> <span class="hljs-title function_">type</span><span class="hljs-params">(p)</span> = PagamentoPix
+<span class="hljs-type">select</span> <span class="hljs-title function_">treat</span><span class="hljs-params">(p as PagamentoCartao)</span>.bandeira from Pagamento p <span class="hljs-type">where</span> <span class="hljs-title function_">type</span><span class="hljs-params">(p)</span> = PagamentoCartao</code></pre></div>
+<h3 id="consulta-nomeada-validada-na-subida">Consulta nomeada, validada na subida<a class="anchor" href="#consulta-nomeada-validada-na-subida" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@NamedQuery(name = &quot;Produto.ativosPorCategoria&quot;,
+            query = &quot;select p from Produto p where p.ativo and p.categoria.id = :id&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Produto</span> { }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-variable">lista</span> <span class="hljs-operator">=</span> em.createNamedQuery(<span class="hljs-string">&quot;Produto.ativosPorCategoria&quot;</span>, Produto.class)
+                        .setParameter(<span class="hljs-string">&quot;id&quot;</span>, <span class="hljs-number">1L</span>).getResultList();</code></pre></div>
+<p>Vantagem: um erro de sintaxe aparece <strong>ao iniciar a aplicação</strong>, não na primeira chamada em produção.</p>
+<h3 id="criteria-api-filtros-dinamicos-com-seguranca-de-tipos">Criteria API: filtros dinâmicos com segurança de tipos<a class="anchor" href="#criteria-api-filtros-dinamicos-com-seguranca-de-tipos" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Repository</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoCriteriaRepository</span> {
+
+    <span class="hljs-meta">@PersistenceContext</span> <span class="hljs-keyword">private</span> EntityManager em;
+
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">buscar</span><span class="hljs-params">(FiltroProduto f)</span> {
+        <span class="hljs-type">CriteriaBuilder</span> <span class="hljs-variable">cb</span> <span class="hljs-operator">=</span> em.getCriteriaBuilder();
+        <span class="hljs-type">CriteriaQuery</span>&lt;Produto&gt; <span class="hljs-variable">cq</span> <span class="hljs-operator">=</span> cb.createQuery(Produto.class);
+        <span class="hljs-type">Root</span>&lt;Produto&gt; <span class="hljs-variable">produto</span> <span class="hljs-operator">=</span> cq.from(Produto.class);
+
+        <span class="hljs-type">List</span>&lt;Predicate&gt; <span class="hljs-variable">filtros</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;&gt;();
+        filtros.add(cb.isTrue(produto.get(<span class="hljs-string">&quot;ativo&quot;</span>)));
+
+        <span class="hljs-keyword">if</span> (f.termo() != <span class="hljs-literal">null</span> &amp;&amp; !f.termo().isBlank()) {
+            filtros.add(cb.like(cb.lower(produto.get(<span class="hljs-string">&quot;nome&quot;</span>)), <span class="hljs-string">&quot;%&quot;</span> + f.termo().toLowerCase() + <span class="hljs-string">&quot;%&quot;</span>));
+        }
+        <span class="hljs-keyword">if</span> (f.categoriaId() != <span class="hljs-literal">null</span>) {
+            <span class="hljs-type">Join</span>&lt;Produto, Categoria&gt; <span class="hljs-variable">cat</span> <span class="hljs-operator">=</span> produto.join(<span class="hljs-string">&quot;categoria&quot;</span>);
+            filtros.add(cb.equal(cat.get(<span class="hljs-string">&quot;id&quot;</span>), f.categoriaId()));
+        }
+        <span class="hljs-keyword">if</span> (f.precoMinimo() != <span class="hljs-literal">null</span>) {
+            filtros.add(cb.greaterThanOrEqualTo(produto.get(<span class="hljs-string">&quot;preco&quot;</span>), f.precoMinimo()));
+        }
+
+        cq.where(cb.and(filtros.toArray(Predicate[]::<span class="hljs-keyword">new</span>)))
+          .orderBy(cb.asc(produto.get(<span class="hljs-string">&quot;nome&quot;</span>)));
+
+        <span class="hljs-keyword">return</span> em.createQuery(cq)
+                 .setFirstResult(f.pagina() * f.tamanho())
+                 .setMaxResults(f.tamanho())
+                 .getResultList();
+    }
+}</code></pre></div>
+<h3 id="contando-o-total-para-paginar">Contando o total para paginar<a class="anchor" href="#contando-o-total-para-paginar" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">long</span> <span class="hljs-title function_">contar</span><span class="hljs-params">(FiltroProduto f)</span> {
+    <span class="hljs-type">CriteriaBuilder</span> <span class="hljs-variable">cb</span> <span class="hljs-operator">=</span> em.getCriteriaBuilder();
+    <span class="hljs-type">CriteriaQuery</span>&lt;Long&gt; <span class="hljs-variable">cq</span> <span class="hljs-operator">=</span> cb.createQuery(Long.class);
+    <span class="hljs-type">Root</span>&lt;Produto&gt; <span class="hljs-variable">produto</span> <span class="hljs-operator">=</span> cq.from(Produto.class);
+    cq.select(cb.count(produto)).where(<span class="hljs-comment">/* os mesmos predicados */</span>);
+    <span class="hljs-keyword">return</span> em.createQuery(cq).getSingleResult();
+}</code></pre></div>
+<h3 id="metamodel-strings-viram-constantes-verificadas-na-compilacao">Metamodel: strings viram constantes verificadas na compilação<a class="anchor" href="#metamodel-strings-viram-constantes-verificadas-na-compilacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="xml"><div class="code-head"><span class="code-lang">xml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">dependency</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">groupId</span>&gt;</span>org.hibernate.orm<span class="hljs-tag">&lt;/<span class="hljs-name">groupId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">artifactId</span>&gt;</span>hibernate-jpamodelgen<span class="hljs-tag">&lt;/<span class="hljs-name">artifactId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">scope</span>&gt;</span>provided<span class="hljs-tag">&lt;/<span class="hljs-name">scope</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">dependency</span>&gt;</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// gerado automaticamente: Produto_</span>
+filtros.add(cb.equal(produto.get(Produto_.categoria).get(Categoria_.id), f.categoriaId()));
+<span class="hljs-comment">// se o atributo for renomeado, isso NÃO compila mais (ótimo)</span></code></pre></div>
+<h3 id="projecao-e-agregacao-com-criteria">Projeção e agregação com Criteria<a class="anchor" href="#projecao-e-agregacao-com-criteria" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">CriteriaQuery</span>&lt;ProdutoDto&gt; <span class="hljs-variable">cq</span> <span class="hljs-operator">=</span> cb.createQuery(ProdutoDto.class);
+<span class="hljs-type">Root</span>&lt;Produto&gt; <span class="hljs-variable">p</span> <span class="hljs-operator">=</span> cq.from(Produto.class);
+cq.select(cb.construct(ProdutoDto.class, p.get(<span class="hljs-string">&quot;id&quot;</span>), p.get(<span class="hljs-string">&quot;nome&quot;</span>), p.get(<span class="hljs-string">&quot;preco&quot;</span>)));</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">CriteriaQuery</span>&lt;Object[]&gt; <span class="hljs-variable">cq</span> <span class="hljs-operator">=</span> cb.createQuery(Object[].class);
+<span class="hljs-type">Root</span>&lt;Pedido&gt; <span class="hljs-variable">ped</span> <span class="hljs-operator">=</span> cq.from(Pedido.class);
+<span class="hljs-type">Join</span>&lt;Pedido, Cliente&gt; <span class="hljs-variable">c</span> <span class="hljs-operator">=</span> ped.join(<span class="hljs-string">&quot;cliente&quot;</span>);
+cq.multiselect(c.get(<span class="hljs-string">&quot;estado&quot;</span>), cb.sum(ped.get(<span class="hljs-string">&quot;total&quot;</span>)))
+  .groupBy(c.get(<span class="hljs-string">&quot;estado&quot;</span>))
+  .having(cb.gt(cb.sum(ped.get(<span class="hljs-string">&quot;total&quot;</span>)), <span class="hljs-number">1000</span>));</code></pre></div>
+<h3 id="consulta-nativa-com-mapeamento">Consulta nativa com mapeamento<a class="anchor" href="#consulta-nativa-com-mapeamento" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Query(value = &quot;&quot;&quot;
+        select p.id, p.nome, p.preco,
+               rank() over (partition by p.categoria_id order by p.preco desc) as posicao
+        from   produto p where p.ativo
+        &quot;&quot;&quot;, nativeQuery = true)</span>
+<span class="hljs-type">List</span>&lt;ProdutoRankeado&gt; <span class="hljs-title function_">ranking</span><span class="hljs-params">()</span>;          <span class="hljs-comment">// funções de janela não existem em JPQL: vá de nativo</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">ProdutoRankeado</span> {
+    <span class="hljs-type">Long</span> <span class="hljs-title function_">getId</span><span class="hljs-params">()</span>; <span class="hljs-type">String</span> <span class="hljs-title function_">getNome</span><span class="hljs-params">()</span>; <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">getPreco</span><span class="hljs-params">()</span>; <span class="hljs-type">Integer</span> <span class="hljs-title function_">getPosicao</span><span class="hljs-params">()</span>;
+}</code></pre></div>
+<h3 id="qual-usar-2">Qual usar?<a class="anchor" href="#qual-usar-2" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Precisa de</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Consulta fixa e simples</td>
+<td><strong>Query method</strong> (nome do método)</td>
+</tr>
+<tr>
+<td>Consulta fixa, mais elaborada</td>
+<td><strong><code>@Query</code> com JPQL</strong></td>
+</tr>
+<tr>
+<td>Filtro <strong>dinâmico</strong> (busca com vários campos opcionais)</td>
+<td><strong>Specification</strong> ou <strong>Criteria</strong></td>
+</tr>
+<tr>
+<td>Recurso do banco (janela, CTE, <code>jsonb</code>)</td>
+<td><strong>SQL nativo</strong></td>
+</tr>
+<tr>
+<td>Relatório pesado</td>
+<td><strong>JDBC</strong> (tópico 8) ou view no banco</td>
+</tr>
+</tbody>
+</table></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -212,7 +364,7 @@ cq.select(pedido)
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/11-spring-data-jpa.html"><span>Anterior</span><strong>11. Spring Data JPA</strong></a><a class="next" href="../fase-5/13-migrations-com-flyway-ou-liquibase.html"><span>Próxima</span><strong>13. Migrations com Flyway ou Liquibase</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#jpql-sql-sobre-objetos">JPQL: SQL sobre objetos</a></li><li class="l2"><a href="#exemplos-essenciais">Exemplos essenciais</a></li><li class="l2"><a href="#consultas-nomeadas-e-query">Consultas nomeadas e @Query</a></li><li class="l2"><a href="#sql-nativo-quando-e-como">SQL nativo: quando e como</a></li><li class="l2"><a href="#criteria-api-consultas-montadas-em-java">Criteria API: consultas montadas em Java</a></li><li class="l2"><a href="#specifications-do-spring-data-o-jeito-pratico">Specifications do Spring Data: o jeito prático</a></li><li class="l2"><a href="#qual-usar">Qual usar?</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#jpql-sql-sobre-objetos">JPQL: SQL sobre objetos</a></li><li class="l2"><a href="#exemplos-essenciais">Exemplos essenciais</a></li><li class="l2"><a href="#consultas-nomeadas-e-query">Consultas nomeadas e @Query</a></li><li class="l2"><a href="#sql-nativo-quando-e-como">SQL nativo: quando e como</a></li><li class="l2"><a href="#criteria-api-consultas-montadas-em-java">Criteria API: consultas montadas em Java</a></li><li class="l2"><a href="#specifications-do-spring-data-o-jeito-pratico">Specifications do Spring Data: o jeito prático</a></li><li class="l2"><a href="#qual-usar">Qual usar?</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#jpql-pensa-em-objetos-nao-em-tabelas">JPQL pensa em objetos, não em tabelas</a></li><li class="l3"><a href="#receituario-de-jpql">Receituário de JPQL</a></li><li class="l3"><a href="#consulta-nomeada-validada-na-subida">Consulta nomeada, validada na subida</a></li><li class="l3"><a href="#criteria-api-filtros-dinamicos-com-seguranca-de-tipos">Criteria API: filtros dinâmicos com segurança de tipos</a></li><li class="l3"><a href="#contando-o-total-para-paginar">Contando o total para paginar</a></li><li class="l3"><a href="#metamodel-strings-viram-constantes-verificadas-na-compilacao">Metamodel: strings viram constantes verificadas na compilação</a></li><li class="l3"><a href="#projecao-e-agregacao-com-criteria">Projeção e agregação com Criteria</a></li><li class="l3"><a href="#consulta-nativa-com-mapeamento">Consulta nativa com mapeamento</a></li><li class="l3"><a href="#qual-usar-2">Qual usar?</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

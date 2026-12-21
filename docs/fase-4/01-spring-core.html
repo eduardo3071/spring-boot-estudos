@@ -231,6 +231,131 @@ Arrays.stream(ctx.getBeanDefinitionNames()).sorted().forEach(System.out::println
 <p><code>@SpringBootApplication</code> inclui <code>@ComponentScan</code> sobre o pacote da classe principal e seus subpacotes. Para classes em outro pacote, use <code>@ComponentScan(&quot;outro.pacote&quot;)</code> ou <code>@Import</code>. Um erro comum é criar uma classe fora da árvore e estranhar <code>NoSuchBeanDefinitionException</code>.</p>
 <h2 id="singletons-e-threads-fase-2">Singletons e threads (Fase 2)<a class="anchor" href="#singletons-e-threads-fase-2" aria-label="Link para esta seção">#</a></h2>
 <p>Por padrão cada bean é um <strong>singleton</strong>: uma única instância compartilhada por <strong>todas as requisições, em threads diferentes</strong>. Logo, <strong>não guarde estado mutável de requisição em campos</strong> de <code>@Service</code> e <code>@Controller</code>: é uma <em>race condition</em> garantida. Campos <code>final</code> com dependências são seguros; contadores e caches precisam de <code>AtomicLong</code>, <code>ConcurrentHashMap</code> e afins.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="tres-formas-de-injetar-e-por-que-so-uma-e-recomendada">Três formas de injetar (e por que só uma é recomendada)<a class="anchor" href="#tres-formas-de-injetar-e-por-que-so-uma-e-recomendada" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PorConstrutor</span> {                       <span class="hljs-comment">// RECOMENDADO</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PedidoRepository repo;    <span class="hljs-comment">// final: garantido no construtor</span>
+    PorConstrutor(PedidoRepository repo) { <span class="hljs-built_in">this</span>.repo = repo; }
+}
+
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PorCampo</span> {
+    <span class="hljs-meta">@Autowired</span> <span class="hljs-keyword">private</span> PedidoRepository repo;   <span class="hljs-comment">// sem final, difícil de testar sem reflexão</span>
+}
+
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PorSetter</span> {
+    <span class="hljs-keyword">private</span> PedidoRepository repo;
+    <span class="hljs-meta">@Autowired</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setRepo</span><span class="hljs-params">(PedidoRepository repo)</span> { <span class="hljs-built_in">this</span>.repo = repo; }  <span class="hljs-comment">// útil para dependência opcional</span>
+}</code></pre></div>
+<p>Com <strong>um único</strong> construtor, o <code>@Autowired</code> é dispensável desde o Spring 4.3. O teste unitário fica trivial:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">var</span> <span class="hljs-variable">service</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">PorConstrutor</span>(<span class="hljs-keyword">new</span> <span class="hljs-title class_">PedidoRepositoryFake</span>());   <span class="hljs-comment">// sem contexto Spring, sem mock mágico</span></code></pre></div>
+<h3 id="uma-interface-varias-implementacoes">Uma interface, várias implementações<a class="anchor" href="#uma-interface-varias-implementacoes" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">interface</span> <span class="hljs-title class_">CalculadoraFrete</span> { <span class="hljs-type">String</span> <span class="hljs-title function_">nome</span><span class="hljs-params">()</span>; <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">calcular</span><span class="hljs-params">(Pedido p)</span>; }
+
+<span class="hljs-meta">@Component</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">FreteSedex</span>   <span class="hljs-keyword">implements</span> <span class="hljs-title class_">CalculadoraFrete</span> { <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">nome</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;SEDEX&quot;</span>; } <span class="hljs-comment">/* … */</span> }
+<span class="hljs-meta">@Component</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">FretePac</span>     <span class="hljs-keyword">implements</span> <span class="hljs-title class_">CalculadoraFrete</span> { <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">nome</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;PAC&quot;</span>; }   <span class="hljs-comment">/* … */</span> }
+<span class="hljs-meta">@Component</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">FreteRetirada</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">CalculadoraFrete</span> { <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">nome</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;RETIRADA&quot;</span>; } <span class="hljs-comment">/* … */</span> }</code></pre></div>
+<p>O Spring injeta <strong>todas</strong> em uma <code>List</code> ou em um <code>Map</code> indexado pelo nome do bean:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">FreteService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Map&lt;String, CalculadoraFrete&gt; porNome;
+
+    FreteService(List&lt;CalculadoraFrete&gt; calculadoras) {
+        <span class="hljs-built_in">this</span>.porNome = calculadoras.stream()
+            .collect(Collectors.toMap(CalculadoraFrete::nome, Function.identity()));
+    }
+
+    <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">calcular</span><span class="hljs-params">(String modalidade, Pedido pedido)</span> {
+        <span class="hljs-type">CalculadoraFrete</span> <span class="hljs-variable">c</span> <span class="hljs-operator">=</span> porNome.get(modalidade);
+        <span class="hljs-keyword">if</span> (c == <span class="hljs-literal">null</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">IllegalArgumentException</span>(<span class="hljs-string">&quot;Modalidade desconhecida: &quot;</span> + modalidade);
+        <span class="hljs-keyword">return</span> c.calcular(pedido);
+    }
+}</code></pre></div>
+<p>Esse é o padrão <strong>Strategy</strong> com o contêiner fazendo o registro: para suportar uma nova modalidade, basta criar a classe. Nenhum <code>if</code> precisa ser alterado.</p>
+<h3 id="desempate-primary-qualifier-e-qualificador-proprio">Desempate: <code>@Primary</code>, <code>@Qualifier</code> e qualificador próprio<a class="anchor" href="#desempate-primary-qualifier-e-qualificador-proprio" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span> <span class="hljs-meta">@Primary</span>          <span class="hljs-keyword">class</span> <span class="hljs-title class_">SmtpEmailSender</span>  <span class="hljs-keyword">implements</span> <span class="hljs-title class_">EmailSender</span> {}   <span class="hljs-comment">// escolhido por padrão</span>
+<span class="hljs-meta">@Component(&quot;sendgrid&quot;)</span>       <span class="hljs-keyword">class</span> <span class="hljs-title class_">SendGridSender</span>   <span class="hljs-keyword">implements</span> <span class="hljs-title class_">EmailSender</span> {}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">NotificacaoService</span> {
+    NotificacaoService(EmailSender padrao,                       <span class="hljs-comment">// SmtpEmailSender (@Primary)</span>
+                       <span class="hljs-meta">@Qualifier(&quot;sendgrid&quot;)</span> EmailSender marketing) { }
+}</code></pre></div>
+<p>Para fugir de <code>String</code> mágica, crie uma anotação qualificadora:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Qualifier</span>
+<span class="hljs-meta">@Retention(RetentionPolicy.RUNTIME)</span>
+<span class="hljs-meta">@Target({ElementType.TYPE, ElementType.PARAMETER, ElementType.METHOD})</span>
+<span class="hljs-keyword">public</span> <span class="hljs-meta">@interface</span> Transacional2 {}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span> <span class="hljs-meta">@Transacional2</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">GatewayDeProducao</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">PagamentoGateway</span> {}
+
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Checkout</span> {
+    Checkout(<span class="hljs-meta">@Transacional2</span> PagamentoGateway gateway) { }    <span class="hljs-comment">// erro de compilação se o nome mudar</span>
+}</code></pre></div>
+<h3 id="dependencia-opcional-e-objectprovider">Dependência opcional e <code>ObjectProvider</code><a class="anchor" href="#dependencia-opcional-e-objectprovider" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">RelatorioService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ObjectProvider&lt;AuditoriaClient&gt; auditoria;   <span class="hljs-comment">// pode não existir no contexto</span>
+
+    RelatorioService(ObjectProvider&lt;AuditoriaClient&gt; auditoria) { <span class="hljs-built_in">this</span>.auditoria = auditoria; }
+
+    <span class="hljs-type">void</span> <span class="hljs-title function_">gerar</span><span class="hljs-params">()</span> {
+        <span class="hljs-comment">// …</span>
+        auditoria.ifAvailable(a -&gt; a.registrar(<span class="hljs-string">&quot;relatorio.gerado&quot;</span>));
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Alternativa</span> {
+    Alternativa(Optional&lt;AuditoriaClient&gt; auditoria,        <span class="hljs-comment">// Optional também funciona</span>
+                <span class="hljs-meta">@Autowired(required = false)</span> MetricasClient metricas) { }
+}</code></pre></div>
+<h3 id="registrando-beans-de-classes-de-terceiros">Registrando beans de classes de terceiros<a class="anchor" href="#registrando-beans-de-classes-de-terceiros" aria-label="Link para esta seção">#</a></h3>
+<p>Classes que você não pode anotar (de uma biblioteca) viram beans com <code>@Bean</code>:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">IntegracaoConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">RestClient</span> <span class="hljs-title function_">correiosClient</span><span class="hljs-params">(RestClient.Builder builder,
+                              <span class="hljs-meta">@Value(&quot;${app.correios.url}&quot;)</span> String url)</span> {
+        <span class="hljs-keyword">return</span> builder.baseUrl(url).build();
+    }
+
+    <span class="hljs-meta">@Bean(destroyMethod = &quot;shutdown&quot;)</span>
+    <span class="hljs-type">ExecutorService</span> <span class="hljs-title function_">relatorioExecutor</span><span class="hljs-params">()</span> {
+        <span class="hljs-keyword">return</span> Executors.newFixedThreadPool(<span class="hljs-number">4</span>);
+    }
+}</code></pre></div>
+<p>Dentro de uma classe <code>@Configuration</code>, chamar <code>correiosClient()</code> de outro método <code>@Bean</code> <strong>não</strong> cria um segundo objeto: o Spring intercepta a chamada e devolve o singleton (modo <em>full</em> do <code>@Configuration</code>).</p>
+<h3 id="injetando-valores-nao-so-objetos">Injetando valores, não só objetos<a class="anchor" href="#injetando-valores-nao-so-objetos" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ImportacaoService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> <span class="hljs-type">int</span> loteMaximo;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> List&lt;String&gt; extensoes;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Duration timeout;
+
+    ImportacaoService(<span class="hljs-meta">@Value(&quot;${app.importacao.lote:500}&quot;)</span> <span class="hljs-type">int</span> loteMaximo,
+                      <span class="hljs-meta">@Value(&quot;${app.importacao.extensoes:csv,txt}&quot;)</span> List&lt;String&gt; extensoes,
+                      <span class="hljs-meta">@Value(&quot;${app.importacao.timeout:PT30S}&quot;)</span> Duration timeout) {
+        <span class="hljs-built_in">this</span>.loteMaximo = loteMaximo;
+        <span class="hljs-built_in">this</span>.extensoes = extensoes;
+        <span class="hljs-built_in">this</span>.timeout = timeout;
+    }
+}</code></pre></div>
+<h3 id="quebrando-uma-dependencia-circular">Quebrando uma dependência circular<a class="anchor" href="#quebrando-uma-dependencia-circular" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// PROBLEMA: A precisa de B e B precisa de A → a aplicação nem sobe</span>
+<span class="hljs-meta">@Service</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span> { PedidoService(NotaFiscalService n) {} }
+<span class="hljs-meta">@Service</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">NotaFiscalService</span> { NotaFiscalService(PedidoService p) {} }</code></pre></div>
+<p>A solução é <strong>redesenhar</strong>, não contornar. Extraia o que os dois compartilham:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">CalculoImpostos</span> { <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">calcular</span><span class="hljs-params">(Pedido p)</span> { <span class="hljs-comment">/* … */</span> } }
+
+<span class="hljs-meta">@Service</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span>    { PedidoService(CalculoImpostos c) {} }
+<span class="hljs-meta">@Service</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">NotaFiscalService</span> { NotaFiscalService(CalculoImpostos c) {} }</code></pre></div>
+<p>Ou inverta a dependência com um evento (tópico 10): <code>PedidoService</code> publica <code>PedidoConfirmado</code> e <code>NotaFiscalService</code> escuta.</p>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -257,7 +382,7 @@ Arrays.stream(ctx.getBeanDefinitionNames()).sorted().forEach(System.out::println
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/index.html"><span>Anterior</span><strong>Fase 4: visão geral</strong></a><a class="next" href="../fase-4/02-spring-beans.html"><span>Próxima</span><strong>2. Spring Beans</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-problema-quem-cria-os-objetos">O problema: quem cria os objetos?</a></li><li class="l2"><a href="#a-solucao-inversao-de-controle-ioc-e-injecao-de-dependencia-di">A solução: inversão de controle (IoC) e injeção de dependência (DI)</a></li><li class="l2"><a href="#o-conteiner-applicationcontext">O contêiner: ApplicationContext</a></li><li class="l2"><a href="#como-dizer-ao-spring-quais-beans-existem">Como dizer ao Spring quais beans existem</a></li><li class="l2"><a href="#tres-formas-de-injetar">Três formas de injetar</a></li><li class="l2"><a href="#quando-ha-mais-de-uma-implementacao">Quando há mais de uma implementação</a></li><li class="l2"><a href="#dependencias-circulares">Dependências circulares</a></li><li class="l2"><a href="#escaneamento-de-componentes">Escaneamento de componentes</a></li><li class="l2"><a href="#singletons-e-threads-fase-2">Singletons e threads (Fase 2)</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-problema-quem-cria-os-objetos">O problema: quem cria os objetos?</a></li><li class="l2"><a href="#a-solucao-inversao-de-controle-ioc-e-injecao-de-dependencia-di">A solução: inversão de controle (IoC) e injeção de dependência (DI)</a></li><li class="l2"><a href="#o-conteiner-applicationcontext">O contêiner: ApplicationContext</a></li><li class="l2"><a href="#como-dizer-ao-spring-quais-beans-existem">Como dizer ao Spring quais beans existem</a></li><li class="l2"><a href="#tres-formas-de-injetar">Três formas de injetar</a></li><li class="l2"><a href="#quando-ha-mais-de-uma-implementacao">Quando há mais de uma implementação</a></li><li class="l2"><a href="#dependencias-circulares">Dependências circulares</a></li><li class="l2"><a href="#escaneamento-de-componentes">Escaneamento de componentes</a></li><li class="l2"><a href="#singletons-e-threads-fase-2">Singletons e threads (Fase 2)</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#tres-formas-de-injetar-e-por-que-so-uma-e-recomendada">Três formas de injetar (e por que só uma é recomendada)</a></li><li class="l3"><a href="#uma-interface-varias-implementacoes">Uma interface, várias implementações</a></li><li class="l3"><a href="#desempate-primary-qualifier-e-qualificador-proprio">Desempate: @Primary, @Qualifier e qualificador próprio</a></li><li class="l3"><a href="#dependencia-opcional-e-objectprovider">Dependência opcional e ObjectProvider</a></li><li class="l3"><a href="#registrando-beans-de-classes-de-terceiros">Registrando beans de classes de terceiros</a></li><li class="l3"><a href="#injetando-valores-nao-so-objetos">Injetando valores, não só objetos</a></li><li class="l3"><a href="#quebrando-uma-dependencia-circular">Quebrando uma dependência circular</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 4</a><i>/</i><span>Spring Web</span></nav><p class="eyebrow">Fase 4 · Tópico 5 de 11</p><h1>Spring Web: construindo e consumindo APIs REST</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#parte-1-construindo-apis">Parte 1: construindo APIs</a></li><li><a href="#parte-2-consumindo-apis-de-terceiros">Parte 2: consumindo APIs de terceiros</a></li><li><a href="#resiliencia-ao-chamar-servicos-externos">Resiliência ao chamar serviços externos</a></li><li><a href="#boas-praticas-de-desenho-de-api">Boas práticas de desenho de API</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#parte-1-construindo-apis">Parte 1: construindo APIs</a></li><li><a href="#parte-2-consumindo-apis-de-terceiros">Parte 2: consumindo APIs de terceiros</a></li><li><a href="#resiliencia-ao-chamar-servicos-externos">Resiliência ao chamar serviços externos</a></li><li><a href="#boas-praticas-de-desenho-de-api">Boas práticas de desenho de API</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>A Fase 3 ensinou o <strong>desenho</strong> de uma API REST. Aqui você a implementa com as ferramentas do Spring — e também <strong>consome</strong> APIs de terceiros, algo que todo backend precisa fazer.</p>
 <h2 id="parte-1-construindo-apis">Parte 1: construindo APIs<a class="anchor" href="#parte-1-construindo-apis" aria-label="Link para esta seção">#</a></h2>
 <p><strong>Estrutura em camadas</strong> (cada uma com uma responsabilidade):</p>
@@ -243,6 +243,155 @@ factory.setReadTimeout(Duration.ofSeconds(<span class="hljs-number">5</span>));
 <li>Versionamento planejado antes da primeira versão pública.</li>
 <li>Contrato como código: OpenAPI gerada e revisada.</li>
 </ul>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="restclient-cliente-http-sincrono-moderno"><code>RestClient</code>: cliente HTTP síncrono moderno<a class="anchor" href="#restclient-cliente-http-sincrono-moderno" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ClientsConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">RestClient</span> <span class="hljs-title function_">viaCepClient</span><span class="hljs-params">(RestClient.Builder builder)</span> {
+        <span class="hljs-type">var</span> <span class="hljs-variable">factory</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleClientHttpRequestFactory</span>();
+        factory.setConnectTimeout(Duration.ofSeconds(<span class="hljs-number">2</span>));
+        factory.setReadTimeout(Duration.ofSeconds(<span class="hljs-number">5</span>));          <span class="hljs-comment">// SEM timeout, uma falha externa trava você</span>
+
+        <span class="hljs-keyword">return</span> builder
+            .baseUrl(<span class="hljs-string">&quot;https://viacep.com.br/ws&quot;</span>)
+            .requestFactory(factory)
+            .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+            .requestInterceptor((req, body, exec) -&gt; {
+                req.getHeaders().add(<span class="hljs-string">&quot;X-Correlation-Id&quot;</span>, MDC.get(<span class="hljs-string">&quot;correlationId&quot;</span>));
+                <span class="hljs-keyword">return</span> exec.execute(req, body);
+            })
+            .build();
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">EnderecoService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> RestClient client;
+    EnderecoService(RestClient viaCepClient) { <span class="hljs-built_in">this</span>.client = viaCepClient; }
+
+    <span class="hljs-type">Endereco</span> <span class="hljs-title function_">porCep</span><span class="hljs-params">(String cep)</span> {
+        <span class="hljs-keyword">return</span> client.get()
+            .uri(<span class="hljs-string">&quot;/{cep}/json&quot;</span>, cep)
+            .retrieve()
+            .onStatus(HttpStatusCode::is4xxClientError,
+                (req, res) -&gt; { <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">CepInvalido</span>(cep); })
+            .onStatus(HttpStatusCode::is5xxServerError,
+                (req, res) -&gt; { <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ServicoIndisponivel</span>(<span class="hljs-string">&quot;ViaCEP&quot;</span>); })
+            .body(Endereco.class);
+    }
+
+    <span class="hljs-type">ResponseEntity</span>&lt;Endereco&gt; <span class="hljs-title function_">comCabecalhos</span><span class="hljs-params">(String cep)</span> {
+        <span class="hljs-keyword">return</span> client.get().uri(<span class="hljs-string">&quot;/{cep}/json&quot;</span>, cep).retrieve().toEntity(Endereco.class);
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// POST com corpo e leitura de lista genérica</span>
+<span class="hljs-type">CriacaoResposta</span> <span class="hljs-variable">r</span> <span class="hljs-operator">=</span> client.post()
+    .uri(<span class="hljs-string">&quot;/pedidos&quot;</span>)
+    .contentType(MediaType.APPLICATION_JSON)
+    .body(<span class="hljs-keyword">new</span> <span class="hljs-title class_">PedidoRequest</span>(<span class="hljs-number">123L</span>, itens))
+    .retrieve()
+    .body(CriacaoResposta.class);
+
+<span class="hljs-type">List</span>&lt;ProdutoDto&gt; <span class="hljs-variable">produtos</span> <span class="hljs-operator">=</span> client.get()
+    .uri(u -&gt; u.path(<span class="hljs-string">&quot;/produtos&quot;</span>).queryParam(<span class="hljs-string">&quot;categoria&quot;</span>, <span class="hljs-string">&quot;livros&quot;</span>).build())
+    .retrieve()
+    .body(<span class="hljs-keyword">new</span> <span class="hljs-title class_">ParameterizedTypeReference</span>&lt;List&lt;ProdutoDto&gt;&gt;() {});</code></pre></div>
+<h3 id="interface-declarativa-http-interface">Interface declarativa (HTTP Interface)<a class="anchor" href="#interface-declarativa-http-interface" aria-label="Link para esta seção">#</a></h3>
+<p>Em vez de escrever as chamadas, declare a API como interface e deixe o Spring implementá-la:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">ViaCepApi</span> {
+    <span class="hljs-meta">@GetExchange(&quot;/{cep}/json&quot;)</span>
+    <span class="hljs-type">Endereco</span> <span class="hljs-title function_">porCep</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> String cep)</span>;
+
+    <span class="hljs-meta">@PostExchange(&quot;/pedidos&quot;)</span>
+    <span class="hljs-type">CriacaoResposta</span> <span class="hljs-title function_">criar</span><span class="hljs-params">(<span class="hljs-meta">@RequestBody</span> PedidoRequest req)</span>;
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">ViaCepApi</span> <span class="hljs-title function_">viaCepApi</span><span class="hljs-params">(RestClient viaCepClient)</span> {
+    <span class="hljs-keyword">return</span> HttpServiceProxyFactory
+        .builderFor(RestClientAdapter.create(viaCepClient))
+        .build()
+        .createClient(ViaCepApi.class);
+}</code></pre></div>
+<blockquote>
+<p>A API de criação do proxy mudou entre as versões (<code>builderFor</code>, <code>create</code>); confira a assinatura na documentação do seu Spring Framework.</p>
+</blockquote>
+<h3 id="falha-externa-nao-pode-derrubar-voce">Falha externa não pode derrubar você<a class="anchor" href="#falha-externa-nao-pode-derrubar-voce" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">EnderecoResiliente</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ViaCepApi api;
+    EnderecoResiliente(ViaCepApi api) { <span class="hljs-built_in">this</span>.api = api; }
+
+    <span class="hljs-meta">@Retry(name = &quot;viacep&quot;)</span>                       <span class="hljs-comment">// Resilience4j: tenta de novo em falha transitória</span>
+    <span class="hljs-meta">@CircuitBreaker(name = &quot;viacep&quot;, fallbackMethod = &quot;semEndereco&quot;)</span>
+    <span class="hljs-type">Endereco</span> <span class="hljs-title function_">porCep</span><span class="hljs-params">(String cep)</span> { <span class="hljs-keyword">return</span> api.porCep(cep); }
+
+    <span class="hljs-type">Endereco</span> <span class="hljs-title function_">semEndereco</span><span class="hljs-params">(String cep, Throwable causa)</span> {
+        LoggerFactory.getLogger(getClass()).warn(<span class="hljs-string">&quot;ViaCEP indisponível ({}); seguindo sem endereço&quot;</span>, causa.toString());
+        <span class="hljs-keyword">return</span> Endereco.vazio(cep);               <span class="hljs-comment">// degrada em vez de quebrar</span>
+    }
+}</code></pre></div>
+<h3 id="dtos-nunca-exponha-a-entidade">DTOs: nunca exponha a entidade<a class="anchor" href="#dtos-nunca-exponha-a-entidade" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// entrada: só o que o cliente pode enviar</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ProdutoRequest</span><span class="hljs-params">(
+    @NotBlank @Size(max = 120)</span> String nome,
+    <span class="hljs-meta">@NotNull</span> <span class="hljs-meta">@DecimalMin(&quot;0.01&quot;)</span> BigDecimal preco,
+    <span class="hljs-meta">@NotNull</span> Long categoriaId) {}
+
+<span class="hljs-comment">// saída enxuta, para listagem</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ProdutoResumo</span><span class="hljs-params">(Long id, String nome, BigDecimal preco)</span> {
+    <span class="hljs-keyword">static</span> <span class="hljs-type">ProdutoResumo</span> <span class="hljs-title function_">de</span><span class="hljs-params">(Produto p)</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ProdutoResumo</span>(p.getId(), p.getNome(), p.getPreco()); }
+}
+
+<span class="hljs-comment">// saída detalhada</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ProdutoDetalhe</span><span class="hljs-params">(Long id, String nome, BigDecimal preco, String categoria,
+                             Instant criadoEm, <span class="hljs-type">boolean</span> ativo)</span> {}</code></pre></div>
+<p>Expor a entidade acopla o contrato da API ao banco, vaza campos internos e abre espaço para <em>mass assignment</em> (Fase 6, tópico 8).</p>
+<h3 id="paginacao-ordenacao-e-resposta-estavel">Paginação, ordenação e resposta estável<a class="anchor" href="#paginacao-ordenacao-e-resposta-estavel" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping</span>
+<span class="hljs-type">PagedModel</span>&lt;ProdutoResumo&gt; <span class="hljs-title function_">listar</span><span class="hljs-params">(<span class="hljs-meta">@PageableDefault(size = 20, sort = &quot;nome&quot;)</span> Pageable p)</span> {
+    <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">PagedModel</span>&lt;&gt;(service.listar(p));     <span class="hljs-comment">// JSON de paginação estável entre versões</span>
+}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">data:</span>
+    <span class="hljs-attr">web:</span>
+      <span class="hljs-attr">pageable:</span>
+        <span class="hljs-attr">max-page-size:</span> <span class="hljs-number">100</span>        <span class="hljs-comment"># teto: evita ?size=1000000</span>
+        <span class="hljs-attr">default-page-size:</span> <span class="hljs-number">20</span></code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">GET /api/produtos?page=0&amp;size=20&amp;sort=preco,desc&amp;sort=nome,asc</code></pre></div>
+<h3 id="versionamento-da-api">Versionamento da API<a class="anchor" href="#versionamento-da-api" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@RestController</span>
+<span class="hljs-meta">@RequestMapping(&quot;/api/v1/pedidos&quot;)</span>        <span class="hljs-comment">// versão no caminho: simples e explícito</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoControllerV1</span> { }
+
+<span class="hljs-meta">@RestController</span>
+<span class="hljs-meta">@RequestMapping(value = &quot;/api/pedidos&quot;, headers = &quot;X-API-Version=2&quot;)</span>   <span class="hljs-comment">// ou por cabeçalho</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoControllerV2</span> { }</code></pre></div>
+<h3 id="documentando-com-openapi">Documentando com OpenAPI<a class="anchor" href="#documentando-com-openapi" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="xml"><div class="code-head"><span class="code-lang">xml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">dependency</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">groupId</span>&gt;</span>org.springdoc<span class="hljs-tag">&lt;/<span class="hljs-name">groupId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">artifactId</span>&gt;</span>springdoc-openapi-starter-webmvc-ui<span class="hljs-tag">&lt;/<span class="hljs-name">artifactId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">version</span>&gt;</span><span class="hljs-comment">&lt;!-- 2.x para Boot 3, 3.x para Boot 4: confira --&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">version</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">dependency</span>&gt;</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Tag(name = &quot;Produtos&quot;, description = &quot;Catálogo da loja&quot;)</span>
+<span class="hljs-meta">@RestController</span>
+<span class="hljs-meta">@RequestMapping(&quot;/api/produtos&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoController</span> {
+
+    <span class="hljs-meta">@Operation(summary = &quot;Busca um produto por id&quot;)</span>
+    <span class="hljs-meta">@ApiResponses({
+        @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Encontrado&quot;),
+        @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Não existe&quot;, content = @Content)
+    })</span>
+    <span class="hljs-meta">@GetMapping(&quot;/{id}&quot;)</span>
+    <span class="hljs-type">ProdutoDetalhe</span> <span class="hljs-title function_">porId</span><span class="hljs-params">(<span class="hljs-meta">@Parameter(description = &quot;Id do produto&quot;)</span> <span class="hljs-meta">@PathVariable</span> Long id)</span> { <span class="hljs-comment">/* … */</span> }
+}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">springdoc:</span>
+  <span class="hljs-attr">swagger-ui.enabled:</span> <span class="hljs-string">${SWAGGER_ENABLED:false}</span>     <span class="hljs-comment"># desligado por padrão; ligue só em dev</span>
+  <span class="hljs-attr">api-docs.path:</span> <span class="hljs-string">/v3/api-docs</span></code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -268,7 +417,7 @@ factory.setReadTimeout(Duration.ofSeconds(<span class="hljs-number">5</span>));
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/04-spring-mvc.html"><span>Anterior</span><strong>4. Spring MVC</strong></a><a class="next" href="../fase-4/06-spring-validation.html"><span>Próxima</span><strong>6. Spring Validation</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#parte-1-construindo-apis">Parte 1: construindo APIs</a></li><li class="l2"><a href="#parte-2-consumindo-apis-de-terceiros">Parte 2: consumindo APIs de terceiros</a></li><li class="l2"><a href="#resiliencia-ao-chamar-servicos-externos">Resiliência ao chamar serviços externos</a></li><li class="l2"><a href="#boas-praticas-de-desenho-de-api">Boas práticas de desenho de API</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#parte-1-construindo-apis">Parte 1: construindo APIs</a></li><li class="l2"><a href="#parte-2-consumindo-apis-de-terceiros">Parte 2: consumindo APIs de terceiros</a></li><li class="l2"><a href="#resiliencia-ao-chamar-servicos-externos">Resiliência ao chamar serviços externos</a></li><li class="l2"><a href="#boas-praticas-de-desenho-de-api">Boas práticas de desenho de API</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#restclient-cliente-http-sincrono-moderno">RestClient: cliente HTTP síncrono moderno</a></li><li class="l3"><a href="#interface-declarativa-http-interface">Interface declarativa (HTTP Interface)</a></li><li class="l3"><a href="#falha-externa-nao-pode-derrubar-voce">Falha externa não pode derrubar você</a></li><li class="l3"><a href="#dtos-nunca-exponha-a-entidade">DTOs: nunca exponha a entidade</a></li><li class="l3"><a href="#paginacao-ordenacao-e-resposta-estavel">Paginação, ordenação e resposta estável</a></li><li class="l3"><a href="#versionamento-da-api">Versionamento da API</a></li><li class="l3"><a href="#documentando-com-openapi">Documentando com OpenAPI</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

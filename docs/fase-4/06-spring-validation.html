@@ -206,6 +206,185 @@
     <span class="hljs-keyword">return</span> p;
 }</code></pre></div>
 <p>Evite devolver o valor rejeitado quando ele for sensível (senha, documento).</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="catalogo-das-restricoes-mais-usadas">Catálogo das restrições mais usadas<a class="anchor" href="#catalogo-das-restricoes-mais-usadas" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ClienteRequest</span><span class="hljs-params">(
+
+    @NotBlank(message = &quot;o nome é obrigatório&quot;)</span>
+    <span class="hljs-meta">@Size(min = 3, max = 120)</span>
+    String nome,
+
+    <span class="hljs-meta">@NotBlank</span> <span class="hljs-meta">@Email</span>
+    String email,
+
+    <span class="hljs-meta">@NotNull</span> <span class="hljs-meta">@Past</span>
+    LocalDate nascimento,
+
+    <span class="hljs-meta">@Pattern(regexp = &quot;\\d{11}&quot;, message = &quot;informe 11 dígitos, sem pontuação&quot;)</span>
+    String cpf,
+
+    <span class="hljs-meta">@NotNull</span> <span class="hljs-meta">@DecimalMin(value = &quot;0.00&quot;, inclusive = true)</span> <span class="hljs-meta">@Digits(integer = 10, fraction = 2)</span>
+    BigDecimal limiteCredito,
+
+    <span class="hljs-meta">@NotEmpty</span> <span class="hljs-meta">@Valid</span>                                  <span class="hljs-comment">// @Valid faz descer a validação para cada endereço</span>
+    List&lt;EnderecoRequest&gt; enderecos,
+
+    <span class="hljs-meta">@AssertTrue(message = &quot;é preciso aceitar os termos&quot;)</span>
+    <span class="hljs-type">boolean</span> termosAceitos) {}</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Anotação</th>
+<th>Vale para</th>
+<th>Cuidado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@NotNull</code></td>
+<td>Qualquer objeto</td>
+<td>Não rejeita <code>&quot;&quot;</code></td>
+</tr>
+<tr>
+<td><code>@NotEmpty</code></td>
+<td><code>String</code>, coleções, mapas, arrays</td>
+<td>Não rejeita <code>&quot;   &quot;</code></td>
+</tr>
+<tr>
+<td><code>@NotBlank</code></td>
+<td>Só <code>String</code></td>
+<td>O mais indicado para texto</td>
+</tr>
+<tr>
+<td><code>@Size</code></td>
+<td><code>String</code>, coleções</td>
+<td>Em número use <code>@Min</code>/<code>@Max</code></td>
+</tr>
+<tr>
+<td><code>@Valid</code></td>
+<td>Objetos aninhados</td>
+<td>Sem ele, o aninhado <strong>não</strong> é validado</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="validacao-em-cascata-e-em-colecoes">Validação em cascata e em coleções<a class="anchor" href="#validacao-em-cascata-e-em-colecoes" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">PedidoRequest</span><span class="hljs-params">(
+    @NotNull Long clienteId,
+    @NotEmpty @Valid List&lt;ItemRequest&gt; itens,                       // valida cada item
+    @Valid EnderecoRequest entrega,                                 // valida o objeto aninhado
+    List&lt;@NotBlank @Size(max = 40)</span> String&gt; etiquetas) {}            <span class="hljs-comment">// valida cada elemento</span></code></pre></div>
+<h3 id="validando-parametros-soltos-no-controller">Validando parâmetros soltos no controller<a class="anchor" href="#validando-parametros-soltos-no-controller" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Validated</span>                                                <span class="hljs-comment">// necessário para validar parâmetros</span>
+<span class="hljs-meta">@RestController</span>
+<span class="hljs-meta">@RequestMapping(&quot;/api/produtos&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoController</span> {
+
+    <span class="hljs-meta">@GetMapping(&quot;/buscar&quot;)</span>
+    <span class="hljs-type">List</span>&lt;ProdutoResumo&gt; <span class="hljs-title function_">buscar</span><span class="hljs-params">(<span class="hljs-meta">@RequestParam</span> <span class="hljs-meta">@NotBlank</span> <span class="hljs-meta">@Size(min = 3)</span> String termo,
+                               <span class="hljs-meta">@RequestParam</span> <span class="hljs-meta">@Min(1)</span> <span class="hljs-meta">@Max(100)</span> <span class="hljs-type">int</span> limite)</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@GetMapping(&quot;/{id}&quot;)</span>
+    <span class="hljs-type">ProdutoDetalhe</span> <span class="hljs-title function_">porId</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> <span class="hljs-meta">@Positive</span> Long id)</span> { <span class="hljs-comment">/* … */</span> }
+}</code></pre></div>
+<p>Falhas aqui lançam <code>HandlerMethodValidationException</code> (ou <code>ConstraintViolationException</code>, conforme a versão), não <code>MethodArgumentNotValidException</code>. Trate-as no <code>@RestControllerAdvice</code>:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@ExceptionHandler(HandlerMethodValidationException.class)</span>
+<span class="hljs-type">ProblemDetail</span> <span class="hljs-title function_">parametroInvalido</span><span class="hljs-params">(HandlerMethodValidationException ex)</span> {
+    <span class="hljs-type">ProblemDetail</span> <span class="hljs-variable">pd</span> <span class="hljs-operator">=</span> ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, <span class="hljs-string">&quot;Parâmetro inválido&quot;</span>);
+    pd.setProperty(<span class="hljs-string">&quot;erros&quot;</span>, ex.getAllErrors().stream().map(MessageSourceResolvable::getDefaultMessage).toList());
+    <span class="hljs-keyword">return</span> pd;
+}</code></pre></div>
+<h3 id="restricao-personalizada-cpf">Restrição personalizada: CPF<a class="anchor" href="#restricao-personalizada-cpf" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Documented</span>
+<span class="hljs-meta">@Constraint(validatedBy = CpfValidator.class)</span>
+<span class="hljs-meta">@Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})</span>
+<span class="hljs-meta">@Retention(RetentionPolicy.RUNTIME)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-meta">@interface</span> Cpf {
+    <span class="hljs-type">String</span> <span class="hljs-title function_">message</span><span class="hljs-params">()</span> <span class="hljs-keyword">default</span> <span class="hljs-string">&quot;{br.com.loja.cpf.invalido}&quot;</span>;
+    <span class="hljs-type">Class</span>&lt;?&gt;[] <span class="hljs-title function_">groups</span><span class="hljs-params">()</span> <span class="hljs-keyword">default</span> {};
+    <span class="hljs-type">Class</span>&lt;? extends Payload&gt;[] <span class="hljs-title function_">payload</span><span class="hljs-params">()</span> <span class="hljs-keyword">default</span> {};
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">CpfValidator</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">ConstraintValidator</span>&lt;Cpf, String&gt; {
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">isValid</span><span class="hljs-params">(String valor, ConstraintValidatorContext ctx)</span> {
+        <span class="hljs-keyword">if</span> (valor == <span class="hljs-literal">null</span> || valor.isBlank()) <span class="hljs-keyword">return</span> <span class="hljs-literal">true</span>;          <span class="hljs-comment">// nulo é assunto do @NotBlank</span>
+        <span class="hljs-type">String</span> <span class="hljs-variable">d</span> <span class="hljs-operator">=</span> valor.replaceAll(<span class="hljs-string">&quot;\\D&quot;</span>, <span class="hljs-string">&quot;&quot;</span>);
+        <span class="hljs-keyword">if</span> (d.length() != <span class="hljs-number">11</span> || d.chars().distinct().count() == <span class="hljs-number">1</span>) <span class="hljs-keyword">return</span> <span class="hljs-literal">false</span>;
+        <span class="hljs-keyword">return</span> digito(d, <span class="hljs-number">9</span>) == d.charAt(<span class="hljs-number">9</span>) - <span class="hljs-string">&#x27;0&#x27;</span> &amp;&amp; digito(d, <span class="hljs-number">10</span>) == d.charAt(<span class="hljs-number">10</span>) - <span class="hljs-string">&#x27;0&#x27;</span>;
+    }
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">int</span> <span class="hljs-title function_">digito</span><span class="hljs-params">(String d, <span class="hljs-type">int</span> ate)</span> {
+        <span class="hljs-type">int</span> <span class="hljs-variable">soma</span> <span class="hljs-operator">=</span> <span class="hljs-number">0</span>, peso = ate + <span class="hljs-number">1</span>;
+        <span class="hljs-keyword">for</span> (<span class="hljs-type">int</span> <span class="hljs-variable">i</span> <span class="hljs-operator">=</span> <span class="hljs-number">0</span>; i &lt; ate; i++) soma += (d.charAt(i) - <span class="hljs-string">&#x27;0&#x27;</span>) * peso--;
+        <span class="hljs-type">int</span> <span class="hljs-variable">r</span> <span class="hljs-operator">=</span> <span class="hljs-number">11</span> - soma % <span class="hljs-number">11</span>;
+        <span class="hljs-keyword">return</span> r &gt;= <span class="hljs-number">10</span> ? <span class="hljs-number">0</span> : r;
+    }
+}</code></pre></div>
+<p>Regra de ouro: <strong>uma restrição valida um valor; ela não consulta o banco</strong>. &quot;E-mail já cadastrado&quot; é regra de negócio, e pertence ao serviço.</p>
+<h3 id="restricao-de-classe-um-campo-depende-do-outro">Restrição de classe (um campo depende do outro)<a class="anchor" href="#restricao-de-classe-um-campo-depende-do-outro" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Documented</span>
+<span class="hljs-meta">@Constraint(validatedBy = PeriodoValidator.class)</span>
+<span class="hljs-meta">@Target(ElementType.TYPE)</span>
+<span class="hljs-meta">@Retention(RetentionPolicy.RUNTIME)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-meta">@interface</span> PeriodoValido {
+    <span class="hljs-type">String</span> <span class="hljs-title function_">message</span><span class="hljs-params">()</span> <span class="hljs-keyword">default</span> <span class="hljs-string">&quot;a data final deve ser posterior à inicial&quot;</span>;
+    <span class="hljs-type">Class</span>&lt;?&gt;[] <span class="hljs-title function_">groups</span><span class="hljs-params">()</span> <span class="hljs-keyword">default</span> {};
+    <span class="hljs-type">Class</span>&lt;? extends Payload&gt;[] <span class="hljs-title function_">payload</span><span class="hljs-params">()</span> <span class="hljs-keyword">default</span> {};
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">PeriodoValidator</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">ConstraintValidator</span>&lt;PeriodoValido, RelatorioRequest&gt; {
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">isValid</span><span class="hljs-params">(RelatorioRequest r, ConstraintValidatorContext ctx)</span> {
+        <span class="hljs-keyword">if</span> (r.inicio() == <span class="hljs-literal">null</span> || r.fim() == <span class="hljs-literal">null</span>) <span class="hljs-keyword">return</span> <span class="hljs-literal">true</span>;
+        <span class="hljs-keyword">if</span> (!r.fim().isAfter(r.inicio())) {
+            ctx.disableDefaultConstraintViolation();
+            ctx.buildConstraintViolationWithTemplate(ctx.getDefaultConstraintMessageTemplate())
+               .addPropertyNode(<span class="hljs-string">&quot;fim&quot;</span>).addConstraintViolation();      <span class="hljs-comment">// aponta o erro ao campo certo</span>
+            <span class="hljs-keyword">return</span> <span class="hljs-literal">false</span>;
+        }
+        <span class="hljs-keyword">return</span> <span class="hljs-literal">true</span>;
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@PeriodoValido</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">RelatorioRequest</span><span class="hljs-params">(@NotNull LocalDate inicio, @NotNull LocalDate fim)</span> {}</code></pre></div>
+<h3 id="grupos-a-mesma-classe-regras-diferentes">Grupos: a mesma classe, regras diferentes<a class="anchor" href="#grupos-a-mesma-classe-regras-diferentes" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">AoCriar</span> {}
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">AoAtualizar</span> {}
+
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">UsuarioRequest</span><span class="hljs-params">(
+    @Null(groups = AoCriar.class)</span> <span class="hljs-meta">@NotNull(groups = AoAtualizar.class)</span> Long id,
+    <span class="hljs-meta">@NotBlank(groups = {AoCriar.class, AoAtualizar.class})</span> String nome,
+    <span class="hljs-meta">@NotBlank(groups = AoCriar.class)</span> <span class="hljs-meta">@Size(min = 10)</span> String senha) {}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@PostMapping</span> <span class="hljs-type">void</span> <span class="hljs-title function_">criar</span><span class="hljs-params">(<span class="hljs-meta">@Validated(AoCriar.class)</span> <span class="hljs-meta">@RequestBody</span> UsuarioRequest req)</span> { }
+<span class="hljs-meta">@PutMapping(&quot;/{id}&quot;)</span> <span class="hljs-type">void</span> <span class="hljs-title function_">atualizar</span><span class="hljs-params">(<span class="hljs-meta">@Validated(AoAtualizar.class)</span> <span class="hljs-meta">@RequestBody</span> UsuarioRequest req)</span> { }</code></pre></div>
+<h3 id="mensagens-traduzidas">Mensagens traduzidas<a class="anchor" href="#mensagens-traduzidas" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="properties"><div class="code-head"><span class="code-lang">properties</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-properties"><span class="hljs-comment"># src/main/resources/messages.properties</span>
+<span class="hljs-attr">br.com.loja.cpf.invalido</span>=<span class="hljs-string">CPF inválido</span>
+<span class="hljs-attr">jakarta.validation.constraints.NotBlank.message</span>=<span class="hljs-string">campo obrigatório</span></code></pre></div>
+<div class="code" data-lang="properties"><div class="code-head"><span class="code-lang">properties</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-properties"><span class="hljs-comment"># messages_en.properties</span>
+<span class="hljs-attr">br.com.loja.cpf.invalido</span>=<span class="hljs-string">Invalid CPF</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">LocalValidatorFactoryBean</span> <span class="hljs-title function_">validator</span><span class="hljs-params">(MessageSource messageSource)</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">v</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">LocalValidatorFactoryBean</span>();
+    v.setValidationMessageSource(messageSource);     <span class="hljs-comment">// usa o MessageSource do Spring (i18n)</span>
+    <span class="hljs-keyword">return</span> v;
+}</code></pre></div>
+<h3 id="validando-no-servico-sem-controller">Validando no serviço, sem controller<a class="anchor" href="#validando-no-servico-sem-controller" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Validated</span>
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ImportacaoService</span> {
+
+    <span class="hljs-type">void</span> <span class="hljs-title function_">importar</span><span class="hljs-params">(<span class="hljs-meta">@Valid</span> <span class="hljs-meta">@NotNull</span> ClienteRequest cliente)</span> { <span class="hljs-comment">/* … */</span> }   <span class="hljs-comment">// validado via AOP</span>
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ValidacaoManual</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Validator validator;
+    ValidacaoManual(Validator validator) { <span class="hljs-built_in">this</span>.validator = validator; }
+
+    <span class="hljs-type">void</span> <span class="hljs-title function_">conferir</span><span class="hljs-params">(ClienteRequest c)</span> {
+        <span class="hljs-type">Set</span>&lt;ConstraintViolation&lt;ClienteRequest&gt;&gt; <span class="hljs-variable">erros</span> <span class="hljs-operator">=</span> validator.validate(c);
+        <span class="hljs-keyword">if</span> (!erros.isEmpty()) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ConstraintViolationException</span>(erros);
+    }
+}</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -232,7 +411,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/05-spring-web.html"><span>Anterior</span><strong>5. Spring Web</strong></a><a class="next" href="../fase-4/07-spring-profiles.html"><span>Próxima</span><strong>7. Spring Profiles</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#onde-validar-em-camadas">Onde validar (em camadas)</a></li><li class="l2"><a href="#anotacoes-mais-usadas">Anotações mais usadas</a></li><li class="l2"><a href="#valid-versus-validated">@Valid versus @Validated</a></li><li class="l2"><a href="#validacao-em-servicos-por-proxy">Validação em serviços (por proxy)</a></li><li class="l2"><a href="#regras-entre-campos-restricao-de-classe">Regras entre campos: restrição de classe</a></li><li class="l2"><a href="#grupos-de-validacao">Grupos de validação</a></li><li class="l2"><a href="#mensagens-e-internacionalizacao-i18n">Mensagens e internacionalização (i18n)</a></li><li class="l2"><a href="#validacao-de-configuracao">Validação de configuração</a></li><li class="l2"><a href="#formato-do-erro-de-validacao">Formato do erro de validação</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#onde-validar-em-camadas">Onde validar (em camadas)</a></li><li class="l2"><a href="#anotacoes-mais-usadas">Anotações mais usadas</a></li><li class="l2"><a href="#valid-versus-validated">@Valid versus @Validated</a></li><li class="l2"><a href="#validacao-em-servicos-por-proxy">Validação em serviços (por proxy)</a></li><li class="l2"><a href="#regras-entre-campos-restricao-de-classe">Regras entre campos: restrição de classe</a></li><li class="l2"><a href="#grupos-de-validacao">Grupos de validação</a></li><li class="l2"><a href="#mensagens-e-internacionalizacao-i18n">Mensagens e internacionalização (i18n)</a></li><li class="l2"><a href="#validacao-de-configuracao">Validação de configuração</a></li><li class="l2"><a href="#formato-do-erro-de-validacao">Formato do erro de validação</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#catalogo-das-restricoes-mais-usadas">Catálogo das restrições mais usadas</a></li><li class="l3"><a href="#validacao-em-cascata-e-em-colecoes">Validação em cascata e em coleções</a></li><li class="l3"><a href="#validando-parametros-soltos-no-controller">Validando parâmetros soltos no controller</a></li><li class="l3"><a href="#restricao-personalizada-cpf">Restrição personalizada: CPF</a></li><li class="l3"><a href="#restricao-de-classe-um-campo-depende-do-outro">Restrição de classe (um campo depende do outro)</a></li><li class="l3"><a href="#grupos-a-mesma-classe-regras-diferentes">Grupos: a mesma classe, regras diferentes</a></li><li class="l3"><a href="#mensagens-traduzidas">Mensagens traduzidas</a></li><li class="l3"><a href="#validando-no-servico-sem-controller">Validando no serviço, sem controller</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

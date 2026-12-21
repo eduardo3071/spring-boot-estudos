@@ -182,6 +182,192 @@ gasto_cliente <span class="hljs-keyword">AS</span> (
 <h2 id="paginacao-offset-versus-keyset">Paginação: OFFSET versus keyset<a class="anchor" href="#paginacao-offset-versus-keyset" aria-label="Link para esta seção">#</a></h2>
 <p><code>OFFSET 100000</code> obriga o banco a ler e descartar 100 mil linhas. Para tabelas grandes use <strong>paginação por cursor (keyset)</strong>:</p>
 <div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> pedido <span class="hljs-keyword">WHERE</span> id <span class="hljs-operator">&gt;</span> :ultimo_id <span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> id LIMIT <span class="hljs-number">20</span>;   <span class="hljs-comment">-- usa o índice, custo constante</span></code></pre></div>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<p>Os exemplos abaixo usam um esquema pequeno de loja. Crie-o para acompanhar:</p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create table</span> cliente (
+  id        <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  nome      <span class="hljs-type">varchar</span>(<span class="hljs-number">120</span>) <span class="hljs-keyword">not null</span>,
+  estado    <span class="hljs-type">char</span>(<span class="hljs-number">2</span>)      <span class="hljs-keyword">not null</span>,
+  criado_em <span class="hljs-type">date</span>         <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> <span class="hljs-built_in">current_date</span>
+);
+
+<span class="hljs-keyword">create table</span> pedido (
+  id         <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  cliente_id <span class="hljs-type">bigint</span>        <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> cliente(id),
+  status     <span class="hljs-type">varchar</span>(<span class="hljs-number">20</span>)   <span class="hljs-keyword">not null</span>,
+  total      <span class="hljs-type">numeric</span>(<span class="hljs-number">12</span>,<span class="hljs-number">2</span>) <span class="hljs-keyword">not null</span>,
+  criado_em  timestamptz   <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> now()
+);
+
+<span class="hljs-keyword">insert into</span> cliente (nome, estado) <span class="hljs-keyword">values</span> (<span class="hljs-string">&#x27;Ana&#x27;</span>,<span class="hljs-string">&#x27;SP&#x27;</span>),(<span class="hljs-string">&#x27;Bruno&#x27;</span>,<span class="hljs-string">&#x27;RJ&#x27;</span>),(<span class="hljs-string">&#x27;Carla&#x27;</span>,<span class="hljs-string">&#x27;SP&#x27;</span>),(<span class="hljs-string">&#x27;Diego&#x27;</span>,<span class="hljs-string">&#x27;MG&#x27;</span>);
+<span class="hljs-keyword">insert into</span> pedido (cliente_id, status, total) <span class="hljs-keyword">values</span>
+ (<span class="hljs-number">1</span>,<span class="hljs-string">&#x27;PAGO&#x27;</span>,<span class="hljs-number">250.00</span>),(<span class="hljs-number">1</span>,<span class="hljs-string">&#x27;PAGO&#x27;</span>,<span class="hljs-number">120.50</span>),(<span class="hljs-number">2</span>,<span class="hljs-string">&#x27;CANCELADO&#x27;</span>,<span class="hljs-number">80.00</span>),
+ (<span class="hljs-number">2</span>,<span class="hljs-string">&#x27;PAGO&#x27;</span>,<span class="hljs-number">310.90</span>),(<span class="hljs-number">3</span>,<span class="hljs-string">&#x27;PENDENTE&#x27;</span>,<span class="hljs-number">59.90</span>),(<span class="hljs-number">1</span>,<span class="hljs-string">&#x27;PENDENTE&#x27;</span>,<span class="hljs-number">20.00</span>);</code></pre></div>
+<h3 id="agregacao-com-group-by-e-having">Agregação com <code>GROUP BY</code> e <code>HAVING</code><a class="anchor" href="#agregacao-com-group-by-e-having" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- faturamento por estado, só onde passou de R$ 200</span>
+<span class="hljs-keyword">select</span>  c.estado,
+        <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>)                     <span class="hljs-keyword">as</span> qtd_pedidos,
+        <span class="hljs-built_in">sum</span>(p.total)                 <span class="hljs-keyword">as</span> faturamento,
+        round(<span class="hljs-built_in">avg</span>(p.total), <span class="hljs-number">2</span>)       <span class="hljs-keyword">as</span> ticket_medio,
+        <span class="hljs-built_in">min</span>(p.total)                 <span class="hljs-keyword">as</span> menor,
+        <span class="hljs-built_in">max</span>(p.total)                 <span class="hljs-keyword">as</span> maior
+<span class="hljs-keyword">from</span>    pedido p
+<span class="hljs-keyword">join</span>    cliente c <span class="hljs-keyword">on</span> c.id <span class="hljs-operator">=</span> p.cliente_id
+<span class="hljs-keyword">where</span>   p.status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span>                 <span class="hljs-comment">-- WHERE filtra LINHAS (antes de agrupar)</span>
+<span class="hljs-keyword">group</span> <span class="hljs-keyword">by</span> c.estado
+<span class="hljs-keyword">having</span>  <span class="hljs-built_in">sum</span>(p.total) <span class="hljs-operator">&gt;</span> <span class="hljs-number">200</span>                <span class="hljs-comment">-- HAVING filtra GRUPOS (depois de agrupar)</span>
+<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> faturamento <span class="hljs-keyword">desc</span>;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>estado</th>
+<th>qtd_pedidos</th>
+<th>faturamento</th>
+<th>ticket_medio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SP</td>
+<td>2</td>
+<td>370.50</td>
+<td>185.25</td>
+</tr>
+<tr>
+<td>RJ</td>
+<td>1</td>
+<td>310.90</td>
+<td>310.90</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="case-pivo-e-classificacao"><code>CASE</code>: pivô e classificação<a class="anchor" href="#case-pivo-e-classificacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">select</span>  c.estado,
+        <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>) <span class="hljs-keyword">filter</span> (<span class="hljs-keyword">where</span> p.status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span>)      <span class="hljs-keyword">as</span> pagos,       <span class="hljs-comment">-- sintaxe PostgreSQL</span>
+        <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>) <span class="hljs-keyword">filter</span> (<span class="hljs-keyword">where</span> p.status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PENDENTE&#x27;</span>)  <span class="hljs-keyword">as</span> pendentes,
+        <span class="hljs-built_in">sum</span>(<span class="hljs-keyword">case</span> <span class="hljs-keyword">when</span> p.status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;CANCELADO&#x27;</span> <span class="hljs-keyword">then</span> <span class="hljs-number">1</span> <span class="hljs-keyword">else</span> <span class="hljs-number">0</span> <span class="hljs-keyword">end</span>) <span class="hljs-keyword">as</span> cancelados,  <span class="hljs-comment">-- SQL padrão</span>
+        <span class="hljs-keyword">case</span>
+          <span class="hljs-keyword">when</span> <span class="hljs-built_in">sum</span>(p.total) <span class="hljs-operator">&gt;=</span> <span class="hljs-number">300</span> <span class="hljs-keyword">then</span> <span class="hljs-string">&#x27;ouro&#x27;</span>
+          <span class="hljs-keyword">when</span> <span class="hljs-built_in">sum</span>(p.total) <span class="hljs-operator">&gt;=</span> <span class="hljs-number">100</span> <span class="hljs-keyword">then</span> <span class="hljs-string">&#x27;prata&#x27;</span>
+          <span class="hljs-keyword">else</span> <span class="hljs-string">&#x27;bronze&#x27;</span>
+        <span class="hljs-keyword">end</span> <span class="hljs-keyword">as</span> faixa
+<span class="hljs-keyword">from</span>    pedido p <span class="hljs-keyword">join</span> cliente c <span class="hljs-keyword">on</span> c.id <span class="hljs-operator">=</span> p.cliente_id
+<span class="hljs-keyword">group</span> <span class="hljs-keyword">by</span> c.estado;</code></pre></div>
+<h3 id="funcoes-de-janela-o-que-o-group-by-nao-faz">Funções de janela: o que o <code>GROUP BY</code> não faz<a class="anchor" href="#funcoes-de-janela-o-que-o-group-by-nao-faz" aria-label="Link para esta seção">#</a></h3>
+<p>A diferença essencial: <code>GROUP BY</code> <strong>colapsa</strong> linhas; a função de janela <strong>mantém</strong> cada linha e calcula olhando um conjunto delas.</p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">select</span>  p.id,
+        c.nome,
+        p.total,
+        <span class="hljs-built_in">sum</span>(p.total)  <span class="hljs-keyword">over</span> (<span class="hljs-keyword">partition</span> <span class="hljs-keyword">by</span> p.cliente_id)                   <span class="hljs-keyword">as</span> total_do_cliente,
+        round(<span class="hljs-number">100</span> <span class="hljs-operator">*</span> p.total <span class="hljs-operator">/</span> <span class="hljs-built_in">sum</span>(p.total) <span class="hljs-keyword">over</span> (<span class="hljs-keyword">partition</span> <span class="hljs-keyword">by</span> p.cliente_id), <span class="hljs-number">1</span>) <span class="hljs-keyword">as</span> pct_do_cliente,
+        <span class="hljs-built_in">row_number</span>()  <span class="hljs-keyword">over</span> (<span class="hljs-keyword">partition</span> <span class="hljs-keyword">by</span> p.cliente_id <span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> p.total <span class="hljs-keyword">desc</span>)    <span class="hljs-keyword">as</span> posicao,
+        <span class="hljs-built_in">rank</span>()        <span class="hljs-keyword">over</span> (<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> p.total <span class="hljs-keyword">desc</span>)                       <span class="hljs-keyword">as</span> rank_geral,
+        <span class="hljs-built_in">lag</span>(p.total)  <span class="hljs-keyword">over</span> (<span class="hljs-keyword">partition</span> <span class="hljs-keyword">by</span> p.cliente_id <span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> p.criado_em)     <span class="hljs-keyword">as</span> pedido_anterior,
+        <span class="hljs-built_in">sum</span>(p.total)  <span class="hljs-keyword">over</span> (<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> p.criado_em <span class="hljs-keyword">rows</span> <span class="hljs-keyword">between</span> unbounded preceding <span class="hljs-keyword">and</span> <span class="hljs-keyword">current</span> <span class="hljs-type">row</span>)
+                                                                          <span class="hljs-keyword">as</span> acumulado
+<span class="hljs-keyword">from</span>    pedido p <span class="hljs-keyword">join</span> cliente c <span class="hljs-keyword">on</span> c.id <span class="hljs-operator">=</span> p.cliente_id
+<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> c.nome, p.criado_em;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Função</th>
+<th>Para quê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>row_number()</code></td>
+<td>Numeração sem empate (1,2,3)</td>
+</tr>
+<tr>
+<td><code>rank()</code> / <code>dense_rank()</code></td>
+<td>Com empate (1,1,3) / (1,1,2)</td>
+</tr>
+<tr>
+<td><code>lag()</code> / <code>lead()</code></td>
+<td>Valor da linha anterior / seguinte</td>
+</tr>
+<tr>
+<td><code>sum() over (order by …)</code></td>
+<td>Soma acumulada</td>
+</tr>
+<tr>
+<td><code>ntile(4)</code></td>
+<td>Divide em quartis</td>
+</tr>
+<tr>
+<td><code>first_value()</code> / <code>last_value()</code></td>
+<td>Primeiro/último da janela</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="o-pedido-mais-caro-de-cada-cliente">&quot;O pedido mais caro de cada cliente&quot;<a class="anchor" href="#o-pedido-mais-caro-de-cada-cliente" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- com função de janela (portável)</span>
+<span class="hljs-keyword">with</span> ranqueado <span class="hljs-keyword">as</span> (
+  <span class="hljs-keyword">select</span> p.<span class="hljs-operator">*</span>, <span class="hljs-built_in">row_number</span>() <span class="hljs-keyword">over</span> (<span class="hljs-keyword">partition</span> <span class="hljs-keyword">by</span> cliente_id <span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> total <span class="hljs-keyword">desc</span>, id) <span class="hljs-keyword">as</span> rn
+  <span class="hljs-keyword">from</span>   pedido p
+)
+<span class="hljs-keyword">select</span> cliente_id, id, total <span class="hljs-keyword">from</span> ranqueado <span class="hljs-keyword">where</span> rn <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- com DISTINCT ON (PostgreSQL: mais curto e costuma ser mais rápido)</span>
+<span class="hljs-keyword">select</span> <span class="hljs-keyword">distinct</span> <span class="hljs-keyword">on</span> (cliente_id) cliente_id, id, total
+<span class="hljs-keyword">from</span>   pedido
+<span class="hljs-keyword">order</span>  <span class="hljs-keyword">by</span> cliente_id, total <span class="hljs-keyword">desc</span>, id;</code></pre></div>
+<h3 id="cte-e-cte-recursiva">CTE e CTE recursiva<a class="anchor" href="#cte-e-cte-recursiva" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">with</span> pagos <span class="hljs-keyword">as</span> (
+  <span class="hljs-keyword">select</span> cliente_id, <span class="hljs-built_in">sum</span>(total) <span class="hljs-keyword">as</span> total <span class="hljs-keyword">from</span> pedido <span class="hljs-keyword">where</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span> <span class="hljs-keyword">group</span> <span class="hljs-keyword">by</span> cliente_id
+),
+media <span class="hljs-keyword">as</span> (
+  <span class="hljs-keyword">select</span> <span class="hljs-built_in">avg</span>(total) <span class="hljs-keyword">as</span> m <span class="hljs-keyword">from</span> pagos
+)
+<span class="hljs-keyword">select</span> c.nome, p.total
+<span class="hljs-keyword">from</span>   pagos p <span class="hljs-keyword">join</span> cliente c <span class="hljs-keyword">on</span> c.id <span class="hljs-operator">=</span> p.cliente_id, media
+<span class="hljs-keyword">where</span>  p.total <span class="hljs-operator">&gt;</span> media.m;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- hierarquia de categorias (árvore)</span>
+<span class="hljs-keyword">with</span> <span class="hljs-keyword">recursive</span> arvore <span class="hljs-keyword">as</span> (
+  <span class="hljs-keyword">select</span> id, nome, pai_id, <span class="hljs-number">1</span> <span class="hljs-keyword">as</span> nivel, nome::text <span class="hljs-keyword">as</span> caminho
+  <span class="hljs-keyword">from</span>   categoria <span class="hljs-keyword">where</span> pai_id <span class="hljs-keyword">is</span> <span class="hljs-keyword">null</span>
+  <span class="hljs-keyword">union</span> <span class="hljs-keyword">all</span>
+  <span class="hljs-keyword">select</span> c.id, c.nome, c.pai_id, a.nivel <span class="hljs-operator">+</span> <span class="hljs-number">1</span>, a.caminho <span class="hljs-operator">||</span> <span class="hljs-string">&#x27; &gt; &#x27;</span> <span class="hljs-operator">||</span> c.nome
+  <span class="hljs-keyword">from</span>   categoria c <span class="hljs-keyword">join</span> arvore a <span class="hljs-keyword">on</span> c.pai_id <span class="hljs-operator">=</span> a.id
+)
+<span class="hljs-keyword">select</span> repeat(<span class="hljs-string">&#x27;  &#x27;</span>, nivel <span class="hljs-operator">-</span> <span class="hljs-number">1</span>) <span class="hljs-operator">||</span> nome <span class="hljs-keyword">as</span> hierarquia, caminho <span class="hljs-keyword">from</span> arvore <span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> caminho;</code></pre></div>
+<h3 id="upsert-returning-e-atualizacao-em-lote"><code>UPSERT</code>, <code>RETURNING</code> e atualização em lote<a class="anchor" href="#upsert-returning-e-atualizacao-em-lote" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- insere ou atualiza (ON CONFLICT é do PostgreSQL; MySQL usa ON DUPLICATE KEY)</span>
+<span class="hljs-keyword">insert into</span> estoque (produto_id, quantidade)
+<span class="hljs-keyword">values</span> (<span class="hljs-number">10</span>, <span class="hljs-number">5</span>)
+<span class="hljs-keyword">on</span> conflict (produto_id)
+do <span class="hljs-keyword">update</span> <span class="hljs-keyword">set</span> quantidade <span class="hljs-operator">=</span> estoque.quantidade <span class="hljs-operator">+</span> excluded.quantidade
+returning produto_id, quantidade;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- UPDATE lendo de outra tabela</span>
+<span class="hljs-keyword">update</span> pedido p
+<span class="hljs-keyword">set</span>    status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;EXPIRADO&#x27;</span>
+<span class="hljs-keyword">from</span>   cliente c
+<span class="hljs-keyword">where</span>  c.id <span class="hljs-operator">=</span> p.cliente_id
+  <span class="hljs-keyword">and</span>  p.status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PENDENTE&#x27;</span>
+  <span class="hljs-keyword">and</span>  p.criado_em <span class="hljs-operator">&lt;</span> now() <span class="hljs-operator">-</span> <span class="hljs-type">interval</span> <span class="hljs-string">&#x27;7 days&#x27;</span>
+returning p.id, c.nome;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- DELETE seguro: sempre rode o SELECT equivalente antes</span>
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> pedido <span class="hljs-keyword">where</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;CANCELADO&#x27;</span> <span class="hljs-keyword">and</span> criado_em <span class="hljs-operator">&lt;</span> now() <span class="hljs-operator">-</span> <span class="hljs-type">interval</span> <span class="hljs-string">&#x27;1 year&#x27;</span>;
+<span class="hljs-keyword">delete</span>  <span class="hljs-keyword">from</span> pedido <span class="hljs-keyword">where</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;CANCELADO&#x27;</span> <span class="hljs-keyword">and</span> criado_em <span class="hljs-operator">&lt;</span> now() <span class="hljs-operator">-</span> <span class="hljs-type">interval</span> <span class="hljs-string">&#x27;1 year&#x27;</span>;</code></pre></div>
+<h3 id="null-a-fonte-silenciosa-de-bugs"><code>NULL</code>: a fonte silenciosa de bugs<a class="anchor" href="#null-a-fonte-silenciosa-de-bugs" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">select</span> <span class="hljs-keyword">null</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">null</span>;          <span class="hljs-comment">-- NULL (não é &quot;true&quot;!)</span>
+<span class="hljs-keyword">select</span> <span class="hljs-keyword">null</span> <span class="hljs-keyword">is</span> <span class="hljs-keyword">null</span>;         <span class="hljs-comment">-- true</span>
+<span class="hljs-keyword">select</span> <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>), <span class="hljs-built_in">count</span>(telefone) <span class="hljs-keyword">from</span> cliente;      <span class="hljs-comment">-- count(coluna) IGNORA nulos</span>
+<span class="hljs-keyword">select</span> <span class="hljs-built_in">coalesce</span>(telefone, <span class="hljs-string">&#x27;não informado&#x27;</span>) <span class="hljs-keyword">from</span> cliente;
+<span class="hljs-keyword">select</span> <span class="hljs-built_in">nullif</span>(divisor, <span class="hljs-number">0</span>);                           <span class="hljs-comment">-- evita divisão por zero</span>
+<span class="hljs-keyword">select</span> <span class="hljs-built_in">sum</span>(total) <span class="hljs-keyword">from</span> pedido <span class="hljs-keyword">where</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;INEXISTENTE&#x27;</span>;   <span class="hljs-comment">-- NULL, não 0</span>
+<span class="hljs-keyword">select</span> <span class="hljs-built_in">coalesce</span>(<span class="hljs-built_in">sum</span>(total), <span class="hljs-number">0</span>) <span class="hljs-keyword">from</span> pedido <span class="hljs-keyword">where</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;INEXISTENTE&#x27;</span>;   <span class="hljs-comment">-- 0</span></code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- NOT IN com subconsulta que devolve NULL não retorna nada: use NOT EXISTS</span>
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> cliente c <span class="hljs-keyword">where</span> <span class="hljs-keyword">not</span> <span class="hljs-keyword">exists</span> (<span class="hljs-keyword">select</span> <span class="hljs-number">1</span> <span class="hljs-keyword">from</span> pedido p <span class="hljs-keyword">where</span> p.cliente_id <span class="hljs-operator">=</span> c.id);</code></pre></div>
+<h3 id="datas-e-intervalos">Datas e intervalos<a class="anchor" href="#datas-e-intervalos" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">select</span> now(), <span class="hljs-built_in">current_date</span>, <span class="hljs-built_in">current_timestamp</span>;
+<span class="hljs-keyword">select</span> date_trunc(<span class="hljs-string">&#x27;month&#x27;</span>, criado_em) <span class="hljs-keyword">as</span> mes, <span class="hljs-built_in">sum</span>(total)
+<span class="hljs-keyword">from</span>   pedido <span class="hljs-keyword">group</span> <span class="hljs-keyword">by</span> <span class="hljs-number">1</span> <span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> <span class="hljs-number">1</span>;                          <span class="hljs-comment">-- faturamento mensal</span>
+<span class="hljs-keyword">select</span> criado_em <span class="hljs-operator">+</span> <span class="hljs-type">interval</span> <span class="hljs-string">&#x27;30 days&#x27;</span> <span class="hljs-keyword">as</span> vencimento <span class="hljs-keyword">from</span> pedido;
+<span class="hljs-keyword">select</span> age(now(), criado_em) <span class="hljs-keyword">from</span> pedido;
+<span class="hljs-keyword">select</span> <span class="hljs-built_in">extract</span>(dow <span class="hljs-keyword">from</span> criado_em) <span class="hljs-keyword">as</span> dia_da_semana <span class="hljs-keyword">from</span> pedido;
+<span class="hljs-keyword">select</span> generate_series(<span class="hljs-type">date</span> <span class="hljs-string">&#x27;2026-01-01&#x27;</span>, <span class="hljs-type">date</span> <span class="hljs-string">&#x27;2026-12-01&#x27;</span>, <span class="hljs-type">interval</span> <span class="hljs-string">&#x27;1 month&#x27;</span>);  <span class="hljs-comment">-- calendário</span></code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -209,7 +395,7 @@ gasto_cliente <span class="hljs-keyword">AS</span> (
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/index.html"><span>Anterior</span><strong>Fase 5: visão geral</strong></a><a class="next" href="../fase-5/02-modelagem-relacional.html"><span>Próxima</span><strong>2. Modelagem relacional</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-esquema-de-estudo">O esquema de estudo</a></li><li class="l2"><a href="#ordem-logica-de-execucao">Ordem lógica de execução</a></li><li class="l2"><a href="#agregacao-group-by-e-having">Agregação: GROUP BY e HAVING</a></li><li class="l2"><a href="#ctes-with-consultas-legiveis-em-etapas">CTEs (WITH): consultas legíveis em etapas</a></li><li class="l2"><a href="#funcoes-de-janela-window-functions">Funções de janela (window functions)</a></li><li class="l2"><a href="#outros-recursos-importantes">Outros recursos importantes</a></li><li class="l2"><a href="#o-cuidado-com-null">O cuidado com NULL</a></li><li class="l2"><a href="#paginacao-offset-versus-keyset">Paginação: OFFSET versus keyset</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-esquema-de-estudo">O esquema de estudo</a></li><li class="l2"><a href="#ordem-logica-de-execucao">Ordem lógica de execução</a></li><li class="l2"><a href="#agregacao-group-by-e-having">Agregação: GROUP BY e HAVING</a></li><li class="l2"><a href="#ctes-with-consultas-legiveis-em-etapas">CTEs (WITH): consultas legíveis em etapas</a></li><li class="l2"><a href="#funcoes-de-janela-window-functions">Funções de janela (window functions)</a></li><li class="l2"><a href="#outros-recursos-importantes">Outros recursos importantes</a></li><li class="l2"><a href="#o-cuidado-com-null">O cuidado com NULL</a></li><li class="l2"><a href="#paginacao-offset-versus-keyset">Paginação: OFFSET versus keyset</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#agregacao-com-group-by-e-having">Agregação com GROUP BY e HAVING</a></li><li class="l3"><a href="#case-pivo-e-classificacao">CASE: pivô e classificação</a></li><li class="l3"><a href="#funcoes-de-janela-o-que-o-group-by-nao-faz">Funções de janela: o que o GROUP BY não faz</a></li><li class="l3"><a href="#o-pedido-mais-caro-de-cada-cliente">&quot;O pedido mais caro de cada cliente&quot;</a></li><li class="l3"><a href="#cte-e-cte-recursiva">CTE e CTE recursiva</a></li><li class="l3"><a href="#upsert-returning-e-atualizacao-em-lote">UPSERT, RETURNING e atualização em lote</a></li><li class="l3"><a href="#null-a-fonte-silenciosa-de-bugs">NULL: a fonte silenciosa de bugs</a></li><li class="l3"><a href="#datas-e-intervalos">Datas e intervalos</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

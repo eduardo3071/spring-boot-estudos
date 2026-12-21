@@ -256,6 +256,198 @@
 <li>Trate falha do Redis: a aplicação deve <strong>continuar</strong> consultando o banco (configure um <code>CacheErrorHandler</code> que registre e ignore o erro).</li>
 <li>Teste o comportamento: um teste que chama duas vezes e verifica que o repositório foi consultado <strong>uma vez</strong>.</li>
 </ul>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="ligando-o-cache">Ligando o cache<a class="anchor" href="#ligando-o-cache" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-meta">@EnableCaching</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CacheConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">CacheManager</span> <span class="hljs-title function_">cacheManager</span><span class="hljs-params">(RedisConnectionFactory factory)</span> {
+        <span class="hljs-type">RedisCacheConfiguration</span> <span class="hljs-variable">padrao</span> <span class="hljs-operator">=</span> RedisCacheConfiguration.defaultCacheConfig()
+            .entryTtl(Duration.ofMinutes(<span class="hljs-number">10</span>))
+            .disableCachingNullValues()
+            .prefixCacheNameWith(<span class="hljs-string">&quot;loja:&quot;</span>);
+
+        <span class="hljs-type">Map</span>&lt;String, RedisCacheConfiguration&gt; <span class="hljs-variable">porCache</span> <span class="hljs-operator">=</span> Map.of(
+            <span class="hljs-string">&quot;produtos&quot;</span>,   padrao.entryTtl(Duration.ofHours(<span class="hljs-number">1</span>)),
+            <span class="hljs-string">&quot;categorias&quot;</span>, padrao.entryTtl(Duration.ofHours(<span class="hljs-number">12</span>)),
+            <span class="hljs-string">&quot;busca&quot;</span>,      padrao.entryTtl(Duration.ofMinutes(<span class="hljs-number">2</span>)));
+
+        <span class="hljs-keyword">return</span> RedisCacheManager.builder(factory)
+            .cacheDefaults(padrao)
+            .withInitialCacheConfigurations(porCache)
+            .build();
+    }
+}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">cache:</span>
+    <span class="hljs-attr">type:</span> <span class="hljs-string">redis</span>            <span class="hljs-comment"># ou simple (ConcurrentHashMap) em dev; caffeine para cache local</span>
+    <span class="hljs-attr">redis:</span>
+      <span class="hljs-attr">time-to-live:</span> <span class="hljs-string">10m</span>
+      <span class="hljs-attr">cache-null-values:</span> <span class="hljs-literal">false</span></code></pre></div>
+<h3 id="as-quatro-anotacoes">As quatro anotações<a class="anchor" href="#as-quatro-anotacoes" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoService</span> {
+
+    <span class="hljs-meta">@Cacheable(value = &quot;produtos&quot;, key = &quot;#id&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Produto</span> <span class="hljs-title function_">porId</span><span class="hljs-params">(Long id)</span> {
+        <span class="hljs-keyword">return</span> repo.findById(id).orElseThrow(() -&gt; <span class="hljs-keyword">new</span> <span class="hljs-title class_">ProdutoNaoEncontrado</span>(id));
+    }
+
+    <span class="hljs-meta">@Cacheable(value = &quot;busca&quot;, key = &quot;#termo + &#x27;:&#x27; + #pagina&quot;, condition = &quot;#termo.length() &gt;= 3&quot;,
+               unless = &quot;#result.isEmpty()&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">buscar</span><span class="hljs-params">(String termo, <span class="hljs-type">int</span> pagina)</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@CachePut(value = &quot;produtos&quot;, key = &quot;#result.id&quot;)</span>       <span class="hljs-comment">// SEMPRE executa e atualiza o cache</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Produto</span> <span class="hljs-title function_">salvar</span><span class="hljs-params">(Produto p)</span> { <span class="hljs-keyword">return</span> repo.save(p); }
+
+    <span class="hljs-meta">@CacheEvict(value = &quot;produtos&quot;, key = &quot;#id&quot;)</span>            <span class="hljs-comment">// remove uma entrada</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">excluir</span><span class="hljs-params">(Long id)</span> { repo.deleteById(id); }
+
+    <span class="hljs-meta">@CacheEvict(value = {&quot;produtos&quot;, &quot;busca&quot;}, allEntries = true)</span>   <span class="hljs-comment">// limpa tudo</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">reindexar</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@Caching(evict = {
+        @CacheEvict(value = &quot;produtos&quot;, key = &quot;#p.id&quot;),
+        @CacheEvict(value = &quot;busca&quot;, allEntries = true)
+    })</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Produto</span> <span class="hljs-title function_">atualizar</span><span class="hljs-params">(Produto p)</span> { <span class="hljs-keyword">return</span> repo.save(p); }
+}</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Anotação</th>
+<th>Executa o método?</th>
+<th>Efeito</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@Cacheable</code></td>
+<td>Só se não houver no cache</td>
+<td>Lê e popula</td>
+</tr>
+<tr>
+<td><code>@CachePut</code></td>
+<td><strong>Sempre</strong></td>
+<td>Atualiza a entrada</td>
+</tr>
+<tr>
+<td><code>@CacheEvict</code></td>
+<td>Sempre</td>
+<td>Remove entrada(s)</td>
+</tr>
+<tr>
+<td><code>@Caching</code></td>
+<td>—</td>
+<td>Agrupa várias anotações</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="chaves-o-detalhe-que-mais-causa-bug">Chaves: o detalhe que mais causa bug<a class="anchor" href="#chaves-o-detalhe-que-mais-causa-bug" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// padrão: todos os parâmetros compõem a chave</span>
+<span class="hljs-meta">@Cacheable(&quot;produtos&quot;)</span>
+<span class="hljs-type">Produto</span> <span class="hljs-title function_">buscar</span><span class="hljs-params">(Long id, <span class="hljs-type">boolean</span> incluirInativos)</span> { }     <span class="hljs-comment">// chave = SimpleKey[id, incluirInativos]</span>
+
+<span class="hljs-comment">// explícita (recomendado)</span>
+<span class="hljs-meta">@Cacheable(value = &quot;produtos&quot;, key = &quot;#id&quot;)</span>
+<span class="hljs-meta">@Cacheable(value = &quot;produtos&quot;, key = &quot;#filtro.categoriaId + &#x27;-&#x27; + #filtro.termo&quot;)</span>
+<span class="hljs-meta">@Cacheable(value = &quot;permissoes&quot;, key = &quot;#usuario.email&quot;)</span>
+<span class="hljs-meta">@Cacheable(value = &quot;relatorio&quot;, key = &quot;T(java.time.LocalDate).now().toString()&quot;)</span>
+
+<span class="hljs-comment">// gerador próprio, para chaves complexas</span>
+<span class="hljs-meta">@Bean(&quot;chavePorUsuario&quot;)</span>
+<span class="hljs-type">KeyGenerator</span> <span class="hljs-title function_">chavePorUsuario</span><span class="hljs-params">()</span> {
+    <span class="hljs-keyword">return</span> (target, method, params) -&gt; method.getName() + <span class="hljs-string">&quot;:&quot;</span> +
+        SecurityContextHolder.getContext().getAuthentication().getName();
+}
+
+<span class="hljs-meta">@Cacheable(value = &quot;meusPedidos&quot;, keyGenerator = &quot;chavePorUsuario&quot;)</span>
+<span class="hljs-type">List</span>&lt;Pedido&gt; <span class="hljs-title function_">meusPedidos</span><span class="hljs-params">()</span> { }</code></pre></div>
+<blockquote>
+<p>Cache de dado <strong>por usuário</strong> sem o usuário na chave é uma falha de segurança: um cliente recebe os dados de outro.</p>
+</blockquote>
+<h3 id="invalidar-na-hora-certa-transacao">Invalidar na hora certa (transação)<a class="anchor" href="#invalidar-na-hora-certa-transacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span> {
+
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-meta">@CacheEvict(value = &quot;pedidos&quot;, key = &quot;#id&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">cancelar</span><span class="hljs-params">(Long id)</span> { <span class="hljs-comment">/* … */</span> }
+    <span class="hljs-comment">// ATENÇÃO: o evict acontece ao sair do método. Se a transação der rollback DEPOIS,</span>
+    <span class="hljs-comment">// o cache foi limpo à toa (ruim, porém seguro).</span>
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// o contrário é perigoso: popular o cache antes do commit</span>
+<span class="hljs-meta">@Transactional</span>
+<span class="hljs-meta">@CachePut(value = &quot;pedidos&quot;, key = &quot;#result.id&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">Pedido</span> <span class="hljs-title function_">criar</span><span class="hljs-params">(PedidoRequest r)</span> { <span class="hljs-comment">/* se a transação falhar, o cache fica com dado fantasma */</span> }</code></pre></div>
+<p>Para casos sensíveis, invalide em um listener <code>AFTER_COMMIT</code> (Fase 4, tópico 10):</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)</span>
+<span class="hljs-type">void</span> <span class="hljs-title function_">aoAtualizar</span><span class="hljs-params">(PedidoAtualizado e)</span> { cacheManager.getCache(<span class="hljs-string">&quot;pedidos&quot;</span>).evict(e.id()); }</code></pre></div>
+<h3 id="a-armadilha-da-auto-invocacao-de-novo">A armadilha da auto-invocação (de novo)<a class="anchor" href="#a-armadilha-da-auto-invocacao-de-novo" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">RelatorioService</span> {
+    <span class="hljs-keyword">public</span> <span class="hljs-type">List</span>&lt;Linha&gt; <span class="hljs-title function_">mensal</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> pesado(); }      <span class="hljs-comment">// NÃO passa pelo proxy: cache ignorado</span>
+
+    <span class="hljs-meta">@Cacheable(&quot;relatorio&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">List</span>&lt;Linha&gt; <span class="hljs-title function_">pesado</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* … */</span> }
+}</code></pre></div>
+<h3 id="cache-local-distribuido">Cache local × distribuído<a class="anchor" href="#cache-local-distribuido" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Local (Caffeine)</th>
+<th>Distribuído (Redis)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Latência</td>
+<td>Nanossegundos</td>
+<td>Milissegundo de rede</td>
+</tr>
+<tr>
+<td>Compartilhado entre instâncias</td>
+<td><strong>Não</strong></td>
+<td><strong>Sim</strong></td>
+</tr>
+<tr>
+<td>Invalidação</td>
+<td>Só na instância</td>
+<td>Global</td>
+</tr>
+<tr>
+<td>Bom para</td>
+<td>Dado pequeno e imutável</td>
+<td>Dado compartilhado, sessão, rate limit</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// cache em dois níveis: local rápido, Redis como fonte comum</span>
+<span class="hljs-meta">@Bean</span>
+<span class="hljs-type">CacheManager</span> <span class="hljs-title function_">cacheManager</span><span class="hljs-params">(RedisConnectionFactory f)</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">local</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">CaffeineCacheManager</span>(<span class="hljs-string">&quot;categorias&quot;</span>);
+    local.setCaffeine(Caffeine.newBuilder().maximumSize(<span class="hljs-number">1000</span>).expireAfterWrite(Duration.ofMinutes(<span class="hljs-number">5</span>)));
+    <span class="hljs-type">var</span> <span class="hljs-variable">remoto</span> <span class="hljs-operator">=</span> RedisCacheManager.builder(f).build();
+    <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">CompositeCacheManager</span>(local, remoto);
+}</code></pre></div>
+<h3 id="medindo-cache-que-ninguem-acerta-e-so-latencia-a-mais">Medindo: cache que ninguém acerta é só latência a mais<a class="anchor" href="#medindo-cache-que-ninguem-acerta-e-so-latencia-a-mais" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">CacheMetricsRegistrar</span> <span class="hljs-title function_">metricas</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* o Boot registra métricas de cache automaticamente */</span> }</code></pre></div>
+<div class="code" data-lang="promql"><div class="code-head"><span class="code-lang">promql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-promql">cache_gets_total{cache=&quot;produtos&quot;,result=&quot;hit&quot;}
+cache_gets_total{cache=&quot;produtos&quot;,result=&quot;miss&quot;}
+# taxa de acerto
+sum(rate(cache_gets_total{result=&quot;hit&quot;}[5m])) / sum(rate(cache_gets_total[5m]))</code></pre></div>
+<p>Se a taxa de acerto é baixa, ou a chave está errada, ou o TTL é curto demais, ou o dado simplesmente não se repete.</p>
+<h3 id="o-que-nao-cachear">O que NÃO cachear<a class="anchor" href="#o-que-nao-cachear" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">✗ Dados que mudam a cada requisição (saldo, estoque em tempo real)
+✗ Resultado que depende do usuário, sem o usuário na chave
+✗ Consultas já instantâneas (cache custa serialização e rede)
+✗ Dados sensíveis sem considerar onde o cache vive e quem o lê
+✓ Catálogo, configurações, tabelas de referência, resultado caro e repetido</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -286,7 +478,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/14-redis-para-cache.html"><span>Anterior</span><strong>14. Redis para cache</strong></a><a class="next" href="../fase-5/projeto-integrador.html"><span>Próxima</span><strong>Projeto integrador</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#habilitando">Habilitando</a></li><li class="l2"><a href="#as-anotacoes">As anotações</a></li><li class="l2"><a href="#chaves-e-condicoes-spel">Chaves e condições (SpEL)</a></li><li class="l2"><a href="#configurando-o-redis-como-provedor-com-ttl">Configurando o Redis como provedor, com TTL</a></li><li class="l2"><a href="#cache-local-caffeine-versus-distribuido-redis">Cache local (Caffeine) versus distribuído (Redis)</a></li><li class="l2"><a href="#as-armadilhas-do-spring-cache-leia-com-atencao">As armadilhas do Spring Cache (leia com atenção)</a></li><li class="l2"><a href="#quando-nao-cachear">Quando NÃO cachear</a></li><li class="l2"><a href="#boas-praticas">Boas práticas</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#habilitando">Habilitando</a></li><li class="l2"><a href="#as-anotacoes">As anotações</a></li><li class="l2"><a href="#chaves-e-condicoes-spel">Chaves e condições (SpEL)</a></li><li class="l2"><a href="#configurando-o-redis-como-provedor-com-ttl">Configurando o Redis como provedor, com TTL</a></li><li class="l2"><a href="#cache-local-caffeine-versus-distribuido-redis">Cache local (Caffeine) versus distribuído (Redis)</a></li><li class="l2"><a href="#as-armadilhas-do-spring-cache-leia-com-atencao">As armadilhas do Spring Cache (leia com atenção)</a></li><li class="l2"><a href="#quando-nao-cachear">Quando NÃO cachear</a></li><li class="l2"><a href="#boas-praticas">Boas práticas</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#ligando-o-cache">Ligando o cache</a></li><li class="l3"><a href="#as-quatro-anotacoes">As quatro anotações</a></li><li class="l3"><a href="#chaves-o-detalhe-que-mais-causa-bug">Chaves: o detalhe que mais causa bug</a></li><li class="l3"><a href="#invalidar-na-hora-certa-transacao">Invalidar na hora certa (transação)</a></li><li class="l3"><a href="#a-armadilha-da-auto-invocacao-de-novo">A armadilha da auto-invocação (de novo)</a></li><li class="l3"><a href="#cache-local-distribuido">Cache local × distribuído</a></li><li class="l3"><a href="#medindo-cache-que-ninguem-acerta-e-so-latencia-a-mais">Medindo: cache que ninguém acerta é só latência a mais</a></li><li class="l3"><a href="#o-que-nao-cachear">O que NÃO cachear</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 5</a><i>/</i><span>Normalização</span></nav><p class="eyebrow">Fase 5 · Tópico 3 de 15</p><h1>Normalização</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#o-problema-uma-tabela-tudo-em-um">O problema: uma tabela &quot;tudo-em-um&quot;</a></li><li><a href="#as-formas-normais-com-intuicao">As formas normais, com intuição</a></li><li><a href="#o-resultado-normalizado">O resultado normalizado</a></li><li><a href="#desnormalizacao-quebrar-a-regra-com-proposito">Desnormalização: quebrar a regra com propósito</a></li><li><a href="#normalizacao-e-orm">Normalização e ORM</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#o-problema-uma-tabela-tudo-em-um">O problema: uma tabela &quot;tudo-em-um&quot;</a></li><li><a href="#as-formas-normais-com-intuicao">As formas normais, com intuição</a></li><li><a href="#o-resultado-normalizado">O resultado normalizado</a></li><li><a href="#desnormalizacao-quebrar-a-regra-com-proposito">Desnormalização: quebrar a regra com propósito</a></li><li><a href="#normalizacao-e-orm">Normalização e ORM</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>Normalizar é <strong>organizar as tabelas para que cada fato seja guardado uma única vez</strong>. O objetivo é evitar três anomalias que aparecem quando há redundância.</p>
 <h2 id="o-problema-uma-tabela-tudo-em-um">O problema: uma tabela &quot;tudo-em-um&quot;<a class="anchor" href="#o-problema-uma-tabela-tudo-em-um" aria-label="Link para esta seção">#</a></h2>
 <div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">pedido_ruim
@@ -111,6 +111,134 @@ item_pedido(pedido_id, produto_id, quantidade, preco_unit)</code></pre></div>
 <p>Quando desnormalizar, você assume a responsabilidade de <strong>manter a cópia consistente</strong>. Se não dá para dizer quem atualiza a cópia e quando, não desnormalize.</p>
 <h2 id="normalizacao-e-orm">Normalização e ORM<a class="anchor" href="#normalizacao-e-orm" aria-label="Link para esta seção">#</a></h2>
 <p>O modelo normalizado mapeia naturalmente para entidades JPA com <code>@ManyToOne</code>, <code>@OneToMany</code> e <code>@ManyToMany</code>. Por isso este tópico antecede o JPA: o ORM é só tradutor, o desenho é seu.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="o-mesmo-dado-antes-e-depois-de-normalizar">O mesmo dado, antes e depois de normalizar<a class="anchor" href="#o-mesmo-dado-antes-e-depois-de-normalizar" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Tabela crua (0FN):</strong> repete cliente, mistura vários produtos em uma coluna e guarda um total que pode divergir.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>pedido_id</th>
+<th>cliente</th>
+<th>cliente_email</th>
+<th>produtos</th>
+<th>total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Ana Souza</td>
+<td><a href="mailto:ana@x.com">ana@x.com</a></td>
+<td>Caneca; Camiseta</td>
+<td>79.80</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Ana Sousa</td>
+<td><a href="mailto:ana@x.com">ana@x.com</a></td>
+<td>Caneca</td>
+<td>19.90</td>
+</tr>
+</tbody>
+</table></div>
+<p>Problemas visíveis: o nome foi digitado de duas formas, <code>produtos</code> não é consultável, e não dá para saber a quantidade nem o preço de cada item.</p>
+<p><strong>1FN — um valor por célula:</strong></p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create table</span> pedido_item_1fn (
+  pedido_id   <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span>,
+  cliente     <span class="hljs-type">varchar</span>(<span class="hljs-number">120</span>) <span class="hljs-keyword">not null</span>,
+  cliente_email <span class="hljs-type">varchar</span>(<span class="hljs-number">180</span>) <span class="hljs-keyword">not null</span>,
+  produto     <span class="hljs-type">varchar</span>(<span class="hljs-number">160</span>) <span class="hljs-keyword">not null</span>,
+  quantidade  <span class="hljs-type">integer</span> <span class="hljs-keyword">not null</span>,
+  preco       <span class="hljs-type">numeric</span>(<span class="hljs-number">12</span>,<span class="hljs-number">2</span>) <span class="hljs-keyword">not null</span>,
+  <span class="hljs-keyword">primary key</span> (pedido_id, produto)
+);</code></pre></div>
+<p><strong>2FN — nada depende de parte da chave.</strong> <code>cliente</code> depende só de <code>pedido_id</code>, não do par (<code>pedido_id</code>, <code>produto</code>):</p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create table</span> pedido_2fn (
+  id <span class="hljs-type">bigint</span> <span class="hljs-keyword">primary key</span>,
+  cliente <span class="hljs-type">varchar</span>(<span class="hljs-number">120</span>) <span class="hljs-keyword">not null</span>,
+  cliente_email <span class="hljs-type">varchar</span>(<span class="hljs-number">180</span>) <span class="hljs-keyword">not null</span>
+);
+<span class="hljs-keyword">create table</span> item_2fn (
+  pedido_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> pedido_2fn(id),
+  produto   <span class="hljs-type">varchar</span>(<span class="hljs-number">160</span>) <span class="hljs-keyword">not null</span>,
+  quantidade <span class="hljs-type">integer</span> <span class="hljs-keyword">not null</span>,
+  preco <span class="hljs-type">numeric</span>(<span class="hljs-number">12</span>,<span class="hljs-number">2</span>) <span class="hljs-keyword">not null</span>,
+  <span class="hljs-keyword">primary key</span> (pedido_id, produto)
+);</code></pre></div>
+<p><strong>3FN — nenhum campo depende de outro campo não-chave.</strong> <code>cliente_email</code> depende do cliente, não do pedido:</p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create table</span> cliente_3fn (
+  id <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  nome <span class="hljs-type">varchar</span>(<span class="hljs-number">120</span>) <span class="hljs-keyword">not null</span>,
+  email <span class="hljs-type">varchar</span>(<span class="hljs-number">180</span>) <span class="hljs-keyword">not null</span> <span class="hljs-keyword">unique</span>
+);
+<span class="hljs-keyword">create table</span> pedido_3fn (
+  id <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  cliente_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> cliente_3fn(id)
+);
+<span class="hljs-keyword">create table</span> produto_3fn (
+  id <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  nome <span class="hljs-type">varchar</span>(<span class="hljs-number">160</span>) <span class="hljs-keyword">not null</span>,
+  preco_atual <span class="hljs-type">numeric</span>(<span class="hljs-number">12</span>,<span class="hljs-number">2</span>) <span class="hljs-keyword">not null</span>
+);
+<span class="hljs-keyword">create table</span> item_3fn (
+  pedido_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> pedido_3fn(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+  produto_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> produto_3fn(id),
+  quantidade <span class="hljs-type">integer</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">check</span> (quantidade <span class="hljs-operator">&gt;</span> <span class="hljs-number">0</span>),
+  preco_unitario <span class="hljs-type">numeric</span>(<span class="hljs-number">12</span>,<span class="hljs-number">2</span>) <span class="hljs-keyword">not null</span>,          <span class="hljs-comment">-- histórico, não é redundância</span>
+  <span class="hljs-keyword">primary key</span> (pedido_id, produto_id)
+);</code></pre></div>
+<h3 id="o-total-calculado-nao-armazenado">O total calculado, não armazenado<a class="anchor" href="#o-total-calculado-nao-armazenado" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create</span> <span class="hljs-keyword">view</span> pedido_total <span class="hljs-keyword">as</span>
+<span class="hljs-keyword">select</span> p.id, p.cliente_id, <span class="hljs-built_in">sum</span>(i.quantidade <span class="hljs-operator">*</span> i.preco_unitario) <span class="hljs-keyword">as</span> total
+<span class="hljs-keyword">from</span>   pedido_3fn p
+<span class="hljs-keyword">join</span>   item_3fn   i <span class="hljs-keyword">on</span> i.pedido_id <span class="hljs-operator">=</span> p.id
+<span class="hljs-keyword">group</span>  <span class="hljs-keyword">by</span> p.id, p.cliente_id;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> pedido_total <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;     <span class="hljs-comment">-- sempre coerente com os itens</span></code></pre></div>
+<h3 id="quando-desnormalizar-e-como-manter-a-coerencia">Quando desnormalizar (e como manter a coerência)<a class="anchor" href="#quando-desnormalizar-e-como-manter-a-coerencia" aria-label="Link para esta seção">#</a></h3>
+<p>Desnormalize <strong>depois</strong> de medir, não por antecipação. Casos legítimos: relatório muito lido, contador caro de calcular, dado histórico.</p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- 1) coluna derivada mantida por trigger</span>
+<span class="hljs-keyword">alter table</span> pedido_3fn <span class="hljs-keyword">add</span> <span class="hljs-keyword">column</span> total <span class="hljs-type">numeric</span>(<span class="hljs-number">12</span>,<span class="hljs-number">2</span>) <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> <span class="hljs-number">0</span>;
+
+<span class="hljs-keyword">create</span> <span class="hljs-keyword">or</span> replace <span class="hljs-keyword">function</span> recalcular_total() <span class="hljs-keyword">returns</span> <span class="hljs-keyword">trigger</span> <span class="hljs-keyword">as</span> $$
+<span class="hljs-keyword">begin</span>
+  <span class="hljs-keyword">update</span> pedido_3fn p
+  <span class="hljs-keyword">set</span>    total <span class="hljs-operator">=</span> <span class="hljs-built_in">coalesce</span>((<span class="hljs-keyword">select</span> <span class="hljs-built_in">sum</span>(quantidade <span class="hljs-operator">*</span> preco_unitario) <span class="hljs-keyword">from</span> item_3fn i <span class="hljs-keyword">where</span> i.pedido_id <span class="hljs-operator">=</span> p.id), <span class="hljs-number">0</span>)
+  <span class="hljs-keyword">where</span>  p.id <span class="hljs-operator">=</span> <span class="hljs-built_in">coalesce</span>(new.pedido_id, old.pedido_id);
+  <span class="hljs-keyword">return</span> <span class="hljs-keyword">null</span>;
+<span class="hljs-keyword">end</span>; $$ <span class="hljs-keyword">language</span> plpgsql;
+
+<span class="hljs-keyword">create</span> <span class="hljs-keyword">trigger</span> trg_item_total
+after <span class="hljs-keyword">insert</span> <span class="hljs-keyword">or</span> <span class="hljs-keyword">update</span> <span class="hljs-keyword">or</span> <span class="hljs-keyword">delete</span> <span class="hljs-keyword">on</span> item_3fn
+<span class="hljs-keyword">for</span> <span class="hljs-keyword">each</span> <span class="hljs-type">row</span> <span class="hljs-keyword">execute</span> <span class="hljs-keyword">function</span> recalcular_total();</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- 2) visão materializada para relatório pesado</span>
+<span class="hljs-keyword">create</span> materialized <span class="hljs-keyword">view</span> faturamento_mensal <span class="hljs-keyword">as</span>
+<span class="hljs-keyword">select</span> date_trunc(<span class="hljs-string">&#x27;month&#x27;</span>, p.criado_em) <span class="hljs-keyword">as</span> mes, <span class="hljs-built_in">sum</span>(i.quantidade <span class="hljs-operator">*</span> i.preco_unitario) <span class="hljs-keyword">as</span> total
+<span class="hljs-keyword">from</span>   pedido_3fn p <span class="hljs-keyword">join</span> item_3fn i <span class="hljs-keyword">on</span> i.pedido_id <span class="hljs-operator">=</span> p.id
+<span class="hljs-keyword">group</span>  <span class="hljs-keyword">by</span> <span class="hljs-number">1</span>;
+
+<span class="hljs-keyword">create</span> <span class="hljs-keyword">unique</span> index <span class="hljs-keyword">on</span> faturamento_mensal (mes);
+refresh materialized <span class="hljs-keyword">view</span> concurrently faturamento_mensal;     <span class="hljs-comment">-- em um job noturno</span></code></pre></div>
+<h3 id="quando-o-json-e-a-escolha-certa">Quando o JSON é a escolha certa<a class="anchor" href="#quando-o-json-e-a-escolha-certa" aria-label="Link para esta seção">#</a></h3>
+<p>Atributos que variam por tipo de produto não precisam virar 40 colunas nulas:</p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">alter table</span> produto <span class="hljs-keyword">add</span> <span class="hljs-keyword">column</span> atributos jsonb <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> <span class="hljs-string">&#x27;{}&#x27;</span>::jsonb;
+
+<span class="hljs-keyword">update</span> produto <span class="hljs-keyword">set</span> atributos <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;{&quot;voltagem&quot;:&quot;220v&quot;,&quot;garantiaMeses&quot;:24}&#x27;</span>::jsonb <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;
+
+<span class="hljs-keyword">select</span> nome, atributos<span class="hljs-operator">-</span><span class="hljs-operator">&gt;&gt;</span><span class="hljs-string">&#x27;voltagem&#x27;</span> <span class="hljs-keyword">as</span> voltagem
+<span class="hljs-keyword">from</span>   produto
+<span class="hljs-keyword">where</span>  atributos @<span class="hljs-operator">&gt;</span> <span class="hljs-string">&#x27;{&quot;voltagem&quot;:&quot;220v&quot;}&#x27;</span>;
+
+<span class="hljs-keyword">create</span> index idx_produto_atributos <span class="hljs-keyword">on</span> produto <span class="hljs-keyword">using</span> gin (atributos);   <span class="hljs-comment">-- índice para jsonb</span></code></pre></div>
+<p>Regra prática: o que você <strong>filtra, agrupa e relaciona</strong> merece coluna; o que é <strong>descritivo e variável</strong> pode ser <code>jsonb</code>.</p>
+<h3 id="checklist-rapido-de-modelagem">Checklist rápido de modelagem<a class="anchor" href="#checklist-rapido-de-modelagem" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">[ ] Cada tabela representa UMA coisa e tem chave primária.
+[ ] Nenhuma coluna guarda lista (CSV) ou vários significados.
+[ ] Toda coluna depende da chave inteira e só dela.
+[ ] Valores que se repetem viram tabela de referência (status, categoria).
+[ ] Dado histórico (preço na compra) é copiado de propósito e documentado.
+[ ] Dado calculável não é armazenado — a não ser por desempenho medido, com trigger ou view materializada.
+[ ] Restrições (not null, unique, check, FK) estão no banco, não só no Java.</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -136,7 +264,7 @@ item_pedido(pedido_id, produto_id, quantidade, preco_unit)</code></pre></div>
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/02-modelagem-relacional.html"><span>Anterior</span><strong>2. Modelagem relacional</strong></a><a class="next" href="../fase-5/04-joins-e-subqueries.html"><span>Próxima</span><strong>4. Joins e Subqueries</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-problema-uma-tabela-tudo-em-um">O problema: uma tabela &quot;tudo-em-um&quot;</a></li><li class="l2"><a href="#as-formas-normais-com-intuicao">As formas normais, com intuição</a></li><li class="l2"><a href="#o-resultado-normalizado">O resultado normalizado</a></li><li class="l2"><a href="#desnormalizacao-quebrar-a-regra-com-proposito">Desnormalização: quebrar a regra com propósito</a></li><li class="l2"><a href="#normalizacao-e-orm">Normalização e ORM</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-problema-uma-tabela-tudo-em-um">O problema: uma tabela &quot;tudo-em-um&quot;</a></li><li class="l2"><a href="#as-formas-normais-com-intuicao">As formas normais, com intuição</a></li><li class="l2"><a href="#o-resultado-normalizado">O resultado normalizado</a></li><li class="l2"><a href="#desnormalizacao-quebrar-a-regra-com-proposito">Desnormalização: quebrar a regra com propósito</a></li><li class="l2"><a href="#normalizacao-e-orm">Normalização e ORM</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#o-mesmo-dado-antes-e-depois-de-normalizar">O mesmo dado, antes e depois de normalizar</a></li><li class="l3"><a href="#o-total-calculado-nao-armazenado">O total calculado, não armazenado</a></li><li class="l3"><a href="#quando-desnormalizar-e-como-manter-a-coerencia">Quando desnormalizar (e como manter a coerência)</a></li><li class="l3"><a href="#quando-o-json-e-a-escolha-certa">Quando o JSON é a escolha certa</a></li><li class="l3"><a href="#checklist-rapido-de-modelagem">Checklist rápido de modelagem</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

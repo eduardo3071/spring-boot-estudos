@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 5</a><i>/</i><span>Transactions e ACID</span></nav><p class="eyebrow">Fase 5 · Tópico 6 de 15</p><h1>Transactions e ACID</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#o-exemplo-que-justifica-tudo">O exemplo que justifica tudo</a></li><li><a href="#acid-as-quatro-garantias">ACID: as quatro garantias</a></li><li><a href="#isolamento-o-assunto-delicado">Isolamento: o assunto delicado</a></li><li><a href="#concorrencia-no-mundo-real-perda-de-atualizacao">Concorrência no mundo real: perda de atualização</a></li><li><a href="#deadlock">Deadlock</a></li><li><a href="#boas-praticas-de-transacoes">Boas práticas de transações</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#o-exemplo-que-justifica-tudo">O exemplo que justifica tudo</a></li><li><a href="#acid-as-quatro-garantias">ACID: as quatro garantias</a></li><li><a href="#isolamento-o-assunto-delicado">Isolamento: o assunto delicado</a></li><li><a href="#concorrencia-no-mundo-real-perda-de-atualizacao">Concorrência no mundo real: perda de atualização</a></li><li><a href="#deadlock">Deadlock</a></li><li><a href="#boas-praticas-de-transacoes">Boas práticas de transações</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>Uma <strong>transação</strong> agrupa várias operações numa unidade: ou <strong>todas</strong> acontecem, ou <strong>nenhuma</strong>. Sem isso, um erro no meio de uma operação deixa o sistema num estado absurdo.</p>
 <h2 id="o-exemplo-que-justifica-tudo">O exemplo que justifica tudo<a class="anchor" href="#o-exemplo-que-justifica-tudo" aria-label="Link para esta seção">#</a></h2>
 <p>Transferir R$ 100 da conta A para a conta B são dois <code>UPDATE</code>. Se o sistema cair entre eles, o dinheiro some:</p>
@@ -204,6 +204,209 @@ T1: grava estoque = 0      T2: grava estoque = 0     → vendeu 2, tinha 1!</cod
 <li>Trate falhas de serialização/deadlock com retentativa.</li>
 <li>Operações idempotentes ajudam muito (Fase 9).</li>
 </ul>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="acid-em-uma-transferencia">ACID em uma transferência<a class="anchor" href="#acid-em-uma-transferencia" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">begin</span>;
+  <span class="hljs-keyword">update</span> conta <span class="hljs-keyword">set</span> saldo <span class="hljs-operator">=</span> saldo <span class="hljs-operator">-</span> <span class="hljs-number">100</span> <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;
+  <span class="hljs-keyword">update</span> conta <span class="hljs-keyword">set</span> saldo <span class="hljs-operator">=</span> saldo <span class="hljs-operator">+</span> <span class="hljs-number">100</span> <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">2</span>;
+<span class="hljs-keyword">commit</span>;        <span class="hljs-comment">-- ou rollback: ou os dois acontecem, ou nenhum (Atomicidade)</span></code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- savepoint: desfaz só uma parte</span>
+<span class="hljs-keyword">begin</span>;
+  <span class="hljs-keyword">insert into</span> pedido (cliente_id, status, total) <span class="hljs-keyword">values</span> (<span class="hljs-number">1</span>, <span class="hljs-string">&#x27;PENDENTE&#x27;</span>, <span class="hljs-number">50</span>);
+  <span class="hljs-keyword">savepoint</span> antes_do_item;
+  <span class="hljs-keyword">insert into</span> item_pedido <span class="hljs-keyword">values</span> (<span class="hljs-number">999</span>, <span class="hljs-number">1</span>, <span class="hljs-number">1</span>, <span class="hljs-number">50</span>);     <span class="hljs-comment">-- falha: pedido 999 não existe</span>
+  <span class="hljs-keyword">rollback</span> <span class="hljs-keyword">to</span> antes_do_item;                          <span class="hljs-comment">-- desfaz só o item</span>
+  <span class="hljs-keyword">insert into</span> item_pedido <span class="hljs-keyword">values</span> (currval(<span class="hljs-string">&#x27;pedido_id_seq&#x27;</span>), <span class="hljs-number">1</span>, <span class="hljs-number">1</span>, <span class="hljs-number">50</span>);
+<span class="hljs-keyword">commit</span>;</code></pre></div>
+<h3 id="os-niveis-de-isolamento-e-o-que-cada-um-permite">Os níveis de isolamento e o que cada um permite<a class="anchor" href="#os-niveis-de-isolamento-e-o-que-cada-um-permite" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Nível</th>
+<th>Leitura suja</th>
+<th>Leitura não repetível</th>
+<th>Fantasma</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>READ UNCOMMITTED</td>
+<td>Sim</td>
+<td>Sim</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td><strong>READ COMMITTED</strong> (padrão no PostgreSQL)</td>
+<td>Não</td>
+<td>Sim</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td>REPEATABLE READ</td>
+<td>Não</td>
+<td>Não</td>
+<td>Não (no PostgreSQL)</td>
+</tr>
+<tr>
+<td>SERIALIZABLE</td>
+<td>Não</td>
+<td>Não</td>
+<td>Não</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- sessão A</span>
+<span class="hljs-keyword">begin</span> isolation level repeatable read;
+<span class="hljs-keyword">select</span> saldo <span class="hljs-keyword">from</span> conta <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;      <span class="hljs-comment">-- 500</span>
+
+<span class="hljs-comment">-- sessão B</span>
+<span class="hljs-keyword">update</span> conta <span class="hljs-keyword">set</span> saldo <span class="hljs-operator">=</span> <span class="hljs-number">400</span> <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">1</span>; <span class="hljs-keyword">commit</span>;
+
+<span class="hljs-comment">-- sessão A (mesma transação)</span>
+<span class="hljs-keyword">select</span> saldo <span class="hljs-keyword">from</span> conta <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;      <span class="hljs-comment">-- ainda 500: a &quot;foto&quot; é do início da transação</span>
+<span class="hljs-keyword">commit</span>;</code></pre></div>
+<h3 id="a-condicao-de-corrida-classica-e-as-tres-solucoes">A condição de corrida clássica, e as três soluções<a class="anchor" href="#a-condicao-de-corrida-classica-e-as-tres-solucoes" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// PROBLEMA: duas requisições leem 10 em estoque e ambas gravam 9. Uma venda sumiu.</span>
+<span class="hljs-type">Produto</span> <span class="hljs-variable">p</span> <span class="hljs-operator">=</span> repo.findById(id).orElseThrow();
+p.setEstoque(p.getEstoque() - <span class="hljs-number">1</span>);
+repo.save(p);</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- 1) UPDATE atômico: o banco resolve, sem ler antes</span>
+<span class="hljs-keyword">update</span> produto <span class="hljs-keyword">set</span> estoque <span class="hljs-operator">=</span> estoque <span class="hljs-operator">-</span> <span class="hljs-number">1</span> <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> :id <span class="hljs-keyword">and</span> estoque <span class="hljs-operator">&gt;</span> <span class="hljs-number">0</span>;
+<span class="hljs-comment">-- se afetou 0 linhas, não havia estoque</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// 2) bloqueio pessimista: segura a linha até o fim da transação</span>
+<span class="hljs-meta">@Lock(LockModeType.PESSIMISTIC_WRITE)</span>
+<span class="hljs-meta">@Query(&quot;select p from Produto p where p.id = :id&quot;)</span>
+<span class="hljs-type">Optional</span>&lt;Produto&gt; <span class="hljs-title function_">buscarParaAtualizar</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;id&quot;)</span> Long id)</span>;</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// 3) bloqueio otimista: ninguém espera; quem chegar atrasado recebe erro e tenta de novo</span>
+<span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Produto</span> {
+    <span class="hljs-meta">@Id</span> Long id;
+    <span class="hljs-meta">@Version</span> Integer versao;      <span class="hljs-comment">// o Hibernate adiciona &quot;and versao = ?&quot; no UPDATE</span>
+    <span class="hljs-type">int</span> estoque;
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 3)</span>
+<span class="hljs-meta">@Transactional</span>
+<span class="hljs-type">void</span> <span class="hljs-title function_">baixar</span><span class="hljs-params">(Long id)</span> { <span class="hljs-comment">/* … */</span> }</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Abordagem</th>
+<th>Boa quando</th>
+<th>Custo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UPDATE</code> atômico</td>
+<td>A regra cabe em uma instrução</td>
+<td>Nenhum; é a primeira opção</td>
+</tr>
+<tr>
+<td>Pessimista</td>
+<td>Conflito <strong>frequente</strong>, operação curta</td>
+<td>Espera e risco de deadlock</td>
+</tr>
+<tr>
+<td>Otimista</td>
+<td>Conflito <strong>raro</strong></td>
+<td>Precisa tratar a falha e repetir</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="transactional-o-que-realmente-importa"><code>@Transactional</code>: o que realmente importa<a class="anchor" href="#transactional-o-que-realmente-importa" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span> {
+
+    <span class="hljs-meta">@Transactional</span>                                     <span class="hljs-comment">// abre, faz commit no fim, rollback em RuntimeException</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Pedido</span> <span class="hljs-title function_">criar</span><span class="hljs-params">(PedidoRequest req)</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@Transactional(readOnly = true)</span>                    <span class="hljs-comment">// otimiza: sem dirty checking, pode ir a réplica</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Pedido</span> <span class="hljs-title function_">porId</span><span class="hljs-params">(Long id)</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@Transactional(rollbackFor = Exception.class)</span>      <span class="hljs-comment">// também desfaz em exceção VERIFICADA</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">importar</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> IOException { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@Transactional(timeout = 5)</span>                        <span class="hljs-comment">// segundos</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">relatorioPesado</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@Transactional(isolation = Isolation.REPEATABLE_READ)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">conciliar</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* … */</span> }
+}</code></pre></div>
+<blockquote>
+<p>Por padrão o Spring faz rollback em <code>RuntimeException</code> e <code>Error</code>, <strong>mas não</strong> em exceções verificadas (<code>checked</code>). Se o seu código lança <code>IOException</code> e você espera rollback, declare <code>rollbackFor</code>.</p>
+</blockquote>
+<h3 id="propagacao">Propagação<a class="anchor" href="#propagacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Transactional(propagation = Propagation.REQUIRED)</span>       <span class="hljs-comment">// padrão: entra na transação existente</span>
+<span class="hljs-meta">@Transactional(propagation = Propagation.REQUIRES_NEW)</span>   <span class="hljs-comment">// suspende a atual e abre outra</span>
+<span class="hljs-meta">@Transactional(propagation = Propagation.NESTED)</span>         <span class="hljs-comment">// savepoint dentro da atual</span>
+<span class="hljs-meta">@Transactional(propagation = Propagation.SUPPORTS)</span>       <span class="hljs-comment">// usa se houver, senão roda sem</span>
+<span class="hljs-meta">@Transactional(propagation = Propagation.NOT_SUPPORTED)</span>  <span class="hljs-comment">// suspende a transação</span>
+<span class="hljs-meta">@Transactional(propagation = Propagation.MANDATORY)</span>      <span class="hljs-comment">// exige uma existente, senão erro</span>
+<span class="hljs-meta">@Transactional(propagation = Propagation.NEVER)</span>          <span class="hljs-comment">// erro se houver transação</span></code></pre></div>
+<p>Caso clássico de <code>REQUIRES_NEW</code>: gravar a auditoria <strong>mesmo quando</strong> a operação principal falha.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AuditoriaService</span> {
+    <span class="hljs-meta">@Transactional(propagation = Propagation.REQUIRES_NEW)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">registrar</span><span class="hljs-params">(String acao)</span> { repo.save(<span class="hljs-keyword">new</span> <span class="hljs-title class_">Auditoria</span>(acao)); }   <span class="hljs-comment">// commit independente</span>
+}</code></pre></div>
+<h3 id="erros-que-anulam-a-transacao">Erros que anulam a transação<a class="anchor" href="#erros-que-anulam-a-transacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Armadilhas</span> {
+
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">metodoPublico</span><span class="hljs-params">()</span> { metodoInterno(); }     <span class="hljs-comment">// 1) auto-invocação: o proxy não participa</span>
+
+    <span class="hljs-meta">@Transactional</span>                                       <span class="hljs-comment">// ignorado quando chamado de dentro da classe</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">metodoInterno</span><span class="hljs-params">()</span> { }
+
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-type">void</span> <span class="hljs-title function_">privado</span><span class="hljs-params">()</span> { }                           <span class="hljs-comment">// 2) private: o proxy CGLIB não intercepta</span>
+
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">engolindo</span><span class="hljs-params">()</span> {
+        <span class="hljs-keyword">try</span> { repo.save(x); } <span class="hljs-keyword">catch</span> (Exception e) { log.error(<span class="hljs-string">&quot;erro&quot;</span>, e); }   <span class="hljs-comment">// 3) sem relançar: commit!</span>
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// 4) transação aberta durante uma chamada HTTP lenta: segura conexão e lock</span>
+<span class="hljs-meta">@Transactional</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">ruim</span><span class="hljs-params">(Long id)</span> {
+    <span class="hljs-type">Pedido</span> <span class="hljs-variable">p</span> <span class="hljs-operator">=</span> repo.buscar(id);
+    gateway.cobrar(p);           <span class="hljs-comment">// 5 segundos de rede com a transação aberta</span>
+    p.pagar();
+}
+
+<span class="hljs-comment">// melhor: cobre FORA e grave depois, em transação curta</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">bom</span><span class="hljs-params">(Long id)</span> {
+    <span class="hljs-type">Pedido</span> <span class="hljs-variable">p</span> <span class="hljs-operator">=</span> service.buscar(id);
+    <span class="hljs-type">Recibo</span> <span class="hljs-variable">r</span> <span class="hljs-operator">=</span> gateway.cobrar(p);         <span class="hljs-comment">// sem transação</span>
+    service.registrarPagamento(id, r);    <span class="hljs-comment">// @Transactional curto</span>
+}</code></pre></div>
+<h3 id="deadlock-causa-e-prevencao">Deadlock: causa e prevenção<a class="anchor" href="#deadlock-causa-e-prevencao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- sessão A                        -- sessão B</span>
+<span class="hljs-keyword">begin</span>;                             <span class="hljs-keyword">begin</span>;
+<span class="hljs-keyword">update</span> conta <span class="hljs-keyword">set</span> … <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;   <span class="hljs-keyword">update</span> conta <span class="hljs-keyword">set</span> … <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">2</span>;
+<span class="hljs-keyword">update</span> conta <span class="hljs-keyword">set</span> … <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">2</span>;   <span class="hljs-keyword">update</span> conta <span class="hljs-keyword">set</span> … <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;   <span class="hljs-comment">-- deadlock</span></code></pre></div>
+<p>Prevenção: <strong>acesse os recursos sempre na mesma ordem</strong> (por exemplo, sempre do menor id para o maior), mantenha transações curtas e trate <code>DeadlockLoserDataAccessException</code> com nova tentativa.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">Long</span> <span class="hljs-variable">primeiro</span> <span class="hljs-operator">=</span> Math.min(origemId, destinoId);
+<span class="hljs-type">Long</span> <span class="hljs-variable">segundo</span>  <span class="hljs-operator">=</span> Math.max(origemId, destinoId);
+repo.bloquear(primeiro); repo.bloquear(segundo);</code></pre></div>
+<h3 id="controle-programatico-quando-a-anotacao-nao-cabe">Controle programático, quando a anotação não cabe<a class="anchor" href="#controle-programatico-quando-a-anotacao-nao-cabe" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ImportacaoService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> TransactionTemplate tx;
+    ImportacaoService(PlatformTransactionManager tm) { <span class="hljs-built_in">this</span>.tx = <span class="hljs-keyword">new</span> <span class="hljs-title class_">TransactionTemplate</span>(tm); }
+
+    <span class="hljs-type">void</span> <span class="hljs-title function_">importarEmLotes</span><span class="hljs-params">(List&lt;Registro&gt; registros)</span> {
+        <span class="hljs-keyword">for</span> (List&lt;Registro&gt; lote : Lists.partition(registros, <span class="hljs-number">500</span>)) {
+            tx.executeWithoutResult(status -&gt; {        <span class="hljs-comment">// uma transação por lote</span>
+                <span class="hljs-keyword">try</span> { repo.saveAll(lote); }
+                <span class="hljs-keyword">catch</span> (Exception e) { status.setRollbackOnly(); <span class="hljs-keyword">throw</span> e; }
+            });
+        }
+    }
+}</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -229,7 +432,7 @@ T1: grava estoque = 0      T2: grava estoque = 0     → vendeu 2, tinha 1!</cod
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/05-indices-e-otimizacao-de-consultas.html"><span>Anterior</span><strong>5. Índices e otimização de consultas</strong></a><a class="next" href="../fase-5/07-postgresql.html"><span>Próxima</span><strong>7. PostgreSQL</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-exemplo-que-justifica-tudo">O exemplo que justifica tudo</a></li><li class="l2"><a href="#acid-as-quatro-garantias">ACID: as quatro garantias</a></li><li class="l2"><a href="#isolamento-o-assunto-delicado">Isolamento: o assunto delicado</a></li><li class="l2"><a href="#concorrencia-no-mundo-real-perda-de-atualizacao">Concorrência no mundo real: perda de atualização</a></li><li class="l2"><a href="#deadlock">Deadlock</a></li><li class="l2"><a href="#boas-praticas-de-transacoes">Boas práticas de transações</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-exemplo-que-justifica-tudo">O exemplo que justifica tudo</a></li><li class="l2"><a href="#acid-as-quatro-garantias">ACID: as quatro garantias</a></li><li class="l2"><a href="#isolamento-o-assunto-delicado">Isolamento: o assunto delicado</a></li><li class="l2"><a href="#concorrencia-no-mundo-real-perda-de-atualizacao">Concorrência no mundo real: perda de atualização</a></li><li class="l2"><a href="#deadlock">Deadlock</a></li><li class="l2"><a href="#boas-praticas-de-transacoes">Boas práticas de transações</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#acid-em-uma-transferencia">ACID em uma transferência</a></li><li class="l3"><a href="#os-niveis-de-isolamento-e-o-que-cada-um-permite">Os níveis de isolamento e o que cada um permite</a></li><li class="l3"><a href="#a-condicao-de-corrida-classica-e-as-tres-solucoes">A condição de corrida clássica, e as três soluções</a></li><li class="l3"><a href="#transactional-o-que-realmente-importa">@Transactional: o que realmente importa</a></li><li class="l3"><a href="#propagacao">Propagação</a></li><li class="l3"><a href="#erros-que-anulam-a-transacao">Erros que anulam a transação</a></li><li class="l3"><a href="#deadlock-causa-e-prevencao">Deadlock: causa e prevenção</a></li><li class="l3"><a href="#controle-programatico-quando-a-anotacao-nao-cabe">Controle programático, quando a anotação não cabe</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

@@ -231,6 +231,165 @@
 <li>OSIV desligado.</li>
 <li>Para relatórios pesados, SQL nativo ou <code>JdbcClient</code>.</li>
 </ul>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="os-quatro-estados-de-uma-entidade">Os quatro estados de uma entidade<a class="anchor" href="#os-quatro-estados-de-uma-entidade" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">Produto</span> <span class="hljs-variable">p</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Produto</span>(<span class="hljs-string">&quot;SKU-1&quot;</span>, <span class="hljs-string">&quot;Caneca&quot;</span>, <span class="hljs-keyword">new</span> <span class="hljs-title class_">BigDecimal</span>(<span class="hljs-string">&quot;19.90&quot;</span>), categoria);  <span class="hljs-comment">// TRANSIENT</span>
+em.persist(p);                                   <span class="hljs-comment">// MANAGED: na persistence context</span>
+em.detach(p);                                    <span class="hljs-comment">// DETACHED: fora do contexto; mudanças não são salvas</span>
+<span class="hljs-type">Produto</span> <span class="hljs-variable">q</span> <span class="hljs-operator">=</span> em.merge(p);                         <span class="hljs-comment">// volta a ser gerenciada (q é gerenciada, p não!)</span>
+em.remove(q);                                    <span class="hljs-comment">// REMOVED: será apagada no flush</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Transactional</span>
+<span class="hljs-type">void</span> <span class="hljs-title function_">aumentarPreco</span><span class="hljs-params">(Long id)</span> {
+    <span class="hljs-type">Produto</span> <span class="hljs-variable">p</span> <span class="hljs-operator">=</span> repo.findById(id).orElseThrow();
+    p.setPreco(p.getPreco().multiply(<span class="hljs-keyword">new</span> <span class="hljs-title class_">BigDecimal</span>(<span class="hljs-string">&quot;1.10&quot;</span>)));
+    <span class="hljs-comment">// não existe repo.save(): o DIRTY CHECKING detecta a mudança e emite o UPDATE no commit</span>
+}</code></pre></div>
+<h3 id="ver-o-sql-que-o-hibernate-gera">Ver o SQL que o Hibernate gera<a class="anchor" href="#ver-o-sql-que-o-hibernate-gera" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">jpa:</span>
+    <span class="hljs-attr">properties:</span>
+      <span class="hljs-attr">hibernate:</span>
+        <span class="hljs-attr">format_sql:</span> <span class="hljs-literal">true</span>
+        <span class="hljs-attr">highlight_sql:</span> <span class="hljs-literal">true</span>
+<span class="hljs-attr">logging:</span>
+  <span class="hljs-attr">level:</span>
+    <span class="hljs-attr">org.hibernate.SQL:</span> <span class="hljs-string">DEBUG</span>
+    <span class="hljs-attr">org.hibernate.orm.jdbc.bind:</span> <span class="hljs-string">TRACE</span>      <span class="hljs-comment"># valores dos parâmetros (nome varia por versão: confira)</span>
+    <span class="hljs-attr">org.hibernate.stat:</span> <span class="hljs-string">DEBUG</span></code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring.jpa.properties.hibernate.generate_statistics:</span> <span class="hljs-literal">true</span></code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Session Metrics { 3 JDBC statements, 1 L2C hit, 0 L2C miss, 12 entities loaded }</code></pre></div>
+<p>Ferramentas como <strong>datasource-proxy</strong> ou <strong>p6spy</strong> mostram o SQL com os parâmetros já substituídos e contam consultas por requisição — excelente para flagrar N+1 em teste.</p>
+<h3 id="o-problema-n-1-visto-no-log">O problema N+1, visto no log<a class="anchor" href="#o-problema-n-1-visto-no-log" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">List</span>&lt;Pedido&gt; <span class="hljs-variable">pedidos</span> <span class="hljs-operator">=</span> repo.findAll();                    <span class="hljs-comment">// 1 consulta</span>
+pedidos.forEach(p -&gt; System.out.println(p.getCliente().getNome()));   <span class="hljs-comment">// + N consultas</span></code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">select * from pedido
+select * from cliente where id = 1
+select * from cliente where id = 2
+select * from cliente where id = 3     ← uma por pedido</code></pre></div>
+<p>Quatro soluções, da mais simples à mais específica:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// 1) join fetch</span>
+<span class="hljs-meta">@Query(&quot;select p from Pedido p join fetch p.cliente&quot;)</span>
+<span class="hljs-type">List</span>&lt;Pedido&gt; <span class="hljs-title function_">todosComCliente</span><span class="hljs-params">()</span>;
+
+<span class="hljs-comment">// 2) EntityGraph (declarativo)</span>
+<span class="hljs-meta">@EntityGraph(attributePaths = {&quot;cliente&quot;, &quot;itens&quot;})</span>
+<span class="hljs-type">List</span>&lt;Pedido&gt; <span class="hljs-title function_">findAll</span><span class="hljs-params">()</span>;
+
+<span class="hljs-comment">// 3) projeção: traga só o que precisa (nem carrega entidade)</span>
+<span class="hljs-meta">@Query(&quot;select new br.com.loja.dto.PedidoResumo(p.id, c.nome, p.total) from Pedido p join p.cliente c&quot;)</span>
+<span class="hljs-type">List</span>&lt;PedidoResumo&gt; <span class="hljs-title function_">resumo</span><span class="hljs-params">()</span>;
+
+<span class="hljs-comment">// 4) batch fetch: o Hibernate agrupa as N consultas em poucas (in (?, ?, ?…))</span></code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring.jpa.properties.hibernate.default_batch_fetch_size:</span> <span class="hljs-number">32</span></code></pre></div>
+<blockquote>
+<p><code>join fetch</code> com <strong>duas coleções</strong> ao mesmo tempo gera produto cartesiano. Faça uma coleção por consulta, ou use <code>default_batch_fetch_size</code>.</p>
+</blockquote>
+<h3 id="paginacao-com-join-fetch-de-colecao">Paginação com <code>join fetch</code> de coleção<a class="anchor" href="#paginacao-com-join-fetch-de-colecao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// PROBLEMA: &quot;firstResult/maxResults specified with collection fetch; applying in memory&quot;</span>
+<span class="hljs-meta">@Query(&quot;select p from Pedido p join fetch p.itens&quot;)</span>
+<span class="hljs-type">Page</span>&lt;Pedido&gt; <span class="hljs-title function_">ruim</span><span class="hljs-params">(Pageable pageable)</span>;          <span class="hljs-comment">// traz TUDO para a memória e pagina lá</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// SOLUÇÃO em dois passos</span>
+<span class="hljs-meta">@Query(&quot;select p.id from Pedido p where p.status = :s&quot;)</span>
+<span class="hljs-type">Page</span>&lt;Long&gt; <span class="hljs-title function_">idsPaginados</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;s&quot;)</span> StatusPedido status, Pageable pageable)</span>;
+
+<span class="hljs-meta">@Query(&quot;select distinct p from Pedido p join fetch p.itens where p.id in :ids&quot;)</span>
+<span class="hljs-type">List</span>&lt;Pedido&gt; <span class="hljs-title function_">comItens</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;ids&quot;)</span> List&lt;Long&gt; ids)</span>;</code></pre></div>
+<h3 id="ddl-auto-o-que-usar-em-cada-ambiente"><code>ddl-auto</code>: o que usar em cada ambiente<a class="anchor" href="#ddl-auto-o-que-usar-em-cada-ambiente" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Valor</th>
+<th>Efeito</th>
+<th>Onde</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>none</code></td>
+<td>Não mexe no esquema</td>
+<td><strong>Produção</strong> (com Flyway)</td>
+</tr>
+<tr>
+<td><code>validate</code></td>
+<td>Confere se o esquema bate com as entidades</td>
+<td><strong>Produção e homologação</strong></td>
+</tr>
+<tr>
+<td><code>update</code></td>
+<td>Tenta alterar o esquema</td>
+<td>Protótipo local, nunca em produção</td>
+</tr>
+<tr>
+<td><code>create</code> / <code>create-drop</code></td>
+<td>Recria do zero</td>
+<td>Testes</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">jpa:</span>
+    <span class="hljs-attr">hibernate.ddl-auto:</span> <span class="hljs-string">validate</span>      <span class="hljs-comment"># Flyway (tópico 13) é quem cria e altera</span>
+    <span class="hljs-attr">open-in-view:</span> <span class="hljs-literal">false</span>               <span class="hljs-comment"># DESLIGUE: evita consultas durante a serialização</span></code></pre></div>
+<p><code>open-in-view</code> ligado (padrão histórico do Boot) mantém a sessão aberta até a resposta ser escrita. Isso esconde N+1 e segura a conexão do pool por mais tempo.</p>
+<h3 id="bloqueio-otimista-com-version">Bloqueio otimista com <code>@Version</code><a class="anchor" href="#bloqueio-otimista-com-version" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Produto</span> {
+    <span class="hljs-meta">@Id</span> <span class="hljs-meta">@GeneratedValue</span> <span class="hljs-keyword">private</span> Long id;
+    <span class="hljs-meta">@Version</span> <span class="hljs-keyword">private</span> Integer versao;
+    <span class="hljs-keyword">private</span> <span class="hljs-type">int</span> estoque;
+}</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- o Hibernate emite:</span>
+<span class="hljs-keyword">update</span> produto <span class="hljs-keyword">set</span> estoque <span class="hljs-operator">=</span> ?, versao <span class="hljs-operator">=</span> <span class="hljs-number">4</span> <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> ? <span class="hljs-keyword">and</span> versao <span class="hljs-operator">=</span> <span class="hljs-number">3</span>;
+<span class="hljs-comment">-- 0 linhas afetadas → OptimisticLockException</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Transactional</span>
+<span class="hljs-type">void</span> <span class="hljs-title function_">baixarEstoque</span><span class="hljs-params">(Long id, <span class="hljs-type">int</span> qtd)</span> {
+    <span class="hljs-keyword">try</span> {
+        <span class="hljs-type">Produto</span> <span class="hljs-variable">p</span> <span class="hljs-operator">=</span> repo.findById(id).orElseThrow();
+        p.baixar(qtd);
+    } <span class="hljs-keyword">catch</span> (OptimisticLockingFailureException e) {
+        <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ConflitoDeConcorrencia</span>(<span class="hljs-string">&quot;o produto foi alterado por outra operação; tente de novo&quot;</span>);
+    }
+}</code></pre></div>
+<h3 id="carga-e-escrita-em-lote">Carga e escrita em lote<a class="anchor" href="#carga-e-escrita-em-lote" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">jpa:</span>
+    <span class="hljs-attr">properties:</span>
+      <span class="hljs-attr">hibernate:</span>
+        <span class="hljs-attr">jdbc.batch_size:</span> <span class="hljs-number">50</span>
+        <span class="hljs-attr">order_inserts:</span> <span class="hljs-literal">true</span>
+        <span class="hljs-attr">order_updates:</span> <span class="hljs-literal">true</span>
+        <span class="hljs-attr">batch_versioned_data:</span> <span class="hljs-literal">true</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Transactional</span>
+<span class="hljs-type">void</span> <span class="hljs-title function_">importar</span><span class="hljs-params">(List&lt;Produto&gt; produtos)</span> {
+    <span class="hljs-keyword">for</span> (<span class="hljs-type">int</span> <span class="hljs-variable">i</span> <span class="hljs-operator">=</span> <span class="hljs-number">0</span>; i &lt; produtos.size(); i++) {
+        em.persist(produtos.get(i));
+        <span class="hljs-keyword">if</span> (i % <span class="hljs-number">50</span> == <span class="hljs-number">0</span>) { em.flush(); em.clear(); }    <span class="hljs-comment">// sem isso, a memória cresce sem parar</span>
+    }
+}</code></pre></div>
+<p>Lembre: com <code>GenerationType.IDENTITY</code> o Hibernate <strong>não consegue</strong> agrupar inserts, porque precisa do id de cada linha imediatamente. Use <code>SEQUENCE</code> com <code>allocationSize</code>.</p>
+<h3 id="soft-delete-e-filtros">Soft delete e filtros<a class="anchor" href="#soft-delete-e-filtros" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@SQLDelete(sql = &quot;update produto set excluido_em = now() where id = ?&quot;)</span>
+<span class="hljs-meta">@SQLRestriction(&quot;excluido_em is null&quot;)</span>              <span class="hljs-comment">// nas versões anteriores: @Where(clause = …)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Produto</span> {
+    <span class="hljs-keyword">private</span> Instant excluidoEm;
+}</code></pre></div>
+<blockquote>
+<p>A anotação de filtro mudou de nome entre versões do Hibernate (<code>@Where</code> → <code>@SQLRestriction</code>). Confira a da sua versão.</p>
+</blockquote>
+<h3 id="cache-de-segundo-nivel-quando-vale">Cache de segundo nível (quando vale)<a class="anchor" href="#cache-de-segundo-nivel-quando-vale" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">jpa:</span>
+    <span class="hljs-attr">properties:</span>
+      <span class="hljs-attr">hibernate:</span>
+        <span class="hljs-attr">cache.use_second_level_cache:</span> <span class="hljs-literal">true</span>
+        <span class="hljs-attr">cache.region.factory_class:</span> <span class="hljs-string">org.hibernate.cache.jcache.JCacheRegionFactory</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@Cacheable</span>
+<span class="hljs-meta">@org</span>.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Categoria</span> { }          <span class="hljs-comment">// dados de referência, que mudam pouco e são lidos muito</span></code></pre></div>
+<p>Vale para tabelas de referência (categoria, estado, configuração). <strong>Não</strong> vale para dados que mudam a todo momento: a invalidação vira o problema.</p>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -259,7 +418,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/09-jpa.html"><span>Anterior</span><strong>9. JPA</strong></a><a class="next" href="../fase-5/11-spring-data-jpa.html"><span>Próxima</span><strong>11. Spring Data JPA</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#ver-o-que-o-hibernate-faz">Ver o que o Hibernate faz</a></li><li class="l2"><a href="#o-persistence-context-o-conceito-central">O Persistence Context: o conceito central</a></li><li class="l2"><a href="#ciclo-de-vida-de-uma-entidade">Ciclo de vida de uma entidade</a></li><li class="l2"><a href="#flush-quando-o-sql-e-realmente-enviado">Flush: quando o SQL é realmente enviado</a></li><li class="l2"><a href="#lazy-loading-e-o-problema-do-n-1">Lazy loading e o problema do N+1</a></li><li class="l2"><a href="#solucoes-para-n-1-e-carregamento">Soluções para N+1 e carregamento</a></li><li class="l2"><a href="#open-session-in-view-osiv">Open Session In View (OSIV)</a></li><li class="l2"><a href="#cache">Cache</a></li><li class="l2"><a href="#operacoes-em-lote">Operações em lote</a></li><li class="l2"><a href="#geracao-de-esquema-ddl-auto">Geração de esquema: ddl-auto</a></li><li class="l2"><a href="#concorrencia-version-na-pratica">Concorrência: @Version na prática</a></li><li class="l2"><a href="#boas-praticas-de-desempenho">Boas práticas de desempenho</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#ver-o-que-o-hibernate-faz">Ver o que o Hibernate faz</a></li><li class="l2"><a href="#o-persistence-context-o-conceito-central">O Persistence Context: o conceito central</a></li><li class="l2"><a href="#ciclo-de-vida-de-uma-entidade">Ciclo de vida de uma entidade</a></li><li class="l2"><a href="#flush-quando-o-sql-e-realmente-enviado">Flush: quando o SQL é realmente enviado</a></li><li class="l2"><a href="#lazy-loading-e-o-problema-do-n-1">Lazy loading e o problema do N+1</a></li><li class="l2"><a href="#solucoes-para-n-1-e-carregamento">Soluções para N+1 e carregamento</a></li><li class="l2"><a href="#open-session-in-view-osiv">Open Session In View (OSIV)</a></li><li class="l2"><a href="#cache">Cache</a></li><li class="l2"><a href="#operacoes-em-lote">Operações em lote</a></li><li class="l2"><a href="#geracao-de-esquema-ddl-auto">Geração de esquema: ddl-auto</a></li><li class="l2"><a href="#concorrencia-version-na-pratica">Concorrência: @Version na prática</a></li><li class="l2"><a href="#boas-praticas-de-desempenho">Boas práticas de desempenho</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#os-quatro-estados-de-uma-entidade">Os quatro estados de uma entidade</a></li><li class="l3"><a href="#ver-o-sql-que-o-hibernate-gera">Ver o SQL que o Hibernate gera</a></li><li class="l3"><a href="#o-problema-n-1-visto-no-log">O problema N+1, visto no log</a></li><li class="l3"><a href="#paginacao-com-join-fetch-de-colecao">Paginação com join fetch de coleção</a></li><li class="l3"><a href="#ddl-auto-o-que-usar-em-cada-ambiente">ddl-auto: o que usar em cada ambiente</a></li><li class="l3"><a href="#bloqueio-otimista-com-version">Bloqueio otimista com @Version</a></li><li class="l3"><a href="#carga-e-escrita-em-lote">Carga e escrita em lote</a></li><li class="l3"><a href="#soft-delete-e-filtros">Soft delete e filtros</a></li><li class="l3"><a href="#cache-de-segundo-nivel-quando-vale">Cache de segundo nível (quando vale)</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

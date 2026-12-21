@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 6</a><i>/</i><span>RBAC</span></nav><p class="eyebrow">Fase 6 · Tópico 7 de 11</p><h1>RBAC: controle de acesso por papéis</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#conceitos">Conceitos</a></li><li><a href="#role-vs-authority-a-pegadinha">ROLE_ vs authority: a pegadinha</a></li><li><a href="#modelagem-no-banco">Modelagem no banco</a></li><li><a href="#hierarquia-de-papeis">Hierarquia de papéis</a></li><li><a href="#regras-por-rota-e-metodo-http">Regras por rota e método HTTP</a></li><li><a href="#limites-do-rbac">Limites do RBAC</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#conceitos">Conceitos</a></li><li><a href="#role-vs-authority-a-pegadinha">ROLE_ vs authority: a pegadinha</a></li><li><a href="#modelagem-no-banco">Modelagem no banco</a></li><li><a href="#hierarquia-de-papeis">Hierarquia de papéis</a></li><li><a href="#regras-por-rota-e-metodo-http">Regras por rota e método HTTP</a></li><li><a href="#limites-do-rbac">Limites do RBAC</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p><strong>RBAC</strong> (<em>Role-Based Access Control</em>) organiza permissões em <strong>papéis</strong>: em vez de dar permissões usuário por usuário, você atribui <strong>papéis</strong> e cada papel carrega suas permissões.</p>
 <h2 id="conceitos">Conceitos<a class="anchor" href="#conceitos" aria-label="Link para esta seção">#</a></h2>
 <div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Usuário ──(tem)──► Papel ──(concede)──► Permissão
@@ -151,6 +151,209 @@
 <li>&quot;Só em <strong>horário comercial</strong>&quot; ou &quot;só de dentro da rede da empresa&quot; (contexto).</li>
 </ul>
 <p>Para isso existem o <strong>controle por posse</strong> e o <strong>ABAC</strong> (<em>Attribute-Based Access Control</em>), no próximo tópico.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="migration-do-modelo-de-papeis-e-permissoes">Migration do modelo de papéis e permissões<a class="anchor" href="#migration-do-modelo-de-papeis-e-permissoes" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- V20__rbac.sql</span>
+<span class="hljs-keyword">create table</span> papel (
+  id   <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  nome <span class="hljs-type">varchar</span>(<span class="hljs-number">40</span>) <span class="hljs-keyword">not null</span>,
+  descricao <span class="hljs-type">varchar</span>(<span class="hljs-number">160</span>),
+  <span class="hljs-keyword">constraint</span> uk_papel_nome <span class="hljs-keyword">unique</span> (nome)
+);
+
+<span class="hljs-keyword">create table</span> permissao (
+  id   <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  nome <span class="hljs-type">varchar</span>(<span class="hljs-number">60</span>) <span class="hljs-keyword">not null</span>,                       <span class="hljs-comment">-- recurso:acao</span>
+  <span class="hljs-keyword">constraint</span> uk_permissao_nome <span class="hljs-keyword">unique</span> (nome)
+);
+
+<span class="hljs-keyword">create table</span> papel_permissao (
+  papel_id     <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> papel(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+  permissao_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> permissao(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+  <span class="hljs-keyword">primary key</span> (papel_id, permissao_id)
+);
+
+<span class="hljs-keyword">create table</span> usuario_papel (
+  usuario_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> usuario(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+  papel_id   <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> papel(id),
+  <span class="hljs-keyword">primary key</span> (usuario_id, papel_id)
+);
+
+<span class="hljs-keyword">insert into</span> papel (nome, descricao) <span class="hljs-keyword">values</span>
+  (<span class="hljs-string">&#x27;ADMIN&#x27;</span>,<span class="hljs-string">&#x27;Acesso total&#x27;</span>), (<span class="hljs-string">&#x27;GERENTE&#x27;</span>,<span class="hljs-string">&#x27;Gestão de pedidos&#x27;</span>), (<span class="hljs-string">&#x27;USER&#x27;</span>,<span class="hljs-string">&#x27;Cliente&#x27;</span>);
+
+<span class="hljs-keyword">insert into</span> permissao (nome) <span class="hljs-keyword">values</span>
+  (<span class="hljs-string">&#x27;pedido:ler&#x27;</span>), (<span class="hljs-string">&#x27;pedido:criar&#x27;</span>), (<span class="hljs-string">&#x27;pedido:cancelar&#x27;</span>),
+  (<span class="hljs-string">&#x27;produto:ler&#x27;</span>), (<span class="hljs-string">&#x27;produto:escrever&#x27;</span>),
+  (<span class="hljs-string">&#x27;usuario:ler&#x27;</span>), (<span class="hljs-string">&#x27;usuario:escrever&#x27;</span>), (<span class="hljs-string">&#x27;relatorio:ver&#x27;</span>);
+
+<span class="hljs-keyword">insert into</span> papel_permissao (papel_id, permissao_id)
+<span class="hljs-keyword">select</span> p.id, pe.id <span class="hljs-keyword">from</span> papel p, permissao pe <span class="hljs-keyword">where</span> p.nome <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;ADMIN&#x27;</span>;
+
+<span class="hljs-keyword">insert into</span> papel_permissao (papel_id, permissao_id)
+<span class="hljs-keyword">select</span> p.id, pe.id <span class="hljs-keyword">from</span> papel p <span class="hljs-keyword">join</span> permissao pe <span class="hljs-keyword">on</span> pe.nome <span class="hljs-keyword">in</span>
+  (<span class="hljs-string">&#x27;pedido:ler&#x27;</span>,<span class="hljs-string">&#x27;pedido:criar&#x27;</span>,<span class="hljs-string">&#x27;pedido:cancelar&#x27;</span>,<span class="hljs-string">&#x27;produto:ler&#x27;</span>,<span class="hljs-string">&#x27;relatorio:ver&#x27;</span>)
+<span class="hljs-keyword">where</span> p.nome <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;GERENTE&#x27;</span>;
+
+<span class="hljs-keyword">insert into</span> papel_permissao (papel_id, permissao_id)
+<span class="hljs-keyword">select</span> p.id, pe.id <span class="hljs-keyword">from</span> papel p <span class="hljs-keyword">join</span> permissao pe <span class="hljs-keyword">on</span> pe.nome <span class="hljs-keyword">in</span> (<span class="hljs-string">&#x27;pedido:ler&#x27;</span>,<span class="hljs-string">&#x27;pedido:criar&#x27;</span>,<span class="hljs-string">&#x27;produto:ler&#x27;</span>)
+<span class="hljs-keyword">where</span> p.nome <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;USER&#x27;</span>;</code></pre></div>
+<h3 id="matriz-de-permissoes-documente-a-sua">Matriz de permissões (documente a sua)<a class="anchor" href="#matriz-de-permissoes-documente-a-sua" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Operação</th>
+<th>USER</th>
+<th>GERENTE</th>
+<th>ADMIN</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ver o próprio pedido</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Ver pedido de qualquer um</td>
+<td>✗</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Criar pedido</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Cancelar pedido</td>
+<td>Só o próprio, em 24 h</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Cadastrar produto</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Ver relatórios</td>
+<td>✗</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Gerenciar usuários</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓</td>
+</tr>
+</tbody>
+</table></div>
+<p>Essa tabela é o que você traduz em código — e o que o revisor confere.</p>
+<h3 id="papeis-no-token-e-no-authorizehttprequests">Papéis no token e no <code>authorizeHttpRequests</code><a class="anchor" href="#papeis-no-token-e-no-authorizehttprequests" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">JwtAuthenticationConverter</span> <span class="hljs-title function_">conversor</span><span class="hljs-params">()</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">authorities</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">JwtGrantedAuthoritiesConverter</span>();
+    authorities.setAuthoritiesClaimName(<span class="hljs-string">&quot;roles&quot;</span>);
+    authorities.setAuthorityPrefix(<span class="hljs-string">&quot;ROLE_&quot;</span>);
+
+    <span class="hljs-type">var</span> <span class="hljs-variable">conversor</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">JwtAuthenticationConverter</span>();
+    conversor.setJwtGrantedAuthoritiesConverter(jwt -&gt; {
+        <span class="hljs-type">var</span> <span class="hljs-variable">lista</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;GrantedAuthority&gt;(authorities.convert(jwt));
+        <span class="hljs-type">List</span>&lt;String&gt; <span class="hljs-variable">perms</span> <span class="hljs-operator">=</span> jwt.getClaimAsStringList(<span class="hljs-string">&quot;perms&quot;</span>);
+        <span class="hljs-keyword">if</span> (perms != <span class="hljs-literal">null</span>) perms.forEach(p -&gt; lista.add(<span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleGrantedAuthority</span>(p)));
+        <span class="hljs-keyword">return</span> lista;                                   <span class="hljs-comment">// ROLE_* e permissões finas juntas</span>
+    });
+    <span class="hljs-keyword">return</span> conversor;
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">http.authorizeHttpRequests(a -&gt; a
+    .requestMatchers(<span class="hljs-string">&quot;/api/auth/**&quot;</span>).permitAll()
+    .requestMatchers(HttpMethod.GET,    <span class="hljs-string">&quot;/api/produtos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;produto:ler&quot;</span>)
+    .requestMatchers(HttpMethod.POST,   <span class="hljs-string">&quot;/api/produtos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;produto:escrever&quot;</span>)
+    .requestMatchers(HttpMethod.PUT,    <span class="hljs-string">&quot;/api/produtos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;produto:escrever&quot;</span>)
+    .requestMatchers(HttpMethod.DELETE, <span class="hljs-string">&quot;/api/produtos/**&quot;</span>).hasRole(<span class="hljs-string">&quot;ADMIN&quot;</span>)
+    .requestMatchers(<span class="hljs-string">&quot;/api/relatorios/**&quot;</span>).hasAnyRole(<span class="hljs-string">&quot;GERENTE&quot;</span>, <span class="hljs-string">&quot;ADMIN&quot;</span>)
+    .requestMatchers(<span class="hljs-string">&quot;/api/admin/**&quot;</span>).hasRole(<span class="hljs-string">&quot;ADMIN&quot;</span>)
+    .anyRequest().authenticated());</code></pre></div>
+<blockquote>
+<p>O token tem tamanho: colocar <strong>200 permissões</strong> em cada requisição é caro. Um meio-termo comum é levar só os papéis no token e resolver as permissões no servidor, com cache (Fase 5, tópico 15).</p>
+</blockquote>
+<h3 id="hierarquia-de-papeis-2">Hierarquia de papéis<a class="anchor" href="#hierarquia-de-papeis-2" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-keyword">static</span> <span class="hljs-type">RoleHierarchy</span> <span class="hljs-title function_">roleHierarchy</span><span class="hljs-params">()</span> {
+    <span class="hljs-keyword">return</span> RoleHierarchyImpl.fromHierarchy(<span class="hljs-string">&quot;&quot;&quot;
+        ROLE_ADMIN &gt; ROLE_GERENTE
+        ROLE_GERENTE &gt; ROLE_USER
+        &quot;&quot;&quot;</span>);
+}
+
+<span class="hljs-meta">@Bean</span>
+<span class="hljs-keyword">static</span> <span class="hljs-type">MethodSecurityExpressionHandler</span> <span class="hljs-title function_">methodSecurityExpressionHandler</span><span class="hljs-params">(RoleHierarchy hierarquia)</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">handler</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">DefaultMethodSecurityExpressionHandler</span>();
+    handler.setRoleHierarchy(hierarquia);              <span class="hljs-comment">// faz @PreAuthorize respeitar a hierarquia</span>
+    <span class="hljs-keyword">return</span> handler;
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">adminHerdaPermissoesDeUser</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+    mvc.perform(get(<span class="hljs-string">&quot;/api/pedidos&quot;</span>).with(jwt().authorities(<span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleGrantedAuthority</span>(<span class="hljs-string">&quot;ROLE_ADMIN&quot;</span>))))
+       .andExpect(status().isOk());      <span class="hljs-comment">// mesmo que a rota exija ROLE_USER</span>
+}</code></pre></div>
+<h3 id="administracao-de-papeis-so-para-admin-e-auditada">Administração de papéis (só para admin, e auditada)<a class="anchor" href="#administracao-de-papeis-so-para-admin-e-auditada" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@RestController</span>
+<span class="hljs-meta">@RequestMapping(&quot;/api/admin/usuarios&quot;)</span>
+<span class="hljs-meta">@PreAuthorize(&quot;hasRole(&#x27;ADMIN&#x27;)&quot;)</span>                      <span class="hljs-comment">// vale para todos os métodos da classe</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AdminUsuarioController</span> {
+
+    <span class="hljs-meta">@GetMapping</span>
+    <span class="hljs-type">Page</span>&lt;UsuarioResumo&gt; <span class="hljs-title function_">listar</span><span class="hljs-params">(<span class="hljs-meta">@PageableDefault</span> Pageable p)</span> { <span class="hljs-keyword">return</span> service.listar(p); }
+
+    <span class="hljs-meta">@PatchMapping(&quot;/{id}/papeis&quot;)</span>
+    <span class="hljs-type">UsuarioResumo</span> <span class="hljs-title function_">definirPapeis</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id, <span class="hljs-meta">@Valid</span> <span class="hljs-meta">@RequestBody</span> PapeisRequest req,
+                                <span class="hljs-meta">@AuthenticationPrincipal</span> UsuarioAutenticado quemFez)</span> {
+        <span class="hljs-keyword">return</span> service.definirPapeis(id, req.papeis(), quemFez.getId());
+    }
+
+    <span class="hljs-meta">@PatchMapping(&quot;/{id}/ativo&quot;)</span>
+    <span class="hljs-type">UsuarioResumo</span> <span class="hljs-title function_">ativar</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id, <span class="hljs-meta">@RequestBody</span> AtivoRequest req)</span> {
+        <span class="hljs-keyword">return</span> service.definirAtivo(id, req.ativo());
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Transactional</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">UsuarioResumo</span> <span class="hljs-title function_">definirPapeis</span><span class="hljs-params">(Long alvoId, Set&lt;String&gt; nomes, Long autorId)</span> {
+    <span class="hljs-keyword">if</span> (alvoId.equals(autorId) &amp;&amp; !nomes.contains(<span class="hljs-string">&quot;ADMIN&quot;</span>)) {
+        <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">RegraDeNegocio</span>(<span class="hljs-string">&quot;Você não pode remover o próprio papel de administrador&quot;</span>);
+    }
+    <span class="hljs-type">Usuario</span> <span class="hljs-variable">alvo</span> <span class="hljs-operator">=</span> repo.findById(alvoId).orElseThrow();
+    <span class="hljs-type">Set</span>&lt;Papel&gt; <span class="hljs-variable">novos</span> <span class="hljs-operator">=</span> papeis.findByNomeIn(nomes);
+    <span class="hljs-keyword">if</span> (novos.size() != nomes.size()) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">RegraDeNegocio</span>(<span class="hljs-string">&quot;Papel inexistente&quot;</span>);
+
+    auditoria.registrar(<span class="hljs-string">&quot;PAPEIS_ALTERADOS&quot;</span>, autorId,
+        Map.of(<span class="hljs-string">&quot;alvo&quot;</span>, alvoId, <span class="hljs-string">&quot;de&quot;</span>, alvo.nomesDosPapeis(), <span class="hljs-string">&quot;para&quot;</span>, nomes));
+
+    alvo.definirPapeis(novos);
+    alvo.incrementarTokenVersion();          <span class="hljs-comment">// o token antigo ainda carrega os papéis antigos!</span>
+    <span class="hljs-keyword">return</span> UsuarioResumo.de(alvo);
+}</code></pre></div>
+<h3 id="rbac-abac">RBAC × ABAC<a class="anchor" href="#rbac-abac" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// RBAC: depende do papel</span>
+<span class="hljs-meta">@PreAuthorize(&quot;hasRole(&#x27;GERENTE&#x27;)&quot;)</span>
+<span class="hljs-type">void</span> <span class="hljs-title function_">aprovar</span><span class="hljs-params">(Long pedidoId)</span> { }
+
+<span class="hljs-comment">// ABAC: depende de atributos (valor, horário, departamento, dono)</span>
+<span class="hljs-meta">@PreAuthorize(&quot;&quot;&quot;
+    hasRole(&#x27;GERENTE&#x27;)
+    and #valor &lt;= @limites.deAprovacaoPara(authentication.name)
+    and @calendario.emHorarioComercial()
+    &quot;&quot;&quot;)</span>
+<span class="hljs-type">void</span> <span class="hljs-title function_">aprovarComLimite</span><span class="hljs-params">(Long pedidoId, BigDecimal valor)</span> { }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component(&quot;limites&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">LimitesDeAprovacao</span> {
+    <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">deAprovacaoPara</span><span class="hljs-params">(String login)</span> { <span class="hljs-comment">/* consulta cacheada */</span> <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">BigDecimal</span>(<span class="hljs-string">&quot;10000&quot;</span>); }
+}</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -175,7 +378,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/06-openid-connect-oidc.html"><span>Anterior</span><strong>6. OpenID Connect (OIDC)</strong></a><a class="next" href="../fase-6/08-controle-de-permissoes.html"><span>Próxima</span><strong>8. Controle de permissões</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#conceitos">Conceitos</a></li><li class="l2"><a href="#role-vs-authority-a-pegadinha">ROLE_ vs authority: a pegadinha</a></li><li class="l2"><a href="#modelagem-no-banco">Modelagem no banco</a></li><li class="l2"><a href="#hierarquia-de-papeis">Hierarquia de papéis</a></li><li class="l2"><a href="#regras-por-rota-e-metodo-http">Regras por rota e método HTTP</a></li><li class="l2"><a href="#limites-do-rbac">Limites do RBAC</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#conceitos">Conceitos</a></li><li class="l2"><a href="#role-vs-authority-a-pegadinha">ROLE_ vs authority: a pegadinha</a></li><li class="l2"><a href="#modelagem-no-banco">Modelagem no banco</a></li><li class="l2"><a href="#hierarquia-de-papeis">Hierarquia de papéis</a></li><li class="l2"><a href="#regras-por-rota-e-metodo-http">Regras por rota e método HTTP</a></li><li class="l2"><a href="#limites-do-rbac">Limites do RBAC</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#migration-do-modelo-de-papeis-e-permissoes">Migration do modelo de papéis e permissões</a></li><li class="l3"><a href="#matriz-de-permissoes-documente-a-sua">Matriz de permissões (documente a sua)</a></li><li class="l3"><a href="#papeis-no-token-e-no-authorizehttprequests">Papéis no token e no authorizeHttpRequests</a></li><li class="l3"><a href="#hierarquia-de-papeis-2">Hierarquia de papéis</a></li><li class="l3"><a href="#administracao-de-papeis-so-para-admin-e-auditada">Administração de papéis (só para admin, e auditada)</a></li><li class="l3"><a href="#rbac-abac">RBAC × ABAC</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

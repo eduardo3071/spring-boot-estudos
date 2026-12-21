@@ -249,6 +249,230 @@
 <span class="hljs-comment">// habilite com @EnableJpaAuditing numa classe @Configuration</span></code></pre></div>
 <h2 id="entidade-nao-e-dto">Entidade não é DTO<a class="anchor" href="#entidade-nao-e-dto" aria-label="Link para esta seção">#</a></h2>
 <p>Não devolva entidades na API REST: vazam campos, disparam carregamento preguiçoso fora da transação (<code>LazyInitializationException</code>) e acoplam o contrato ao banco. Converta para <strong>records</strong> (Fase 3), de preferência já na consulta (projeções, tópico 11).</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="entidade-completa-anotacao-por-anotacao">Entidade completa, anotação por anotação<a class="anchor" href="#entidade-completa-anotacao-por-anotacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@Table(name = &quot;produto&quot;,
+       uniqueConstraints = @UniqueConstraint(name = &quot;uk_produto_sku&quot;, columnNames = &quot;sku&quot;),
+       indexes = @Index(name = &quot;idx_produto_categoria&quot;, columnList = &quot;categoria_id&quot;))</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Produto</span> {
+
+    <span class="hljs-meta">@Id</span>
+    <span class="hljs-meta">@GeneratedValue(strategy = GenerationType.IDENTITY)</span>
+    <span class="hljs-keyword">private</span> Long id;
+
+    <span class="hljs-meta">@Column(nullable = false, length = 40, unique = true)</span>
+    <span class="hljs-keyword">private</span> String sku;
+
+    <span class="hljs-meta">@Column(nullable = false, length = 160)</span>
+    <span class="hljs-keyword">private</span> String nome;
+
+    <span class="hljs-meta">@Column(nullable = false, precision = 12, scale = 2)</span>
+    <span class="hljs-keyword">private</span> BigDecimal preco;                       <span class="hljs-comment">// NUNCA double para dinheiro</span>
+
+    <span class="hljs-meta">@Enumerated(EnumType.STRING)</span>                    <span class="hljs-comment">// STRING, nunca ORDINAL</span>
+    <span class="hljs-meta">@Column(nullable = false, length = 20)</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-type">Situacao</span> <span class="hljs-variable">situacao</span> <span class="hljs-operator">=</span> Situacao.ATIVO;
+
+    <span class="hljs-meta">@Column(name = &quot;criado_em&quot;, nullable = false, updatable = false)</span>
+    <span class="hljs-keyword">private</span> Instant criadoEm;
+
+    <span class="hljs-meta">@Lob</span> <span class="hljs-meta">@Basic(fetch = FetchType.LAZY)</span>
+    <span class="hljs-keyword">private</span> String descricao;
+
+    <span class="hljs-meta">@Transient</span>                                      <span class="hljs-comment">// não vai para o banco</span>
+    <span class="hljs-keyword">private</span> BigDecimal precoComDesconto;
+
+    <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY, optional = false)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;categoria_id&quot;, nullable = false,
+                foreignKey = @ForeignKey(name = &quot;fk_produto_categoria&quot;))</span>
+    <span class="hljs-keyword">private</span> Categoria categoria;
+
+    <span class="hljs-type">protected</span> <span class="hljs-title function_">Produto</span><span class="hljs-params">()</span> {}                          <span class="hljs-comment">// exigido pela JPA</span>
+    <span class="hljs-type">public</span> <span class="hljs-title function_">Produto</span><span class="hljs-params">(String sku, String nome, BigDecimal preco, Categoria categoria)</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@PrePersist</span> <span class="hljs-type">void</span> <span class="hljs-title function_">aoCriar</span><span class="hljs-params">()</span> { <span class="hljs-built_in">this</span>.criadoEm = Instant.now(); }
+}</code></pre></div>
+<h3 id="estrategias-de-geracao-de-id-2">Estratégias de geração de id<a class="anchor" href="#estrategias-de-geracao-de-id-2" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Estratégia</th>
+<th>Como funciona</th>
+<th>Observação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>IDENTITY</code></td>
+<td>Coluna auto-incremento do banco</td>
+<td>Simples; <strong>desabilita o batch de inserts</strong></td>
+</tr>
+<tr>
+<td><code>SEQUENCE</code></td>
+<td>Sequence do banco, com cache</td>
+<td><strong>Melhor desempenho</strong> em carga; recomendada no PostgreSQL</td>
+</tr>
+<tr>
+<td><code>TABLE</code></td>
+<td>Tabela de contadores</td>
+<td>Portável e lento; evite</td>
+</tr>
+<tr>
+<td><code>AUTO</code></td>
+<td>O provedor escolhe</td>
+<td>Imprevisível entre bancos</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Id</span>
+<span class="hljs-meta">@GeneratedValue(strategy = GenerationType.SEQUENCE, generator = &quot;produto_seq&quot;)</span>
+<span class="hljs-meta">@SequenceGenerator(name = &quot;produto_seq&quot;, sequenceName = &quot;produto_id_seq&quot;, allocationSize = 50)</span>
+<span class="hljs-keyword">private</span> Long id;</code></pre></div>
+<h3 id="relacionamentos-com-os-dois-lados-corretos">Relacionamentos, com os dois lados corretos<a class="anchor" href="#relacionamentos-com-os-dois-lados-corretos" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Pedido</span> {
+
+    <span class="hljs-meta">@Id</span> <span class="hljs-meta">@GeneratedValue(strategy = GenerationType.IDENTITY)</span> <span class="hljs-keyword">private</span> Long id;
+
+    <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY, optional = false)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;cliente_id&quot;)</span>
+    <span class="hljs-keyword">private</span> Cliente cliente;
+
+    <span class="hljs-meta">@OneToMany(mappedBy = &quot;pedido&quot;,                  // mappedBy: o DONO é o outro lado
+               cascade = CascadeType.ALL,
+               orphanRemoval = true)</span>                 <span class="hljs-comment">// item removido da lista é apagado</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-type">List</span>&lt;ItemPedido&gt; <span class="hljs-variable">itens</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;&gt;();
+
+    <span class="hljs-meta">@OneToOne(mappedBy = &quot;pedido&quot;, cascade = CascadeType.ALL, fetch = FetchType.LAZY)</span>
+    <span class="hljs-keyword">private</span> Pagamento pagamento;
+
+    <span class="hljs-meta">@ManyToMany</span>
+    <span class="hljs-meta">@JoinTable(name = &quot;pedido_cupom&quot;,
+        joinColumns = @JoinColumn(name = &quot;pedido_id&quot;),
+        inverseJoinColumns = @JoinColumn(name = &quot;cupom_id&quot;))</span>
+    <span class="hljs-keyword">private</span> <span class="hljs-type">Set</span>&lt;Cupom&gt; <span class="hljs-variable">cupons</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">HashSet</span>&lt;&gt;();
+
+    <span class="hljs-comment">// métodos de conveniência: mantêm os DOIS lados em sincronia</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">adicionar</span><span class="hljs-params">(ItemPedido item)</span> { itens.add(item); item.setPedido(<span class="hljs-built_in">this</span>); }
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">remover</span><span class="hljs-params">(ItemPedido item)</span>   { itens.remove(item); item.setPedido(<span class="hljs-literal">null</span>); }
+}</code></pre></div>
+<blockquote>
+<p>Em <code>@ManyToOne</code> o padrão é <strong>EAGER</strong> — e é quase sempre errado. Marque <code>LAZY</code> em todos e carregue sob demanda com <code>join fetch</code> (tópico 12).</p>
+</blockquote>
+<h3 id="chave-composta-2">Chave composta<a class="anchor" href="#chave-composta-2" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Embeddable</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ItemPedidoId</span><span class="hljs-params">(Long pedidoId, Long produtoId)</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">Serializable</span> {}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ItemPedido</span> {
+    <span class="hljs-meta">@EmbeddedId</span> <span class="hljs-keyword">private</span> ItemPedidoId id;
+
+    <span class="hljs-meta">@MapsId(&quot;pedidoId&quot;)</span> <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;pedido_id&quot;)</span> <span class="hljs-keyword">private</span> Pedido pedido;
+
+    <span class="hljs-meta">@MapsId(&quot;produtoId&quot;)</span> <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;produto_id&quot;)</span> <span class="hljs-keyword">private</span> Produto produto;
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">int</span> quantidade;
+    <span class="hljs-meta">@Column(name = &quot;preco_unitario&quot;)</span> <span class="hljs-keyword">private</span> BigDecimal precoUnitario;
+}</code></pre></div>
+<h3 id="embeddable-agrupando-colunas-sem-criar-tabela"><code>@Embeddable</code>: agrupando colunas sem criar tabela<a class="anchor" href="#embeddable-agrupando-colunas-sem-criar-tabela" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Embeddable</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">Endereco</span><span class="hljs-params">(String logradouro, String numero, String cidade,
+                       @Column(length = 2)</span> String uf, <span class="hljs-meta">@Column(length = 8)</span> String cep) {}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Cliente</span> {
+    <span class="hljs-meta">@Embedded</span> <span class="hljs-keyword">private</span> Endereco cobranca;
+
+    <span class="hljs-meta">@Embedded</span>
+    <span class="hljs-meta">@AttributeOverrides({
+        @AttributeOverride(name = &quot;logradouro&quot;, column = @Column(name = &quot;entrega_logradouro&quot;)),
+        @AttributeOverride(name = &quot;cep&quot;,        column = @Column(name = &quot;entrega_cep&quot;))
+    })</span>
+    <span class="hljs-keyword">private</span> Endereco entrega;
+}</code></pre></div>
+<h3 id="equals-e-hashcode-em-entidade"><code>equals</code> e <code>hashCode</code> em entidade<a class="anchor" href="#equals-e-hashcode-em-entidade" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Produto</span> {
+    <span class="hljs-meta">@Id</span> <span class="hljs-meta">@GeneratedValue</span> <span class="hljs-keyword">private</span> Long id;
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">equals</span><span class="hljs-params">(Object o)</span> {
+        <span class="hljs-keyword">if</span> (<span class="hljs-built_in">this</span> == o) <span class="hljs-keyword">return</span> <span class="hljs-literal">true</span>;
+        <span class="hljs-keyword">if</span> (!(o <span class="hljs-keyword">instanceof</span> Produto outro)) <span class="hljs-keyword">return</span> <span class="hljs-literal">false</span>;          <span class="hljs-comment">// cuidado com proxies: use instanceof</span>
+        <span class="hljs-keyword">return</span> id != <span class="hljs-literal">null</span> &amp;&amp; id.equals(outro.id);
+    }
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">hashCode</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> getClass().hashCode(); }   <span class="hljs-comment">// constante: seguro antes do id existir</span>
+}</code></pre></div>
+<p>Nunca use <code>@Data</code> do Lombok em entidade: o <code>equals</code>/<code>hashCode</code> gerado percorre relacionamentos e dispara carregamentos (ou <code>StackOverflowError</code> em relação bidirecional).</p>
+<h3 id="heranca-2">Herança<a class="anchor" href="#heranca-2" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@Inheritance(strategy = InheritanceType.SINGLE_TABLE)</span>      <span class="hljs-comment">// 1 tabela, coluna discriminadora (rápido)</span>
+<span class="hljs-meta">@DiscriminatorColumn(name = &quot;tipo&quot;)</span>
+<span class="hljs-keyword">abstract</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Pagamento</span> { <span class="hljs-meta">@Id</span> <span class="hljs-meta">@GeneratedValue</span> Long id; BigDecimal valor; }
+
+<span class="hljs-meta">@Entity</span> <span class="hljs-meta">@DiscriminatorValue(&quot;CARTAO&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PagamentoCartao</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">Pagamento</span> { String bandeira; <span class="hljs-type">int</span> parcelas; }
+
+<span class="hljs-meta">@Entity</span> <span class="hljs-meta">@DiscriminatorValue(&quot;PIX&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PagamentoPix</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">Pagamento</span> { String chave; }</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Estratégia</th>
+<th>Tabelas</th>
+<th>Prós</th>
+<th>Contras</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SINGLE_TABLE</code></td>
+<td>1</td>
+<td>Rápida, sem join</td>
+<td>Colunas das subclasses precisam aceitar nulo</td>
+</tr>
+<tr>
+<td><code>JOINED</code></td>
+<td>1 por classe</td>
+<td>Normalizada</td>
+<td>Join em toda consulta</td>
+</tr>
+<tr>
+<td><code>TABLE_PER_CLASS</code></td>
+<td>1 por concreta</td>
+<td>Sem join na subclasse</td>
+<td>Consulta polimórfica usa <code>UNION</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="auditoria-automatica-2">Auditoria automática<a class="anchor" href="#auditoria-automatica-2" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@MappedSuperclass</span>
+<span class="hljs-meta">@EntityListeners(AuditingEntityListener.class)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">abstract</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">EntidadeAuditavel</span> {
+    <span class="hljs-meta">@CreatedDate</span>   <span class="hljs-meta">@Column(updatable = false)</span> <span class="hljs-keyword">private</span> Instant criadoEm;
+    <span class="hljs-meta">@LastModifiedDate</span> <span class="hljs-keyword">private</span> Instant atualizadoEm;
+    <span class="hljs-meta">@CreatedBy</span>     <span class="hljs-meta">@Column(updatable = false)</span> <span class="hljs-keyword">private</span> String criadoPor;
+    <span class="hljs-meta">@LastModifiedBy</span> <span class="hljs-keyword">private</span> String atualizadoPor;
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-meta">@EnableJpaAuditing</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AuditoriaConfig</span> {
+    <span class="hljs-meta">@Bean</span> <span class="hljs-type">AuditorAware</span>&lt;String&gt; <span class="hljs-title function_">auditor</span><span class="hljs-params">()</span> {
+        <span class="hljs-keyword">return</span> () -&gt; Optional.ofNullable(SecurityContextHolder.getContext().getAuthentication())
+                             .map(Authentication::getName);          <span class="hljs-comment">// integra com a Fase 6</span>
+    }
+}</code></pre></div>
+<h3 id="entidade-nao-e-dto-2">Entidade não é DTO<a class="anchor" href="#entidade-nao-e-dto-2" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// a entidade pertence ao domínio e ao banco</span>
+<span class="hljs-meta">@Entity</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Cliente</span> { Long id; String nome; String cpf; String senhaHash; List&lt;Pedido&gt; pedidos; }
+
+<span class="hljs-comment">// o DTO pertence ao contrato da API</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ClienteResposta</span><span class="hljs-params">(Long id, String nome)</span> {
+    <span class="hljs-keyword">static</span> <span class="hljs-type">ClienteResposta</span> <span class="hljs-title function_">de</span><span class="hljs-params">(Cliente c)</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ClienteResposta</span>(c.getId(), c.getNome()); }
+}</code></pre></div>
+<p>Expor a entidade vaza <code>senhaHash</code>, dispara <em>lazy loading</em> na serialização (<code>LazyInitializationException</code>) e prende o JSON ao esquema do banco.</p>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -278,7 +502,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/08-jdbc.html"><span>Anterior</span><strong>8. JDBC</strong></a><a class="next" href="../fase-5/10-hibernate.html"><span>Próxima</span><strong>10. Hibernate</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#a-ideia-e-o-custo-dela">A ideia e o custo dela</a></li><li class="l2"><a href="#pacotes">Pacotes</a></li><li class="l2"><a href="#a-entidade-basica">A entidade básica</a></li><li class="l2"><a href="#estrategias-de-geracao-de-id">Estratégias de geração de id</a></li><li class="l2"><a href="#mapeando-tipos">Mapeando tipos</a></li><li class="l2"><a href="#relacionamentos">Relacionamentos</a></li><li class="l2"><a href="#chave-composta">Chave composta</a></li><li class="l2"><a href="#heranca">Herança</a></li><li class="l2"><a href="#equals-e-hashcode-em-entidades">equals e hashCode em entidades</a></li><li class="l2"><a href="#auditoria-automatica">Auditoria automática</a></li><li class="l2"><a href="#entidade-nao-e-dto">Entidade não é DTO</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#a-ideia-e-o-custo-dela">A ideia e o custo dela</a></li><li class="l2"><a href="#pacotes">Pacotes</a></li><li class="l2"><a href="#a-entidade-basica">A entidade básica</a></li><li class="l2"><a href="#estrategias-de-geracao-de-id">Estratégias de geração de id</a></li><li class="l2"><a href="#mapeando-tipos">Mapeando tipos</a></li><li class="l2"><a href="#relacionamentos">Relacionamentos</a></li><li class="l2"><a href="#chave-composta">Chave composta</a></li><li class="l2"><a href="#heranca">Herança</a></li><li class="l2"><a href="#equals-e-hashcode-em-entidades">equals e hashCode em entidades</a></li><li class="l2"><a href="#auditoria-automatica">Auditoria automática</a></li><li class="l2"><a href="#entidade-nao-e-dto">Entidade não é DTO</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#entidade-completa-anotacao-por-anotacao">Entidade completa, anotação por anotação</a></li><li class="l3"><a href="#estrategias-de-geracao-de-id-2">Estratégias de geração de id</a></li><li class="l3"><a href="#relacionamentos-com-os-dois-lados-corretos">Relacionamentos, com os dois lados corretos</a></li><li class="l3"><a href="#chave-composta-2">Chave composta</a></li><li class="l3"><a href="#embeddable-agrupando-colunas-sem-criar-tabela">@Embeddable: agrupando colunas sem criar tabela</a></li><li class="l3"><a href="#equals-e-hashcode-em-entidade">equals e hashCode em entidade</a></li><li class="l3"><a href="#heranca-2">Herança</a></li><li class="l3"><a href="#auditoria-automatica-2">Auditoria automática</a></li><li class="l3"><a href="#entidade-nao-e-dto-2">Entidade não é DTO</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

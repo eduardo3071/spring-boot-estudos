@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 4</a><i>/</i><span>Spring Boot</span></nav><p class="eyebrow">Fase 4 · Tópico 3 de 11</p><h1>Spring Boot: auto-configuração e starters</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#springbootapplication-decomposta">@SpringBootApplication decomposta</a></li><li><a href="#starters-dependencias-em-pacote">Starters: dependências em pacote</a></li><li><a href="#como-a-auto-configuracao-funciona">Como a auto-configuração funciona</a></li><li><a href="#descobrindo-o-que-foi-configurado">Descobrindo o que foi configurado</a></li><li><a href="#servidor-embutido-e-execucao">Servidor embutido e execução</a></li><li><a href="#executando-codigo-na-inicializacao">Executando código na inicialização</a></li><li><a href="#devtools-e-produtividade">DevTools e produtividade</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#springbootapplication-decomposta">@SpringBootApplication decomposta</a></li><li><a href="#starters-dependencias-em-pacote">Starters: dependências em pacote</a></li><li><a href="#como-a-auto-configuracao-funciona">Como a auto-configuração funciona</a></li><li><a href="#descobrindo-o-que-foi-configurado">Descobrindo o que foi configurado</a></li><li><a href="#servidor-embutido-e-execucao">Servidor embutido e execução</a></li><li><a href="#executando-codigo-na-inicializacao">Executando código na inicialização</a></li><li><a href="#devtools-e-produtividade">DevTools e produtividade</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>O Boot não é mágica: é <strong>um conjunto de classes de configuração condicionais</strong> que o Spring avalia na subida. Entender isso transforma &quot;o Spring fez algo sozinho&quot; em algo previsível e depurável.</p>
 <h2 id="springbootapplication-decomposta"><code>@SpringBootApplication</code> decomposta<a class="anchor" href="#springbootapplication-decomposta" aria-label="Link para esta seção">#</a></h2>
 <div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@SpringBootApplication</span>
@@ -175,6 +175,130 @@ java <span class="hljs-attr">-jar</span> target/gestao-0.0.1.jar       <span cla
 <p><code>CommandLineRunner</code> é igual, mas recebe <code>String... args</code>. Rodam <strong>depois</strong> que o contexto está pronto.</p>
 <h2 id="devtools-e-produtividade">DevTools e produtividade<a class="anchor" href="#devtools-e-produtividade" aria-label="Link para esta seção">#</a></h2>
 <p>O <code>spring-boot-devtools</code> reinicia a aplicação automaticamente quando o código muda (reinício rápido com dois <em>class loaders</em>) e é desativado quando a aplicação roda como JAR empacotado. Mantenha-o como dependência <code>runtime</code>/<code>optional</code>.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="abrindo-springbootapplication">Abrindo <code>@SpringBootApplication</code><a class="anchor" href="#abrindo-springbootapplication" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@SpringBootApplication</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">LojaApplication</span> {
+    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">main</span><span class="hljs-params">(String[] args)</span> { SpringApplication.run(LojaApplication.class, args); }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// equivalente, explícito</span>
+<span class="hljs-meta">@Configuration</span>
+<span class="hljs-meta">@EnableAutoConfiguration</span>
+<span class="hljs-meta">@ComponentScan(basePackages = &quot;br.com.loja&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">LojaApplication</span> { <span class="hljs-comment">/* … */</span> }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// variações úteis</span>
+<span class="hljs-meta">@SpringBootApplication(exclude = { DataSourceAutoConfiguration.class })</span>   <span class="hljs-comment">// desliga uma auto-config</span>
+<span class="hljs-meta">@SpringBootApplication(scanBasePackages = { &quot;br.com.loja&quot;, &quot;br.com.comum&quot; })</span></code></pre></div>
+<h3 id="personalizando-a-subida">Personalizando a subida<a class="anchor" href="#personalizando-a-subida" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">main</span><span class="hljs-params">(String[] args)</span> {
+    <span class="hljs-type">SpringApplication</span> <span class="hljs-variable">app</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">SpringApplication</span>(LojaApplication.class);
+    app.setBannerMode(Banner.Mode.OFF);
+    app.setDefaultProperties(Map.of(<span class="hljs-string">&quot;server.port&quot;</span>, <span class="hljs-string">&quot;8081&quot;</span>));
+    app.setAdditionalProfiles(<span class="hljs-string">&quot;local&quot;</span>);
+    app.addListeners((ApplicationReadyEvent e) -&gt;
+        System.out.println(<span class="hljs-string">&quot;subiu em &quot;</span> + e.getTimeTaken().toMillis() + <span class="hljs-string">&quot; ms&quot;</span>));
+    app.run(args);
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// forma fluente</span>
+<span class="hljs-keyword">new</span> <span class="hljs-title class_">SpringApplicationBuilder</span>(LojaApplication.class)
+    .web(WebApplicationType.SERVLET)
+    .profiles(<span class="hljs-string">&quot;dev&quot;</span>)
+    .run(args);</code></pre></div>
+<h3 id="escrevendo-uma-auto-configuracao-propria">Escrevendo uma auto-configuração própria<a class="anchor" href="#escrevendo-uma-auto-configuracao-propria" aria-label="Link para esta seção">#</a></h3>
+<p>É assim que um <em>starter</em> interno de empresa funciona. A biblioteca traz a configuração; a aplicação só adiciona a dependência.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@AutoConfiguration</span>
+<span class="hljs-meta">@ConditionalOnClass(NotificadorClient.class)</span>
+<span class="hljs-meta">@EnableConfigurationProperties(NotificadorProperties.class)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">NotificadorAutoConfiguration</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-meta">@ConditionalOnMissingBean</span>                       <span class="hljs-comment">// a aplicação pode sobrescrever</span>
+    <span class="hljs-meta">@ConditionalOnProperty(prefix = &quot;notificador&quot;, name = &quot;enabled&quot;, matchIfMissing = true)</span>
+    <span class="hljs-type">NotificadorClient</span> <span class="hljs-title function_">notificadorClient</span><span class="hljs-params">(NotificadorProperties props)</span> {
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">NotificadorClient</span>(props.url(), props.timeout());
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@ConfigurationProperties(prefix = &quot;notificador&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">NotificadorProperties</span><span class="hljs-params">(String url, @DefaultValue(&quot;PT5S&quot;)</span> Duration timeout) {}</code></pre></div>
+<p>O registro vai em um arquivo de recursos (Boot 3 e 4):</p>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports</code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">br.com.comum.notificador.NotificadorAutoConfiguration</code></pre></div>
+<h3 id="descobrindo-por-que-um-bean-existe-ou-nao">Descobrindo por que um bean existe (ou não)<a class="anchor" href="#descobrindo-por-que-um-bean-existe-ou-nao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">./mvnw spring-boot:run <span class="hljs-attr">-Dspring-boot</span>.run.arguments=--debug
+<span class="hljs-comment"># ou</span>
+java <span class="hljs-attr">-jar</span> app.jar <span class="hljs-attr">--debug</span></code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">============================
+CONDITIONS EVALUATION REPORT
+============================
+
+Positive matches:
+-----------------
+   DataSourceAutoConfiguration matched:
+      - @ConditionalOnClass found required class 'javax.sql.DataSource' (OnClassCondition)
+
+Negative matches:
+-----------------
+   RedisAutoConfiguration:
+      Did not match:
+         - @ConditionalOnClass did not find required class
+           'org.springframework.data.redis.core.RedisOperations' (OnClassCondition)</code></pre></div>
+<p>Ler esse relatório é a forma mais rápida de responder &quot;por que o Spring criou isso?&quot; ou &quot;por que o meu bean não apareceu?&quot;.</p>
+<h3 id="substituindo-um-bean-padrao-do-boot">Substituindo um bean padrão do Boot<a class="anchor" href="#substituindo-um-bean-padrao-do-boot" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">JacksonConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>                                   <span class="hljs-comment">// substitui o ObjectMapper padrão</span>
+    <span class="hljs-type">ObjectMapper</span> <span class="hljs-title function_">objectMapper</span><span class="hljs-params">()</span> {
+        <span class="hljs-keyword">return</span> JsonMapper.builder()
+            .addModule(<span class="hljs-keyword">new</span> <span class="hljs-title class_">JavaTimeModule</span>())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .serializationInclusion(JsonInclude.Include.NON_NULL)
+            .build();
+    }
+}</code></pre></div>
+<p>Alternativa menos invasiva, que <strong>ajusta</strong> o padrão em vez de trocá-lo:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">Jackson2ObjectMapperBuilderCustomizer</span> <span class="hljs-title function_">jsonCustomizer</span><span class="hljs-params">()</span> {
+    <span class="hljs-keyword">return</span> builder -&gt; builder.simpleDateFormat(<span class="hljs-string">&quot;yyyy-MM-dd&#x27;T&#x27;HH:mm:ssXXX&quot;</span>)
+                             .serializationInclusion(JsonInclude.Include.NON_NULL);
+}</code></pre></div>
+<blockquote>
+<p>No Spring Boot 4, o Jackson 3 muda os pacotes (<code>tools.jackson.*</code>) e alguns nomes de classes de configuração. Confira a documentação da sua versão antes de copiar.</p>
+</blockquote>
+<h3 id="codigo-que-roda-na-subida">Código que roda na subida<a class="anchor" href="#codigo-que-roda-na-subida" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@Order(1)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CargaInicial</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">CommandLineRunner</span> {
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">run</span><span class="hljs-params">(String... args)</span> { <span class="hljs-comment">/* argumentos crus */</span> }
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@Order(2)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ChecagemDeAmbiente</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">ApplicationRunner</span> {
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">run</span><span class="hljs-params">(ApplicationArguments args)</span> {
+        <span class="hljs-keyword">if</span> (args.containsOption(<span class="hljs-string">&quot;reindexar&quot;</span>)) { <span class="hljs-comment">/* --reindexar */</span> }
+        System.out.println(<span class="hljs-string">&quot;não-opções: &quot;</span> + args.getNonOptionArgs());
+    }
+}</code></pre></div>
+<h3 id="empacotando-e-executando">Empacotando e executando<a class="anchor" href="#empacotando-e-executando" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">./mvnw clean package                 <span class="hljs-comment"># gera target/loja-0.0.1-SNAPSHOT.jar (fat jar)</span>
+java <span class="hljs-attr">-jar</span> target/loja-0.0.1-SNAPSHOT.jar <span class="hljs-attr">--spring</span>.profiles.active=prod
+java <span class="hljs-attr">-Xmx512m</span> <span class="hljs-attr">-jar</span> app.jar           <span class="hljs-comment"># opções da JVM vêm ANTES do -jar</span>
+unzip <span class="hljs-attr">-l</span> target/loja-0.0.1-SNAPSHOT.jar | <span class="hljs-built_in">head</span>     <span class="hljs-comment"># BOOT-INF/classes, BOOT-INF/lib, org/springframework/boot/loader</span></code></pre></div>
+<div class="code" data-lang="dockerfile"><div class="code-head"><span class="code-lang">dockerfile</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-dockerfile"># imagem enxuta, em camadas, rodando sem root
+FROM eclipse-temurin:25-jre-alpine AS runtime
+RUN addgroup -S app &amp;&amp; adduser -S app -G app
+WORKDIR /app
+COPY target/*.jar app.jar
+USER app
+EXPOSE 8080
+ENTRYPOINT [&quot;java&quot;,&quot;-jar&quot;,&quot;/app/app.jar&quot;]</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">server:</span>
+  <span class="hljs-attr">shutdown:</span> <span class="hljs-string">graceful</span>            <span class="hljs-comment"># termina as requisições em andamento antes de fechar</span>
+<span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">lifecycle:</span>
+    <span class="hljs-attr">timeout-per-shutdown-phase:</span> <span class="hljs-string">20s</span></code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -200,7 +324,7 @@ java <span class="hljs-attr">-jar</span> target/gestao-0.0.1.jar       <span cla
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/02-spring-beans.html"><span>Anterior</span><strong>2. Spring Beans</strong></a><a class="next" href="../fase-4/04-spring-mvc.html"><span>Próxima</span><strong>4. Spring MVC</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#springbootapplication-decomposta">@SpringBootApplication decomposta</a></li><li class="l2"><a href="#starters-dependencias-em-pacote">Starters: dependências em pacote</a></li><li class="l2"><a href="#como-a-auto-configuracao-funciona">Como a auto-configuração funciona</a></li><li class="l2"><a href="#descobrindo-o-que-foi-configurado">Descobrindo o que foi configurado</a></li><li class="l2"><a href="#servidor-embutido-e-execucao">Servidor embutido e execução</a></li><li class="l2"><a href="#executando-codigo-na-inicializacao">Executando código na inicialização</a></li><li class="l2"><a href="#devtools-e-produtividade">DevTools e produtividade</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#springbootapplication-decomposta">@SpringBootApplication decomposta</a></li><li class="l2"><a href="#starters-dependencias-em-pacote">Starters: dependências em pacote</a></li><li class="l2"><a href="#como-a-auto-configuracao-funciona">Como a auto-configuração funciona</a></li><li class="l2"><a href="#descobrindo-o-que-foi-configurado">Descobrindo o que foi configurado</a></li><li class="l2"><a href="#servidor-embutido-e-execucao">Servidor embutido e execução</a></li><li class="l2"><a href="#executando-codigo-na-inicializacao">Executando código na inicialização</a></li><li class="l2"><a href="#devtools-e-produtividade">DevTools e produtividade</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#abrindo-springbootapplication">Abrindo @SpringBootApplication</a></li><li class="l3"><a href="#personalizando-a-subida">Personalizando a subida</a></li><li class="l3"><a href="#escrevendo-uma-auto-configuracao-propria">Escrevendo uma auto-configuração própria</a></li><li class="l3"><a href="#descobrindo-por-que-um-bean-existe-ou-nao">Descobrindo por que um bean existe (ou não)</a></li><li class="l3"><a href="#substituindo-um-bean-padrao-do-boot">Substituindo um bean padrão do Boot</a></li><li class="l3"><a href="#codigo-que-roda-na-subida">Código que roda na subida</a></li><li class="l3"><a href="#empacotando-e-executando">Empacotando e executando</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

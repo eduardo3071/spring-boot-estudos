@@ -205,6 +205,158 @@
 </tr>
 </tbody>
 </table></div>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="lendo-a-configuracao-de-descoberta">Lendo a configuração de descoberta<a class="anchor" href="#lendo-a-configuracao-de-descoberta" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> https://accounts.google.com/.well-known/openid-configuration | jq <span class="hljs-string">&#x27;{
+  issuer, authorization_endpoint, token_endpoint, userinfo_endpoint, jwks_uri,
+  scopes_supported, id_token_signing_alg_values_supported }&#x27;</span></code></pre></div>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">json</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;issuer&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;https://accounts.google.com&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;authorization_endpoint&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;https://accounts.google.com/o/oauth2/v2/auth&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;token_endpoint&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;https://oauth2.googleapis.com/token&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;userinfo_endpoint&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;https://openidconnect.googleapis.com/v1/userinfo&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;jwks_uri&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;https://www.googleapis.com/oauth2/v3/certs&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;scopes_supported&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;openid&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;email&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;profile&quot;</span><span class="hljs-punctuation">]</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<p>É esse documento que permite ao Spring configurar tudo a partir de uma única propriedade <code>issuer-uri</code>.</p>
+<h3 id="varios-provedores-ao-mesmo-tempo">Vários provedores ao mesmo tempo<a class="anchor" href="#varios-provedores-ao-mesmo-tempo" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">security:</span>
+    <span class="hljs-attr">oauth2:</span>
+      <span class="hljs-attr">client:</span>
+        <span class="hljs-attr">registration:</span>
+          <span class="hljs-attr">google:</span>
+            <span class="hljs-attr">client-id:</span> <span class="hljs-string">${GOOGLE_CLIENT_ID}</span>
+            <span class="hljs-attr">client-secret:</span> <span class="hljs-string">${GOOGLE_CLIENT_SECRET}</span>
+            <span class="hljs-attr">scope:</span> <span class="hljs-string">openid,</span> <span class="hljs-string">profile,</span> <span class="hljs-string">email</span>
+          <span class="hljs-attr">github:</span>
+            <span class="hljs-attr">client-id:</span> <span class="hljs-string">${GITHUB_CLIENT_ID}</span>
+            <span class="hljs-attr">client-secret:</span> <span class="hljs-string">${GITHUB_CLIENT_SECRET}</span>
+            <span class="hljs-attr">scope:</span> <span class="hljs-string">read:user,</span> <span class="hljs-string">user:email</span>
+          <span class="hljs-attr">keycloak:</span>
+            <span class="hljs-attr">client-id:</span> <span class="hljs-string">loja-web</span>
+            <span class="hljs-attr">client-secret:</span> <span class="hljs-string">${KC_SECRET}</span>
+            <span class="hljs-attr">scope:</span> <span class="hljs-string">openid,</span> <span class="hljs-string">profile,</span> <span class="hljs-string">email</span>
+            <span class="hljs-attr">authorization-grant-type:</span> <span class="hljs-string">authorization_code</span>
+        <span class="hljs-attr">provider:</span>
+          <span class="hljs-attr">keycloak:</span>
+            <span class="hljs-attr">issuer-uri:</span> <span class="hljs-string">http://localhost:8081/realms/loja</span></code></pre></div>
+<div class="code" data-lang="html"><div class="code-head"><span class="code-lang">html</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-comment">&lt;!-- links gerados pelo Spring --&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">a</span> <span class="hljs-attr">href</span>=<span class="hljs-string">&quot;/oauth2/authorization/google&quot;</span>&gt;</span>Entrar com Google<span class="hljs-tag">&lt;/<span class="hljs-name">a</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">a</span> <span class="hljs-attr">href</span>=<span class="hljs-string">&quot;/oauth2/authorization/github&quot;</span>&gt;</span>Entrar com GitHub<span class="hljs-tag">&lt;/<span class="hljs-name">a</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">a</span> <span class="hljs-attr">href</span>=<span class="hljs-string">&quot;/oauth2/authorization/keycloak&quot;</span>&gt;</span>Entrar com a conta corporativa<span class="hljs-tag">&lt;/<span class="hljs-name">a</span>&gt;</span></code></pre></div>
+<h3 id="vinculando-a-conta-externa-ao-usuario-local">Vinculando a conta externa ao usuário local<a class="anchor" href="#vinculando-a-conta-externa-ao-usuario-local" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@Table(name = &quot;identidade_externa&quot;,
+       uniqueConstraints = @UniqueConstraint(columnNames = {&quot;provedor&quot;, &quot;sub&quot;}))</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">IdentidadeExterna</span> {
+    <span class="hljs-meta">@Id</span> <span class="hljs-meta">@GeneratedValue</span> Long id;
+    <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY)</span> Usuario usuario;
+    String provedor;          <span class="hljs-comment">// &quot;google&quot;, &quot;github&quot;, &quot;keycloak&quot;</span>
+    String sub;               <span class="hljs-comment">// identificador estável NAQUELE provedor</span>
+    Instant vinculadoEm;
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">OidcVinculoService</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">OidcUserService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> UsuarioRepository usuarios;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> IdentidadeExternaRepository identidades;
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">OidcUser</span> <span class="hljs-title function_">loadUser</span><span class="hljs-params">(OidcUserRequest req)</span> {
+        <span class="hljs-type">OidcUser</span> <span class="hljs-variable">oidc</span> <span class="hljs-operator">=</span> <span class="hljs-built_in">super</span>.loadUser(req);
+        <span class="hljs-type">String</span> <span class="hljs-variable">provedor</span> <span class="hljs-operator">=</span> req.getClientRegistration().getRegistrationId();
+        <span class="hljs-type">String</span> <span class="hljs-variable">sub</span> <span class="hljs-operator">=</span> oidc.getSubject();
+
+        <span class="hljs-type">Usuario</span> <span class="hljs-variable">usuario</span> <span class="hljs-operator">=</span> identidades.findByProvedorAndSub(provedor, sub)
+            .map(IdentidadeExterna::getUsuario)
+            .orElseGet(() -&gt; vincularOuCriar(provedor, sub, oidc));
+
+        <span class="hljs-keyword">if</span> (!usuario.isAtivo()) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">DisabledException</span>(<span class="hljs-string">&quot;conta desativada&quot;</span>);
+
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">DefaultOidcUser</span>(authoritiesDe(usuario), oidc.getIdToken(), oidc.getUserInfo(), <span class="hljs-string">&quot;sub&quot;</span>);
+    }
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">Usuario</span> <span class="hljs-title function_">vincularOuCriar</span><span class="hljs-params">(String provedor, String sub, OidcUser oidc)</span> {
+        <span class="hljs-type">String</span> <span class="hljs-variable">email</span> <span class="hljs-operator">=</span> oidc.getEmail();
+        <span class="hljs-type">boolean</span> <span class="hljs-variable">verificado</span> <span class="hljs-operator">=</span> Boolean.TRUE.equals(oidc.getEmailVerified());
+
+        <span class="hljs-type">Usuario</span> <span class="hljs-variable">usuario</span> <span class="hljs-operator">=</span> (verificado ? usuarios.findByEmailIgnoreCase(email) : Optional.&lt;Usuario&gt;empty())
+            .orElseGet(() -&gt; usuarios.save(Usuario.externo(email, oidc.getFullName())));
+
+        identidades.save(<span class="hljs-keyword">new</span> <span class="hljs-title class_">IdentidadeExterna</span>(usuario, provedor, sub));
+        <span class="hljs-keyword">return</span> usuario;
+    }
+}</code></pre></div>
+<blockquote>
+<p>A linha <code>verificado ? … : Optional.empty()</code> é o ponto de segurança: <strong>sem <code>email_verified</code>, nunca vincule a uma conta existente</strong>. Caso contrário, qualquer pessoa cria uma conta no provedor com o e-mail da vítima e assume a conta local.</p>
+</blockquote>
+<h3 id="trocando-o-login-social-por-um-jwt-proprio">Trocando o login social por um JWT próprio<a class="anchor" href="#trocando-o-login-social-por-um-jwt-proprio" aria-label="Link para esta seção">#</a></h3>
+<p>Padrão comum em SPA: o usuário entra pelo Google, e a sua API devolve <strong>o seu</strong> token.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">SucessoOidcHandler</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">AuthenticationSuccessHandler</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> TokenService tokens;
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">onAuthenticationSuccess</span><span class="hljs-params">(HttpServletRequest req, HttpServletResponse res,
+                                        Authentication auth)</span> <span class="hljs-keyword">throws</span> IOException {
+        <span class="hljs-type">var</span> <span class="hljs-variable">usuario</span> <span class="hljs-operator">=</span> carregarLocal(auth);
+        <span class="hljs-type">var</span> <span class="hljs-variable">par</span> <span class="hljs-operator">=</span> tokens.emitirPar(usuario, <span class="hljs-literal">null</span>);
+
+        <span class="hljs-type">ResponseCookie</span> <span class="hljs-variable">refresh</span> <span class="hljs-operator">=</span> ResponseCookie.from(<span class="hljs-string">&quot;refresh&quot;</span>, par.refreshToken())
+            .httpOnly(<span class="hljs-literal">true</span>).secure(<span class="hljs-literal">true</span>).sameSite(<span class="hljs-string">&quot;Strict&quot;</span>).path(<span class="hljs-string">&quot;/api/auth/refresh&quot;</span>).build();
+        res.addHeader(HttpHeaders.SET_COOKIE, refresh.toString());
+
+        res.sendRedirect(<span class="hljs-string">&quot;https://app.loja.com/login/ok#access=&quot;</span> + par.accessToken());
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">http.oauth2Login(o -&gt; o.successHandler(sucessoOidcHandler));</code></pre></div>
+<h3 id="logout-que-tambem-encerra-a-sessao-no-provedor">Logout que também encerra a sessão no provedor<a class="anchor" href="#logout-que-tambem-encerra-a-sessao-no-provedor" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">LogoutSuccessHandler</span> <span class="hljs-title function_">oidcLogout</span><span class="hljs-params">(ClientRegistrationRepository registros)</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">handler</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">OidcClientInitiatedLogoutSuccessHandler</span>(registros);
+    handler.setPostLogoutRedirectUri(<span class="hljs-string">&quot;{baseUrl}/&quot;</span>);
+    <span class="hljs-keyword">return</span> handler;
+}
+
+<span class="hljs-meta">@Bean</span>
+<span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">web</span><span class="hljs-params">(HttpSecurity http, LogoutSuccessHandler oidcLogout)</span> <span class="hljs-keyword">throws</span> Exception {
+    http.logout(l -&gt; l.logoutSuccessHandler(oidcLogout));
+    <span class="hljs-keyword">return</span> http.build();
+}</code></pre></div>
+<h3 id="lendo-e-validando-um-id-token-manualmente">Lendo e validando um ID token manualmente<a class="anchor" href="#lendo-e-validando-um-id-token-manualmente" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">IdTokenService</span> {
+
+    <span class="hljs-type">Jwt</span> <span class="hljs-title function_">validar</span><span class="hljs-params">(String idToken, String issuer, String clientId, String nonceEsperado)</span> {
+        <span class="hljs-type">JwtDecoder</span> <span class="hljs-variable">decoder</span> <span class="hljs-operator">=</span> JwtDecoders.fromIssuerLocation(issuer);     <span class="hljs-comment">// busca o JWKS</span>
+        <span class="hljs-type">Jwt</span> <span class="hljs-variable">jwt</span> <span class="hljs-operator">=</span> decoder.decode(idToken);
+
+        <span class="hljs-keyword">if</span> (!jwt.getAudience().contains(clientId)) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">BadCredentialsException</span>(<span class="hljs-string">&quot;aud inválido&quot;</span>);
+        <span class="hljs-keyword">if</span> (!issuer.equals(jwt.getIssuer().toString())) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">BadCredentialsException</span>(<span class="hljs-string">&quot;iss inválido&quot;</span>);
+        <span class="hljs-keyword">if</span> (!Objects.equals(nonceEsperado, jwt.getClaimAsString(<span class="hljs-string">&quot;nonce&quot;</span>)))
+            <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">BadCredentialsException</span>(<span class="hljs-string">&quot;nonce inválido (possível replay)&quot;</span>);
+        <span class="hljs-keyword">return</span> jwt;
+    }
+}</code></pre></div>
+<h3 id="mapa-de-decisao">Mapa de decisão<a class="anchor" href="#mapa-de-decisao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Tenho usuários próprios, um sistema só
+   → login local + JWT próprio (tópicos 2 a 4)
+
+Quero &quot;Entrar com Google/GitHub&quot;
+   → OIDC como OAuth2 Client (este tópico)
+
+Tenho 5 aplicações internas e quero um login só
+   → provedor central (Keycloak/Entra/Okta) + cada app como Client ou Resource Server
+
+Serviço A chama o serviço B, sem usuário
+   → OAuth2 Client Credentials (tópico 5)
+
+Minha API recebe tokens de um provedor
+   → Resource Server com issuer-uri (JWKS)</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -229,7 +381,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/05-oauth-2-0.html"><span>Anterior</span><strong>5. OAuth 2.0</strong></a><a class="next" href="../fase-6/07-rbac.html"><span>Próxima</span><strong>7. RBAC</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-que-o-oidc-adiciona">O que o OIDC adiciona</a></li><li class="l2"><a href="#id-token-access-token">ID token ≠ access token</a></li><li class="l2"><a href="#claims-padrao">Claims padrão</a></li><li class="l2"><a href="#nonce-e-state">nonce e state</a></li><li class="l2"><a href="#login-com-oidc-no-spring">Login com OIDC no Spring</a></li><li class="l2"><a href="#vinculando-o-usuario-externo-ao-seu-banco">Vinculando o usuário externo ao seu banco</a></li><li class="l2"><a href="#logout">Logout</a></li><li class="l2"><a href="#sso">SSO</a></li><li class="l2"><a href="#quando-usar-cada-coisa">Quando usar cada coisa</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-que-o-oidc-adiciona">O que o OIDC adiciona</a></li><li class="l2"><a href="#id-token-access-token">ID token ≠ access token</a></li><li class="l2"><a href="#claims-padrao">Claims padrão</a></li><li class="l2"><a href="#nonce-e-state">nonce e state</a></li><li class="l2"><a href="#login-com-oidc-no-spring">Login com OIDC no Spring</a></li><li class="l2"><a href="#vinculando-o-usuario-externo-ao-seu-banco">Vinculando o usuário externo ao seu banco</a></li><li class="l2"><a href="#logout">Logout</a></li><li class="l2"><a href="#sso">SSO</a></li><li class="l2"><a href="#quando-usar-cada-coisa">Quando usar cada coisa</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#lendo-a-configuracao-de-descoberta">Lendo a configuração de descoberta</a></li><li class="l3"><a href="#varios-provedores-ao-mesmo-tempo">Vários provedores ao mesmo tempo</a></li><li class="l3"><a href="#vinculando-a-conta-externa-ao-usuario-local">Vinculando a conta externa ao usuário local</a></li><li class="l3"><a href="#trocando-o-login-social-por-um-jwt-proprio">Trocando o login social por um JWT próprio</a></li><li class="l3"><a href="#logout-que-tambem-encerra-a-sessao-no-provedor">Logout que também encerra a sessão no provedor</a></li><li class="l3"><a href="#lendo-e-validando-um-id-token-manualmente">Lendo e validando um ID token manualmente</a></li><li class="l3"><a href="#mapa-de-decisao">Mapa de decisão</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 6</a><i>/</i><span>Autenticação e autorização</span></nav><p class="eyebrow">Fase 6 · Tópico 2 de 11</p><h1>Autenticação e autorização</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#definicoes">Definições</a></li><li><a href="#fatores-de-autenticacao">Fatores de autenticação</a></li><li><a href="#autenticando-usuarios-do-banco">Autenticando usuários do banco</a></li><li><a href="#autenticacao-programatica-endpoint-de-login">Autenticação programática (endpoint de login)</a></li><li><a href="#entry-point-e-handler-de-acesso-negado">Entry point e handler de acesso negado</a></li><li><a href="#autorizacao-onde-decidir">Autorização: onde decidir</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#definicoes">Definições</a></li><li><a href="#fatores-de-autenticacao">Fatores de autenticação</a></li><li><a href="#autenticando-usuarios-do-banco">Autenticando usuários do banco</a></li><li><a href="#autenticacao-programatica-endpoint-de-login">Autenticação programática (endpoint de login)</a></li><li><a href="#entry-point-e-handler-de-acesso-negado">Entry point e handler de acesso negado</a></li><li><a href="#autorizacao-onde-decidir">Autorização: onde decidir</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>São palavras parecidas com significados diferentes. Confundi-las é a origem de muitas falhas.</p>
 <h2 id="definicoes">Definições<a class="anchor" href="#definicoes" aria-label="Link para esta seção">#</a></h2>
 <div class="table-wrap"><table>
@@ -224,6 +224,168 @@
 </tbody>
 </table></div>
 <p>Use as três em camadas: a rota barra o óbvio, o método protege a operação e o domínio garante a regra de negócio.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="cadastro-completo-com-os-cuidados-certos">Cadastro completo, com os cuidados certos<a class="anchor" href="#cadastro-completo-com-os-cuidados-certos" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">CadastroRequest</span><span class="hljs-params">(
+    @NotBlank @Email @Size(max = 180)</span> String email,
+    <span class="hljs-meta">@NotBlank</span> <span class="hljs-meta">@Size(min = 10, max = 64)</span> String senha,        <span class="hljs-comment">// máximo por causa do BCrypt (tópico 3)</span>
+    <span class="hljs-meta">@NotBlank</span> <span class="hljs-meta">@Size(max = 120)</span> String nome) {
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">toString</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;CadastroRequest[email=%s, senha=***]&quot;</span>.formatted(email); }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CadastroService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> UsuarioRepository repo;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PapelRepository papeis;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PasswordEncoder encoder;
+
+    CadastroService(UsuarioRepository repo, PapelRepository papeis, PasswordEncoder encoder) {
+        <span class="hljs-built_in">this</span>.repo = repo; <span class="hljs-built_in">this</span>.papeis = papeis; <span class="hljs-built_in">this</span>.encoder = encoder;
+    }
+
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">cadastrar</span><span class="hljs-params">(CadastroRequest req)</span> {
+        <span class="hljs-type">Papel</span> <span class="hljs-variable">user</span> <span class="hljs-operator">=</span> papeis.findByNome(<span class="hljs-string">&quot;USER&quot;</span>).orElseThrow();
+        <span class="hljs-keyword">try</span> {
+            <span class="hljs-type">Usuario</span> <span class="hljs-variable">u</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Usuario</span>(req.email().toLowerCase().trim(),
+                                    encoder.encode(req.senha()),
+                                    req.nome(),
+                                    Set.of(user));                    <span class="hljs-comment">// o PAPEL vem do servidor</span>
+            repo.saveAndFlush(u);
+        } <span class="hljs-keyword">catch</span> (DataIntegrityViolationException e) {
+            <span class="hljs-comment">// e-mail já existe: NÃO conte isso ao cliente (enumeração de usuários)</span>
+            log.info(<span class="hljs-string">&quot;tentativa de cadastro com e-mail existente&quot;</span>);
+        }
+        <span class="hljs-comment">// resposta idêntica nos dois casos; a confirmação vai por e-mail</span>
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@PostMapping(&quot;/api/auth/cadastro&quot;)</span>
+<span class="hljs-meta">@ResponseStatus(HttpStatus.ACCEPTED)</span>
+<span class="hljs-type">void</span> <span class="hljs-title function_">cadastrar</span><span class="hljs-params">(<span class="hljs-meta">@Valid</span> <span class="hljs-meta">@RequestBody</span> CadastroRequest req)</span> { service.cadastrar(req); }</code></pre></div>
+<h3 id="userdetailsservice-com-conta-bloqueada-e-expirada"><code>UserDetailsService</code> com conta bloqueada e expirada<a class="anchor" href="#userdetailsservice-com-conta-bloqueada-e-expirada" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">UsuarioDetailsService</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">UserDetailsService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> UsuarioRepository repo;
+    UsuarioDetailsService(UsuarioRepository repo) { <span class="hljs-built_in">this</span>.repo = repo; }
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-meta">@Transactional(readOnly = true)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">UserDetails</span> <span class="hljs-title function_">loadUserByUsername</span><span class="hljs-params">(String email)</span> {
+        <span class="hljs-type">Usuario</span> <span class="hljs-variable">u</span> <span class="hljs-operator">=</span> repo.findByEmailIgnoreCaseWithPapeis(email)
+            .orElseThrow(() -&gt; <span class="hljs-keyword">new</span> <span class="hljs-title class_">UsernameNotFoundException</span>(<span class="hljs-string">&quot;Credenciais inválidas&quot;</span>));
+
+        <span class="hljs-keyword">return</span> User.builder()
+            .username(u.getEmail())
+            .password(u.getSenhaHash())
+            .disabled(!u.isAtivo())
+            .accountLocked(u.getBloqueadoAte() != <span class="hljs-literal">null</span> &amp;&amp; u.getBloqueadoAte().isAfter(Instant.now()))
+            .credentialsExpired(u.getSenhaExpiraEm() != <span class="hljs-literal">null</span> &amp;&amp; u.getSenhaExpiraEm().isBefore(Instant.now()))
+            .authorities(authorities(u))
+            .build();
+    }
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">List</span>&lt;GrantedAuthority&gt; <span class="hljs-title function_">authorities</span><span class="hljs-params">(Usuario u)</span> {
+        <span class="hljs-keyword">return</span> u.getPapeis().stream()
+            .flatMap(p -&gt; Stream.concat(
+                Stream.of(<span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleGrantedAuthority</span>(<span class="hljs-string">&quot;ROLE_&quot;</span> + p.getNome())),
+                p.getPermissoes().stream().map(x -&gt; <span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleGrantedAuthority</span>(x.getNome()))))
+            .map(GrantedAuthority.class::cast)
+            .toList();
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Query(&quot;select distinct u from Usuario u left join fetch u.papeis p left join fetch p.permissoes where lower(u.email) = lower(:email)&quot;)</span>
+<span class="hljs-type">Optional</span>&lt;Usuario&gt; <span class="hljs-title function_">findByEmailIgnoreCaseWithPapeis</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;email&quot;)</span> String email)</span>;</code></pre></div>
+<blockquote>
+<p><code>join fetch</code> aqui evita <code>LazyInitializationException</code> e N+1 em <strong>toda</strong> requisição autenticada (Fase 5, tópico 10).</p>
+</blockquote>
+<h3 id="userdetails-proprio-carregando-o-id"><code>UserDetails</code> próprio, carregando o id<a class="anchor" href="#userdetails-proprio-carregando-o-id" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">UsuarioAutenticado</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">UserDetails</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Long id;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> String email;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> String senhaHash;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> <span class="hljs-type">boolean</span> ativo;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> List&lt;GrantedAuthority&gt; authorities;
+
+    <span class="hljs-type">public</span> <span class="hljs-title function_">UsuarioAutenticado</span><span class="hljs-params">(Usuario u, List&lt;GrantedAuthority&gt; authorities)</span> {
+        <span class="hljs-built_in">this</span>.id = u.getId(); <span class="hljs-built_in">this</span>.email = u.getEmail(); <span class="hljs-built_in">this</span>.senhaHash = u.getSenhaHash();
+        <span class="hljs-built_in">this</span>.ativo = u.isAtivo(); <span class="hljs-built_in">this</span>.authorities = authorities;
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Long</span> <span class="hljs-title function_">getId</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> id; }                       <span class="hljs-comment">// o que faltava: o id, sem nova consulta</span>
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">getUsername</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> email; }
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">getPassword</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> senhaHash; }
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">Collection</span>&lt;? extends GrantedAuthority&gt; <span class="hljs-title function_">getAuthorities</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> authorities; }
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">isEnabled</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> ativo; }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping(&quot;/api/eu/pedidos&quot;)</span>
+<span class="hljs-type">List</span>&lt;PedidoDto&gt; <span class="hljs-title function_">meusPedidos</span><span class="hljs-params">(<span class="hljs-meta">@AuthenticationPrincipal</span> UsuarioAutenticado usuario)</span> {
+    <span class="hljs-keyword">return</span> service.doUsuario(usuario.getId());
+}</code></pre></div>
+<h3 id="contando-falhas-de-login-com-eventos">Contando falhas de login com eventos<a class="anchor" href="#contando-falhas-de-login-com-eventos" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">TentativasDeLogin</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> UsuarioRepository repo;
+    TentativasDeLogin(UsuarioRepository repo) { <span class="hljs-built_in">this</span>.repo = repo; }
+
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">falhou</span><span class="hljs-params">(AuthenticationFailureBadCredentialsException e)</span> {
+        <span class="hljs-type">String</span> <span class="hljs-variable">email</span> <span class="hljs-operator">=</span> String.valueOf(e.getAuthentication().getName());
+        repo.findByEmailIgnoreCase(email).ifPresent(u -&gt; {
+            u.registrarFalha();                                    <span class="hljs-comment">// incrementa contador</span>
+            <span class="hljs-keyword">if</span> (u.getFalhasLogin() &gt;= <span class="hljs-number">5</span>) u.bloquearPor(Duration.ofMinutes(<span class="hljs-number">15</span>));
+            log.warn(<span class="hljs-string">&quot;falha de login email={} total={}&quot;</span>, mascarar(email), u.getFalhasLogin());
+        });
+    }
+
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">sucesso</span><span class="hljs-params">(AuthenticationSuccessEvent e)</span> {
+        repo.findByEmailIgnoreCase(e.getAuthentication().getName())
+            .ifPresent(Usuario::zerarFalhas);
+    }
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">String</span> <span class="hljs-title function_">mascarar</span><span class="hljs-params">(String email)</span> {
+        <span class="hljs-type">int</span> <span class="hljs-variable">at</span> <span class="hljs-operator">=</span> email.indexOf(<span class="hljs-string">&#x27;@&#x27;</span>);
+        <span class="hljs-keyword">return</span> at &lt;= <span class="hljs-number">1</span> ? <span class="hljs-string">&quot;***&quot;</span> : email.charAt(<span class="hljs-number">0</span>) + <span class="hljs-string">&quot;***&quot;</span> + email.substring(at);
+    }
+}</code></pre></div>
+<h3 id="troca-de-senha-exige-a-senha-atual">Troca de senha (exige a senha atual)<a class="anchor" href="#troca-de-senha-exige-a-senha-atual" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">TrocaSenhaRequest</span><span class="hljs-params">(@NotBlank String senhaAtual,
+                                @NotBlank @Size(min = 10, max = 64)</span> String novaSenha) {}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Transactional</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">trocarSenha</span><span class="hljs-params">(Long usuarioId, TrocaSenhaRequest req)</span> {
+    <span class="hljs-type">Usuario</span> <span class="hljs-variable">u</span> <span class="hljs-operator">=</span> repo.findById(usuarioId).orElseThrow();
+
+    <span class="hljs-keyword">if</span> (!encoder.matches(req.senhaAtual(), u.getSenhaHash())) {
+        <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">BadCredentialsException</span>(<span class="hljs-string">&quot;Senha atual inválida&quot;</span>);
+    }
+    <span class="hljs-keyword">if</span> (encoder.matches(req.novaSenha(), u.getSenhaHash())) {
+        <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">RegraDeNegocio</span>(<span class="hljs-string">&quot;A nova senha deve ser diferente da atual&quot;</span>);
+    }
+
+    u.definirSenha(encoder.encode(req.novaSenha()));
+    u.incrementarTokenVersion();                 <span class="hljs-comment">// invalida JWTs antigos (tópico 4)</span>
+    refreshTokens.revogarTodosDoUsuario(u.getId());
+    eventos.publishEvent(<span class="hljs-keyword">new</span> <span class="hljs-title class_">SenhaAlterada</span>(u.getId(), u.getEmail()));   <span class="hljs-comment">// e-mail de aviso</span>
+}</code></pre></div>
+<h3 id="401-e-403-lado-a-lado">401 e 403, lado a lado<a class="anchor" href="#401-e-403-lado-a-lado" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-comment"># sem token</span>
+curl <span class="hljs-attr">-i</span> http://localhost:8080/api/pedidos
+<span class="hljs-comment"># HTTP/1.1 401  {&quot;title&quot;:&quot;Não autenticado&quot;,&quot;status&quot;:401}</span>
+
+<span class="hljs-comment"># com token de USER tentando rota de ADMIN</span>
+curl <span class="hljs-attr">-i</span> <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: Bearer <span class="hljs-variable">$TOKEN_USER</span>&quot;</span> http://localhost:8080/api/admin/usuarios
+<span class="hljs-comment"># HTTP/1.1 403  {&quot;title&quot;:&quot;Acesso negado&quot;,&quot;status&quot;:403}</span>
+
+<span class="hljs-comment"># token expirado</span>
+curl <span class="hljs-attr">-i</span> <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: Bearer <span class="hljs-variable">$TOKEN_VELHO</span>&quot;</span> http://localhost:8080/api/pedidos
+<span class="hljs-comment"># HTTP/1.1 401  WWW-Authenticate: Bearer error=&quot;invalid_token&quot;, error_description=&quot;Jwt expired at …&quot;</span></code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -248,7 +410,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/01-spring-security.html"><span>Anterior</span><strong>1. Spring Security</strong></a><a class="next" href="../fase-6/03-password-hashing-e-bcrypt.html"><span>Próxima</span><strong>3. Password hashing e BCrypt</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#definicoes">Definições</a></li><li class="l2"><a href="#fatores-de-autenticacao">Fatores de autenticação</a></li><li class="l2"><a href="#autenticando-usuarios-do-banco">Autenticando usuários do banco</a></li><li class="l2"><a href="#autenticacao-programatica-endpoint-de-login">Autenticação programática (endpoint de login)</a></li><li class="l2"><a href="#entry-point-e-handler-de-acesso-negado">Entry point e handler de acesso negado</a></li><li class="l2"><a href="#autorizacao-onde-decidir">Autorização: onde decidir</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#definicoes">Definições</a></li><li class="l2"><a href="#fatores-de-autenticacao">Fatores de autenticação</a></li><li class="l2"><a href="#autenticando-usuarios-do-banco">Autenticando usuários do banco</a></li><li class="l2"><a href="#autenticacao-programatica-endpoint-de-login">Autenticação programática (endpoint de login)</a></li><li class="l2"><a href="#entry-point-e-handler-de-acesso-negado">Entry point e handler de acesso negado</a></li><li class="l2"><a href="#autorizacao-onde-decidir">Autorização: onde decidir</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#cadastro-completo-com-os-cuidados-certos">Cadastro completo, com os cuidados certos</a></li><li class="l3"><a href="#userdetailsservice-com-conta-bloqueada-e-expirada">UserDetailsService com conta bloqueada e expirada</a></li><li class="l3"><a href="#userdetails-proprio-carregando-o-id">UserDetails próprio, carregando o id</a></li><li class="l3"><a href="#contando-falhas-de-login-com-eventos">Contando falhas de login com eventos</a></li><li class="l3"><a href="#troca-de-senha-exige-a-senha-atual">Troca de senha (exige a senha atual)</a></li><li class="l3"><a href="#401-e-403-lado-a-lado">401 e 403, lado a lado</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

@@ -270,6 +270,203 @@
 </tbody>
 </table></div>
 <p>Um aspecto é “mágica”: quem lê o serviço não vê o que acontece. Compense com <strong>anotações explícitas</strong> (<code>@Auditado</code>) e nomes claros.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="um-aspecto-de-auditoria-do-zero">Um aspecto de auditoria, do zero<a class="anchor" href="#um-aspecto-de-auditoria-do-zero" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Documented</span>
+<span class="hljs-meta">@Retention(RetentionPolicy.RUNTIME)</span>
+<span class="hljs-meta">@Target(ElementType.METHOD)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-meta">@interface</span> Auditar { <span class="hljs-type">String</span> <span class="hljs-title function_">acao</span><span class="hljs-params">()</span>; }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Aspect</span>
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AuditoriaAspect</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">final</span> <span class="hljs-type">Logger</span> <span class="hljs-variable">log</span> <span class="hljs-operator">=</span> LoggerFactory.getLogger(AuditoriaAspect.class);
+
+    <span class="hljs-meta">@Around(&quot;@annotation(auditar)&quot;)</span>
+    <span class="hljs-type">Object</span> <span class="hljs-title function_">registrar</span><span class="hljs-params">(ProceedingJoinPoint jp, Auditar auditar)</span> <span class="hljs-keyword">throws</span> Throwable {
+        <span class="hljs-type">long</span> <span class="hljs-variable">inicio</span> <span class="hljs-operator">=</span> System.nanoTime();
+        <span class="hljs-type">String</span> <span class="hljs-variable">metodo</span> <span class="hljs-operator">=</span> jp.getSignature().toShortString();
+        <span class="hljs-keyword">try</span> {
+            <span class="hljs-type">Object</span> <span class="hljs-variable">resultado</span> <span class="hljs-operator">=</span> jp.proceed();                      <span class="hljs-comment">// executa o método original</span>
+            log.info(<span class="hljs-string">&quot;acao={} metodo={} status=OK duracaoMs={}&quot;</span>,
+                auditar.acao(), metodo, (System.nanoTime() - inicio) / <span class="hljs-number">1_000_000</span>);
+            <span class="hljs-keyword">return</span> resultado;
+        } <span class="hljs-keyword">catch</span> (Throwable ex) {
+            log.warn(<span class="hljs-string">&quot;acao={} metodo={} status=ERRO causa={}&quot;</span>, auditar.acao(), metodo, ex.toString());
+            <span class="hljs-keyword">throw</span> ex;                                             <span class="hljs-comment">// NUNCA engula a exceção</span>
+        }
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span> {
+    <span class="hljs-meta">@Auditar(acao = &quot;PEDIDO_CANCELADO&quot;)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">cancelar</span><span class="hljs-params">(Long id)</span> { <span class="hljs-comment">/* … */</span> }
+}</code></pre></div>
+<h3 id="os-cinco-tipos-de-advice">Os cinco tipos de <em>advice</em><a class="anchor" href="#os-cinco-tipos-de-advice" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Aspect</span>
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">TiposDeAdvice</span> {
+
+    <span class="hljs-meta">@Pointcut(&quot;execution(* br.com.loja..service..*(..))&quot;)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">camadaDeServico</span><span class="hljs-params">()</span> {}                                   <span class="hljs-comment">// pointcut nomeado, reutilizável</span>
+
+    <span class="hljs-meta">@Before(&quot;camadaDeServico()&quot;)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">antes</span><span class="hljs-params">(JoinPoint jp)</span> { }
+
+    <span class="hljs-meta">@AfterReturning(pointcut = &quot;camadaDeServico()&quot;, returning = &quot;resultado&quot;)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">aoRetornar</span><span class="hljs-params">(JoinPoint jp, Object resultado)</span> { }
+
+    <span class="hljs-meta">@AfterThrowing(pointcut = &quot;camadaDeServico()&quot;, throwing = &quot;ex&quot;)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">aoFalhar</span><span class="hljs-params">(JoinPoint jp, Throwable ex)</span> { }
+
+    <span class="hljs-meta">@After(&quot;camadaDeServico()&quot;)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">sempre</span><span class="hljs-params">(JoinPoint jp)</span> { }                               <span class="hljs-comment">// como o finally</span>
+
+    <span class="hljs-meta">@Around(&quot;camadaDeServico()&quot;)</span>
+    <span class="hljs-type">Object</span> <span class="hljs-title function_">envolvendo</span><span class="hljs-params">(ProceedingJoinPoint jp)</span> <span class="hljs-keyword">throws</span> Throwable { <span class="hljs-keyword">return</span> jp.proceed(); }
+}</code></pre></div>
+<h3 id="expressoes-de-pointcut-mais-comuns">Expressões de pointcut mais comuns<a class="anchor" href="#expressoes-de-pointcut-mais-comuns" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Expressão</th>
+<th>Casa com</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>execution(* br.com.loja.service.*.*(..))</code></td>
+<td>Qualquer método das classes do pacote <code>service</code></td>
+</tr>
+<tr>
+<td><code>execution(public * *(..))</code></td>
+<td>Qualquer método público</td>
+</tr>
+<tr>
+<td><code>within(br.com.loja.repository..*)</code></td>
+<td>Tudo dentro do pacote e subpacotes</td>
+</tr>
+<tr>
+<td><code>@annotation(br.com.loja.Auditar)</code></td>
+<td>Métodos com a anotação</td>
+</tr>
+<tr>
+<td><code>@within(org.springframework.stereotype.Service)</code></td>
+<td>Métodos de classes anotadas com <code>@Service</code></td>
+</tr>
+<tr>
+<td><code>args(Long, ..)</code></td>
+<td>Primeiro parâmetro <code>Long</code></td>
+</tr>
+<tr>
+<td><code>bean(*Service)</code></td>
+<td>Beans cujo nome termina em <code>Service</code></td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Around(&quot;execution(* br.com.loja..*(..)) &amp;&amp; @annotation(medir) &amp;&amp; args(id, ..)&quot;)</span>
+<span class="hljs-type">Object</span> <span class="hljs-title function_">exemplo</span><span class="hljs-params">(ProceedingJoinPoint jp, Medir medir, Long id)</span> <span class="hljs-keyword">throws</span> Throwable { <span class="hljs-keyword">return</span> jp.proceed(); }</code></pre></div>
+<h3 id="lendo-e-alterando-argumentos">Lendo e alterando argumentos<a class="anchor" href="#lendo-e-alterando-argumentos" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Aspect</span>
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">MascaraAspect</span> {
+
+    <span class="hljs-meta">@Around(&quot;@annotation(MascararLog)&quot;)</span>
+    <span class="hljs-type">Object</span> <span class="hljs-title function_">mascarar</span><span class="hljs-params">(ProceedingJoinPoint jp)</span> <span class="hljs-keyword">throws</span> Throwable {
+        <span class="hljs-type">Object</span>[] <span class="hljs-variable">args</span> <span class="hljs-operator">=</span> jp.getArgs();
+        <span class="hljs-type">Object</span>[] <span class="hljs-variable">paraLog</span> <span class="hljs-operator">=</span> Arrays.stream(args)
+            .map(a -&gt; a <span class="hljs-keyword">instanceof</span> String s &amp;&amp; s.contains(<span class="hljs-string">&quot;@&quot;</span>) ? <span class="hljs-string">&quot;***@***&quot;</span> : a)
+            .toArray();
+        LoggerFactory.getLogger(jp.getTarget().getClass()).debug(<span class="hljs-string">&quot;args={}&quot;</span>, Arrays.toString(paraLog));
+        <span class="hljs-keyword">return</span> jp.proceed(args);                 <span class="hljs-comment">// proceed(args) permitiria alterar os argumentos</span>
+    }
+}</code></pre></div>
+<h3 id="nova-tentativa-com-around">Nova tentativa com <code>@Around</code><a class="anchor" href="#nova-tentativa-com-around" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Documented</span> <span class="hljs-meta">@Retention(RetentionPolicy.RUNTIME)</span> <span class="hljs-meta">@Target(ElementType.METHOD)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-meta">@interface</span> Tentar { <span class="hljs-type">int</span> <span class="hljs-title function_">vezes</span><span class="hljs-params">()</span> <span class="hljs-keyword">default</span> <span class="hljs-number">3</span>; <span class="hljs-type">long</span> <span class="hljs-title function_">esperaMs</span><span class="hljs-params">()</span> <span class="hljs-keyword">default</span> <span class="hljs-number">200</span>; }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Aspect</span>
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">RetryAspect</span> {
+
+    <span class="hljs-meta">@Around(&quot;@annotation(tentar)&quot;)</span>
+    <span class="hljs-type">Object</span> <span class="hljs-title function_">executar</span><span class="hljs-params">(ProceedingJoinPoint jp, Tentar tentar)</span> <span class="hljs-keyword">throws</span> Throwable {
+        <span class="hljs-type">Throwable</span> <span class="hljs-variable">ultima</span> <span class="hljs-operator">=</span> <span class="hljs-literal">null</span>;
+        <span class="hljs-keyword">for</span> (<span class="hljs-type">int</span> <span class="hljs-variable">i</span> <span class="hljs-operator">=</span> <span class="hljs-number">1</span>; i &lt;= tentar.vezes(); i++) {
+            <span class="hljs-keyword">try</span> { <span class="hljs-keyword">return</span> jp.proceed(); }
+            <span class="hljs-keyword">catch</span> (ServicoIndisponivel ex) {                     <span class="hljs-comment">// só falhas transitórias</span>
+                ultima = ex;
+                Thread.sleep(tentar.esperaMs() * (<span class="hljs-type">long</span>) Math.pow(<span class="hljs-number">2</span>, i - <span class="hljs-number">1</span>));   <span class="hljs-comment">// backoff exponencial</span>
+            }
+        }
+        <span class="hljs-keyword">throw</span> ultima;
+    }
+}</code></pre></div>
+<p>Para produção, prefira o <strong>Resilience4j</strong> ou o <strong>Spring Retry</strong>, que já tratam <em>jitter</em>, métricas e circuito aberto.</p>
+<h3 id="a-armadilha-da-auto-invocacao">A armadilha da auto-invocação<a class="anchor" href="#a-armadilha-da-auto-invocacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">RelatorioService</span> {
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">gerarTudo</span><span class="hljs-params">()</span> {
+        gerarUm();            <span class="hljs-comment">// chamada interna: NÃO passa pelo proxy → @Auditar e @Transactional IGNORADOS</span>
+    }
+
+    <span class="hljs-meta">@Auditar(acao = &quot;RELATORIO&quot;)</span>
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">gerarUm</span><span class="hljs-params">()</span> { }
+}</code></pre></div>
+<p>Saídas possíveis:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// 1) mover o método anotado para outro bean (melhor)</span>
+<span class="hljs-meta">@Service</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">RelatorioItemService</span> { <span class="hljs-meta">@Transactional</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">gerarUm</span><span class="hljs-params">()</span> { } }
+
+<span class="hljs-comment">// 2) injetar a si mesmo (funciona, mas é um cheiro de projeto)</span>
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">RelatorioService</span> {
+    <span class="hljs-meta">@Lazy</span> <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> RelatorioService self;
+    RelatorioService(<span class="hljs-meta">@Lazy</span> RelatorioService self) { <span class="hljs-built_in">this</span>.self = self; }
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">gerarTudo</span><span class="hljs-params">()</span> { self.gerarUm(); }
+}</code></pre></div>
+<h3 id="vendo-o-proxy">Vendo o proxy<a class="anchor" href="#vendo-o-proxy" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ProvaDoProxy</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">ApplicationRunner</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PedidoService service;
+    ProvaDoProxy(PedidoService service) { <span class="hljs-built_in">this</span>.service = service; }
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">run</span><span class="hljs-params">(ApplicationArguments args)</span> {
+        System.out.println(service.getClass().getName());
+        <span class="hljs-comment">// br.com.loja.PedidoService$$SpringCGLIB$$0   ← não é a sua classe, é o proxy</span>
+        System.out.println(AopUtils.isCglibProxy(service) + <span class="hljs-string">&quot; / &quot;</span> + AopUtils.isJdkDynamicProxy(service));
+    }
+}</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tipo de proxy</th>
+<th>Quando</th>
+<th>Limitação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>JDK dynamic proxy</strong></td>
+<td>O bean implementa interface</td>
+<td>Só métodos da interface</td>
+</tr>
+<tr>
+<td><strong>CGLIB</strong> (padrão no Boot)</td>
+<td>Sem interface</td>
+<td>Não intercepta <code>private</code>, <code>static</code> nem <code>final</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="aspectos-que-voce-ja-usava-sem-saber">Aspectos que você já usava sem saber<a class="anchor" href="#aspectos-que-voce-ja-usava-sem-saber" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Transactional</span>      <span class="hljs-comment">// abre/fecha transação em volta do método</span>
+<span class="hljs-meta">@Cacheable</span>          <span class="hljs-comment">// consulta o cache antes de executar</span>
+<span class="hljs-meta">@Async</span>              <span class="hljs-comment">// executa em outra thread</span>
+<span class="hljs-meta">@PreAuthorize</span>       <span class="hljs-comment">// checa permissão antes (Fase 6)</span>
+<span class="hljs-meta">@Timed</span>              <span class="hljs-comment">// mede o tempo (Actuator)</span>
+<span class="hljs-meta">@Retryable</span>          <span class="hljs-comment">// repete em caso de falha</span></code></pre></div>
+<p>Todas seguem a mesma mecânica: anotação → proxy → <em>advice</em>. Entender AOP é entender por que elas às vezes &quot;não funcionam&quot;.</p>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -296,7 +493,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/10-spring-events.html"><span>Anterior</span><strong>10. Spring Events</strong></a><a class="next" href="../fase-4/projeto-integrador.html"><span>Próxima</span><strong>Projeto integrador</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#vocabulario">Vocabulário</a></li><li class="l2"><a href="#dependencia">Dependência</a></li><li class="l2"><a href="#tipos-de-advice">Tipos de advice</a></li><li class="l2"><a href="#primeiro-aspecto-medir-tempo">Primeiro aspecto: medir tempo</a></li><li class="l2"><a href="#pointcuts-dizendo-onde">Pointcuts: dizendo onde</a></li><li class="l2"><a href="#aspecto-dirigido-por-anotacao-o-mais-limpo">Aspecto dirigido por anotação (o mais limpo)</a></li><li class="l2"><a href="#como-funciona-por-baixo-proxies">Como funciona por baixo: proxies</a></li><li class="l2"><a href="#as-armadilhas-leia-com-atencao">As armadilhas (leia com atenção)</a></li><li class="l2"><a href="#quando-usar-e-quando-nao">Quando usar (e quando não)</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#vocabulario">Vocabulário</a></li><li class="l2"><a href="#dependencia">Dependência</a></li><li class="l2"><a href="#tipos-de-advice">Tipos de advice</a></li><li class="l2"><a href="#primeiro-aspecto-medir-tempo">Primeiro aspecto: medir tempo</a></li><li class="l2"><a href="#pointcuts-dizendo-onde">Pointcuts: dizendo onde</a></li><li class="l2"><a href="#aspecto-dirigido-por-anotacao-o-mais-limpo">Aspecto dirigido por anotação (o mais limpo)</a></li><li class="l2"><a href="#como-funciona-por-baixo-proxies">Como funciona por baixo: proxies</a></li><li class="l2"><a href="#as-armadilhas-leia-com-atencao">As armadilhas (leia com atenção)</a></li><li class="l2"><a href="#quando-usar-e-quando-nao">Quando usar (e quando não)</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#um-aspecto-de-auditoria-do-zero">Um aspecto de auditoria, do zero</a></li><li class="l3"><a href="#os-cinco-tipos-de-advice">Os cinco tipos de advice</a></li><li class="l3"><a href="#expressoes-de-pointcut-mais-comuns">Expressões de pointcut mais comuns</a></li><li class="l3"><a href="#lendo-e-alterando-argumentos">Lendo e alterando argumentos</a></li><li class="l3"><a href="#nova-tentativa-com-around">Nova tentativa com @Around</a></li><li class="l3"><a href="#a-armadilha-da-auto-invocacao">A armadilha da auto-invocação</a></li><li class="l3"><a href="#vendo-o-proxy">Vendo o proxy</a></li><li class="l3"><a href="#aspectos-que-voce-ja-usava-sem-saber">Aspectos que você já usava sem saber</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

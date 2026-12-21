@@ -265,6 +265,190 @@ Se `A` depende de `B` e `B` depende de `A`, não há ordem possível de criaçã
 
 Por padrão cada bean é um **singleton**: uma única instância compartilhada por **todas as requisições, em threads diferentes**. Logo, **não guarde estado mutável de requisição em campos** de `@Service` e `@Controller`: é uma *race condition* garantida. Campos `final` com dependências são seguros; contadores e caches precisam de `AtomicLong`, `ConcurrentHashMap` e afins.
 
+### Mais exemplos na prática
+
+#### Três formas de injetar (e por que só uma é recomendada)
+
+```java
+@Service
+class PorConstrutor {                       // RECOMENDADO
+    private final PedidoRepository repo;    // final: garantido no construtor
+    PorConstrutor(PedidoRepository repo) { this.repo = repo; }
+}
+
+@Service
+class PorCampo {
+    @Autowired private PedidoRepository repo;   // sem final, difícil de testar sem reflexão
+}
+
+@Service
+class PorSetter {
+    private PedidoRepository repo;
+    @Autowired void setRepo(PedidoRepository repo) { this.repo = repo; }  // útil para dependência opcional
+}
+```
+
+Com **um único** construtor, o `@Autowired` é dispensável desde o Spring 4.3. O teste unitário fica trivial:
+
+```java
+var service = new PorConstrutor(new PedidoRepositoryFake());   // sem contexto Spring, sem mock mágico
+```
+
+#### Uma interface, várias implementações
+
+```java
+interface CalculadoraFrete { String nome(); BigDecimal calcular(Pedido p); }
+
+@Component class FreteSedex   implements CalculadoraFrete { public String nome() { return "SEDEX"; } /* … */ }
+@Component class FretePac     implements CalculadoraFrete { public String nome() { return "PAC"; }   /* … */ }
+@Component class FreteRetirada implements CalculadoraFrete { public String nome() { return "RETIRADA"; } /* … */ }
+```
+
+O Spring injeta **todas** em uma `List` ou em um `Map` indexado pelo nome do bean:
+
+```java
+@Service
+class FreteService {
+
+    private final Map<String, CalculadoraFrete> porNome;
+
+    FreteService(List<CalculadoraFrete> calculadoras) {
+        this.porNome = calculadoras.stream()
+            .collect(Collectors.toMap(CalculadoraFrete::nome, Function.identity()));
+    }
+
+    BigDecimal calcular(String modalidade, Pedido pedido) {
+        CalculadoraFrete c = porNome.get(modalidade);
+        if (c == null) throw new IllegalArgumentException("Modalidade desconhecida: " + modalidade);
+        return c.calcular(pedido);
+    }
+}
+```
+
+Esse é o padrão **Strategy** com o contêiner fazendo o registro: para suportar uma nova modalidade, basta criar a classe. Nenhum `if` precisa ser alterado.
+
+#### Desempate: `@Primary`, `@Qualifier` e qualificador próprio
+
+```java
+@Component @Primary          class SmtpEmailSender  implements EmailSender {}   // escolhido por padrão
+@Component("sendgrid")       class SendGridSender   implements EmailSender {}
+```
+
+```java
+@Service
+class NotificacaoService {
+    NotificacaoService(EmailSender padrao,                       // SmtpEmailSender (@Primary)
+                       @Qualifier("sendgrid") EmailSender marketing) { }
+}
+```
+
+Para fugir de `String` mágica, crie uma anotação qualificadora:
+
+```java
+@Qualifier
+@Retention(RetentionPolicy.RUNTIME)
+@Target({ElementType.TYPE, ElementType.PARAMETER, ElementType.METHOD})
+public @interface Transacional2 {}
+```
+
+```java
+@Component @Transacional2 class GatewayDeProducao implements PagamentoGateway {}
+
+@Service
+class Checkout {
+    Checkout(@Transacional2 PagamentoGateway gateway) { }    // erro de compilação se o nome mudar
+}
+```
+
+#### Dependência opcional e `ObjectProvider`
+
+```java
+@Service
+class RelatorioService {
+
+    private final ObjectProvider<AuditoriaClient> auditoria;   // pode não existir no contexto
+
+    RelatorioService(ObjectProvider<AuditoriaClient> auditoria) { this.auditoria = auditoria; }
+
+    void gerar() {
+        // …
+        auditoria.ifAvailable(a -> a.registrar("relatorio.gerado"));
+    }
+}
+```
+
+```java
+@Service
+class Alternativa {
+    Alternativa(Optional<AuditoriaClient> auditoria,        // Optional também funciona
+                @Autowired(required = false) MetricasClient metricas) { }
+}
+```
+
+#### Registrando beans de classes de terceiros
+
+Classes que você não pode anotar (de uma biblioteca) viram beans com `@Bean`:
+
+```java
+@Configuration
+class IntegracaoConfig {
+
+    @Bean
+    RestClient correiosClient(RestClient.Builder builder,
+                              @Value("${app.correios.url}") String url) {
+        return builder.baseUrl(url).build();
+    }
+
+    @Bean(destroyMethod = "shutdown")
+    ExecutorService relatorioExecutor() {
+        return Executors.newFixedThreadPool(4);
+    }
+}
+```
+
+Dentro de uma classe `@Configuration`, chamar `correiosClient()` de outro método `@Bean` **não** cria um segundo objeto: o Spring intercepta a chamada e devolve o singleton (modo *full* do `@Configuration`).
+
+#### Injetando valores, não só objetos
+
+```java
+@Service
+class ImportacaoService {
+
+    private final int loteMaximo;
+    private final List<String> extensoes;
+    private final Duration timeout;
+
+    ImportacaoService(@Value("${app.importacao.lote:500}") int loteMaximo,
+                      @Value("${app.importacao.extensoes:csv,txt}") List<String> extensoes,
+                      @Value("${app.importacao.timeout:PT30S}") Duration timeout) {
+        this.loteMaximo = loteMaximo;
+        this.extensoes = extensoes;
+        this.timeout = timeout;
+    }
+}
+```
+
+#### Quebrando uma dependência circular
+
+```java
+// PROBLEMA: A precisa de B e B precisa de A → a aplicação nem sobe
+@Service class PedidoService { PedidoService(NotaFiscalService n) {} }
+@Service class NotaFiscalService { NotaFiscalService(PedidoService p) {} }
+```
+
+A solução é **redesenhar**, não contornar. Extraia o que os dois compartilham:
+
+```java
+@Service class CalculoImpostos { BigDecimal calcular(Pedido p) { /* … */ } }
+
+@Service class PedidoService    { PedidoService(CalculoImpostos c) {} }
+@Service class NotaFiscalService { NotaFiscalService(CalculoImpostos c) {} }
+```
+
+Ou inverta a dependência com um evento (tópico 10): `PedidoService` publica `PedidoConfirmado` e `NotaFiscalService` escuta.
+
+---
+
 ### Erros comuns
 
 - Criar objetos gerenciados com `new` e esperar que recebam injeção.
@@ -390,6 +574,177 @@ class IntegracaoConfig {
 ```
 
 Esse é o mesmo mecanismo que o Boot usa na auto-configuração (próximo tópico).
+
+### Mais exemplos na prática
+
+#### Ciclo de vida completo, observado
+
+```java
+@Component
+class ConexaoLegado implements InitializingBean, DisposableBean {
+
+    private final String url;
+
+    ConexaoLegado(@Value("${app.legado.url}") String url) {
+        this.url = url;
+        System.out.println("1. construtor");
+    }
+
+    @PostConstruct
+    void abrir() { System.out.println("2. @PostConstruct — abrindo " + url); }
+
+    @Override public void afterPropertiesSet() { System.out.println("3. afterPropertiesSet"); }
+
+    @PreDestroy
+    void fechar() { System.out.println("4. @PreDestroy — liberando recursos"); }
+
+    @Override public void destroy() { System.out.println("5. destroy"); }
+}
+```
+
+Prefira **`@PostConstruct`/`@PreDestroy`** (padrão Jakarta, sem acoplar ao Spring) às interfaces `InitializingBean`/`DisposableBean`.
+
+> Trabalho pesado na inicialização atrasa a subida da aplicação e quebra *health checks*. Para pré-aquecer caches, ouça `ApplicationReadyEvent` (tópico 10) em vez de usar `@PostConstruct`.
+
+#### Prototype dentro de singleton: o erro e as três saídas
+
+```java
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+class Rascunho { private final String id = UUID.randomUUID().toString(); String id() { return id; } }
+```
+
+```java
+@Service
+class Errado {
+    private final Rascunho rascunho;                 // injetado UMA vez; sempre o mesmo objeto
+    Errado(Rascunho rascunho) { this.rascunho = rascunho; }
+}
+```
+
+```java
+@Service
+class ComProvider {
+    private final ObjectProvider<Rascunho> provider;
+    ComProvider(ObjectProvider<Rascunho> provider) { this.provider = provider; }
+    String novo() { return provider.getObject().id(); }      // novo a cada chamada
+}
+```
+
+```java
+@Component
+@Scope(value = ConfigurableBeanFactory.SCOPE_PROTOTYPE, proxyMode = ScopedProxyMode.TARGET_CLASS)
+class RascunhoProxy { }        // injetável direto: o proxy resolve um novo objeto a cada uso
+```
+
+```java
+@Configuration
+class FabricaConfig {
+    @Bean @Scope("prototype")
+    Rascunho rascunho() { return new Rascunho(); }
+
+    @Bean
+    Supplier<Rascunho> fabricaDeRascunho(ObjectProvider<Rascunho> p) { return p::getObject; }
+}
+```
+
+#### Escopos web
+
+```java
+@Component
+@RequestScope                       // um objeto por requisição HTTP
+class ContextoRequisicao {
+    private String correlationId;
+    // getters/setters
+}
+
+@Component
+@SessionScope                       // um por sessão HTTP
+class CarrinhoSessao { private final List<Item> itens = new ArrayList<>(); }
+```
+
+`@RequestScope` e `@SessionScope` já aplicam proxy, então podem ser injetados dentro de singletons. Em uma API **stateless** (Fase 6), evite `@SessionScope`.
+
+#### `@Conditional`: beans que só existem em certas condições
+
+```java
+@Configuration
+class ArmazenamentoConfig {
+
+    @Bean
+    @ConditionalOnMissingBean(Armazenamento.class)      // só se ninguém definiu outro
+    Armazenamento armazenamentoLocal() { return new ArmazenamentoLocal(); }
+
+    @Bean
+    @ConditionalOnProperty(name = "app.storage", havingValue = "s3")
+    Armazenamento armazenamentoS3(@Value("${app.s3.bucket}") String bucket) {
+        return new ArmazenamentoS3(bucket);
+    }
+
+    @Bean
+    @ConditionalOnClass(name = "io.micrometer.core.instrument.MeterRegistry")
+    ColetorDeMetricas coletor() { return new ColetorMicrometer(); }
+}
+```
+
+Condição própria, quando as prontas não bastam:
+
+```java
+class EmLinuxCondition implements Condition {
+    @Override public boolean matches(ConditionContext ctx, AnnotatedTypeMetadata meta) {
+        return System.getProperty("os.name", "").toLowerCase().contains("linux");
+    }
+}
+
+@Bean @Conditional(EmLinuxCondition.class)
+MonitorSistema monitorLinux() { return new MonitorLinux(); }
+```
+
+#### `BeanPostProcessor`: enxergando o contêiner trabalhar
+
+```java
+@Component
+class LogDeCriacao implements BeanPostProcessor {
+
+    @Override
+    public Object postProcessAfterInitialization(Object bean, String nome) {
+        if (bean.getClass().getPackageName().startsWith("br.com.exemplo")) {
+            System.out.printf("bean pronto: %-28s → %s%n", nome, bean.getClass().getSimpleName());
+        }
+        return bean;     // aqui é onde proxies (@Transactional, @Cacheable…) são colocados no lugar
+    }
+}
+```
+
+#### Ordem de inicialização e `@DependsOn`
+
+```java
+@Component("migrador")
+class MigradorDeEsquema { @PostConstruct void rodar() { /* aplica migrations */ } }
+
+@Component
+@DependsOn("migrador")                      // só nasce depois do migrador
+class CacheDeParametros { @PostConstruct void carregar() { /* lê tabela já migrada */ } }
+```
+
+#### Inspecionando os beans em tempo de execução
+
+```java
+@Component
+class Inventario implements CommandLineRunner {
+
+    private final ApplicationContext ctx;
+    Inventario(ApplicationContext ctx) { this.ctx = ctx; }
+
+    @Override public void run(String... args) {
+        System.out.println("total de beans: " + ctx.getBeanDefinitionCount());
+        Arrays.stream(ctx.getBeanNamesForType(CalculadoraFrete.class)).forEach(System.out::println);
+        System.out.println("escopo singleton? " + ctx.isSingleton("freteService"));
+    }
+}
+```
+
+---
 
 ### Erros comuns
 
@@ -542,6 +897,193 @@ class SementeDeDados implements ApplicationRunner {
 ### DevTools e produtividade
 
 O `spring-boot-devtools` reinicia a aplicação automaticamente quando o código muda (reinício rápido com dois *class loaders*) e é desativado quando a aplicação roda como JAR empacotado. Mantenha-o como dependência `runtime`/`optional`.
+
+### Mais exemplos na prática
+
+#### Abrindo `@SpringBootApplication`
+
+```java
+@SpringBootApplication
+public class LojaApplication {
+    public static void main(String[] args) { SpringApplication.run(LojaApplication.class, args); }
+}
+```
+
+```java
+// equivalente, explícito
+@Configuration
+@EnableAutoConfiguration
+@ComponentScan(basePackages = "br.com.loja")
+public class LojaApplication { /* … */ }
+```
+
+```java
+// variações úteis
+@SpringBootApplication(exclude = { DataSourceAutoConfiguration.class })   // desliga uma auto-config
+@SpringBootApplication(scanBasePackages = { "br.com.loja", "br.com.comum" })
+```
+
+#### Personalizando a subida
+
+```java
+public static void main(String[] args) {
+    SpringApplication app = new SpringApplication(LojaApplication.class);
+    app.setBannerMode(Banner.Mode.OFF);
+    app.setDefaultProperties(Map.of("server.port", "8081"));
+    app.setAdditionalProfiles("local");
+    app.addListeners((ApplicationReadyEvent e) ->
+        System.out.println("subiu em " + e.getTimeTaken().toMillis() + " ms"));
+    app.run(args);
+}
+```
+
+```java
+// forma fluente
+new SpringApplicationBuilder(LojaApplication.class)
+    .web(WebApplicationType.SERVLET)
+    .profiles("dev")
+    .run(args);
+```
+
+#### Escrevendo uma auto-configuração própria
+
+É assim que um *starter* interno de empresa funciona. A biblioteca traz a configuração; a aplicação só adiciona a dependência.
+
+```java
+@AutoConfiguration
+@ConditionalOnClass(NotificadorClient.class)
+@EnableConfigurationProperties(NotificadorProperties.class)
+public class NotificadorAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean                       // a aplicação pode sobrescrever
+    @ConditionalOnProperty(prefix = "notificador", name = "enabled", matchIfMissing = true)
+    NotificadorClient notificadorClient(NotificadorProperties props) {
+        return new NotificadorClient(props.url(), props.timeout());
+    }
+}
+```
+
+```java
+@ConfigurationProperties(prefix = "notificador")
+public record NotificadorProperties(String url, @DefaultValue("PT5S") Duration timeout) {}
+```
+
+O registro vai em um arquivo de recursos (Boot 3 e 4):
+
+```text
+src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
+```
+
+```text
+br.com.comum.notificador.NotificadorAutoConfiguration
+```
+
+#### Descobrindo por que um bean existe (ou não)
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--debug
+# ou
+java -jar app.jar --debug
+```
+
+```text
+============================
+CONDITIONS EVALUATION REPORT
+============================
+
+Positive matches:
+-----------------
+   DataSourceAutoConfiguration matched:
+      - @ConditionalOnClass found required class 'javax.sql.DataSource' (OnClassCondition)
+
+Negative matches:
+-----------------
+   RedisAutoConfiguration:
+      Did not match:
+         - @ConditionalOnClass did not find required class
+           'org.springframework.data.redis.core.RedisOperations' (OnClassCondition)
+```
+
+Ler esse relatório é a forma mais rápida de responder "por que o Spring criou isso?" ou "por que o meu bean não apareceu?".
+
+#### Substituindo um bean padrão do Boot
+
+```java
+@Configuration
+class JacksonConfig {
+
+    @Bean                                   // substitui o ObjectMapper padrão
+    ObjectMapper objectMapper() {
+        return JsonMapper.builder()
+            .addModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .serializationInclusion(JsonInclude.Include.NON_NULL)
+            .build();
+    }
+}
+```
+
+Alternativa menos invasiva, que **ajusta** o padrão em vez de trocá-lo:
+
+```java
+@Bean
+Jackson2ObjectMapperBuilderCustomizer jsonCustomizer() {
+    return builder -> builder.simpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX")
+                             .serializationInclusion(JsonInclude.Include.NON_NULL);
+}
+```
+
+> No Spring Boot 4, o Jackson 3 muda os pacotes (`tools.jackson.*`) e alguns nomes de classes de configuração. Confira a documentação da sua versão antes de copiar.
+
+#### Código que roda na subida
+
+```java
+@Component
+@Order(1)
+class CargaInicial implements CommandLineRunner {
+    @Override public void run(String... args) { /* argumentos crus */ }
+}
+
+@Component
+@Order(2)
+class ChecagemDeAmbiente implements ApplicationRunner {
+    @Override public void run(ApplicationArguments args) {
+        if (args.containsOption("reindexar")) { /* --reindexar */ }
+        System.out.println("não-opções: " + args.getNonOptionArgs());
+    }
+}
+```
+
+#### Empacotando e executando
+
+```bash
+./mvnw clean package                 # gera target/loja-0.0.1-SNAPSHOT.jar (fat jar)
+java -jar target/loja-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
+java -Xmx512m -jar app.jar           # opções da JVM vêm ANTES do -jar
+unzip -l target/loja-0.0.1-SNAPSHOT.jar | head     # BOOT-INF/classes, BOOT-INF/lib, org/springframework/boot/loader
+```
+
+```dockerfile
+# imagem enxuta, em camadas, rodando sem root
+FROM eclipse-temurin:25-jre-alpine AS runtime
+RUN addgroup -S app && adduser -S app -G app
+WORKDIR /app
+COPY target/*.jar app.jar
+USER app
+EXPOSE 8080
+ENTRYPOINT ["java","-jar","/app/app.jar"]
+```
+
+```yaml
+server:
+  shutdown: graceful            # termina as requisições em andamento antes de fechar
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+```
+
+---
 
 ### Erros comuns
 
@@ -718,6 +1260,225 @@ Limite o tamanho: `spring.servlet.multipart.max-file-size=5MB`. **Nunca** confie
 
 As estratégias clássicas são por caminho (`/api/v1/...`), por header ou por *media type*. O Spring Framework 7 trouxe suporte de primeira classe ao versionamento (confira a documentação atual para a configuração exata); até dominar isso, `/v1` no caminho continua simples e claro.
 
+### Mais exemplos na prática
+
+#### Um CRUD inteiro, com os códigos HTTP certos
+
+```java
+@RestController
+@RequestMapping("/api/produtos")
+class ProdutoController {
+
+    private final ProdutoService service;
+    ProdutoController(ProdutoService service) { this.service = service; }
+
+    @GetMapping
+    Page<ProdutoResumo> listar(@RequestParam(required = false) String nome,
+                               @PageableDefault(size = 20, sort = "nome") Pageable pageable) {
+        return service.buscar(nome, pageable);
+    }
+
+    @GetMapping("/{id}")
+    ProdutoDetalhe porId(@PathVariable Long id) {
+        return service.porId(id);                       // 404 via exceção + @RestControllerAdvice
+    }
+
+    @PostMapping
+    ResponseEntity<ProdutoDetalhe> criar(@Valid @RequestBody ProdutoRequest req,
+                                         UriComponentsBuilder uri) {
+        ProdutoDetalhe criado = service.criar(req);
+        return ResponseEntity
+            .created(uri.path("/api/produtos/{id}").buildAndExpand(criado.id()).toUri())   // 201 + Location
+            .body(criado);
+    }
+
+    @PutMapping("/{id}")
+    ProdutoDetalhe substituir(@PathVariable Long id, @Valid @RequestBody ProdutoRequest req) {
+        return service.substituir(id, req);             // 200
+    }
+
+    @PatchMapping("/{id}/preco")
+    ProdutoDetalhe reprecificar(@PathVariable Long id, @Valid @RequestBody PrecoRequest req) {
+        return service.reprecificar(id, req.preco());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void excluir(@PathVariable Long id) { service.excluir(id); }   // 204
+}
+```
+
+| Operação | Verbo | Sucesso | Observação |
+| --- | --- | --- | --- |
+| Listar | GET | 200 | Sempre paginado |
+| Criar | POST | **201** | Com cabeçalho `Location` |
+| Substituir | PUT | 200 (ou 204) | Envia o recurso inteiro |
+| Atualizar em parte | PATCH | 200 | Envia só o que muda |
+| Excluir | DELETE | **204** | Sem corpo |
+
+#### Extraindo tudo o que vem na requisição
+
+```java
+@GetMapping("/{id}/itens/{itemId}")
+ItemDto item(@PathVariable Long id,
+             @PathVariable("itemId") Long item,
+             @RequestParam(defaultValue = "false") boolean detalhado,
+             @RequestParam(required = false) List<String> campos,
+             @RequestHeader(value = "X-Correlation-Id", required = false) String correlationId,
+             @CookieValue(value = "tema", defaultValue = "claro") String tema,
+             HttpServletRequest raw) {
+    // …
+}
+```
+
+```java
+@PostMapping(value = "/importar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+ResultadoImportacao importar(@RequestPart("arquivo") MultipartFile arquivo,
+                             @RequestPart("opcoes") @Valid OpcoesImportacao opcoes) throws IOException {
+    if (arquivo.isEmpty()) throw new IllegalArgumentException("arquivo vazio");
+    return service.importar(arquivo.getInputStream(), opcoes);
+}
+```
+
+```java
+@GetMapping("/{id}/nota-fiscal")
+ResponseEntity<Resource> baixar(@PathVariable Long id) {
+    Resource pdf = service.notaFiscal(id);
+    return ResponseEntity.ok()
+        .contentType(MediaType.APPLICATION_PDF)
+        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"nota-" + id + ".pdf\"")
+        .body(pdf);
+}
+```
+
+#### Tratamento de erros centralizado com Problem Details (RFC 9457)
+
+```java
+@RestControllerAdvice
+class ApiExceptionHandler {
+
+    @ExceptionHandler(RecursoNaoEncontrado.class)
+    ProblemDetail naoEncontrado(RecursoNaoEncontrado ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle("Recurso não encontrado");
+        pd.setType(URI.create("https://api.loja.com/erros/nao-encontrado"));
+        pd.setProperty("recurso", ex.getRecurso());
+        return pd;
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ProblemDetail invalido(MethodArgumentNotValidException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dados inválidos");
+        pd.setTitle("Falha de validação");
+        pd.setProperty("campos", ex.getFieldErrors().stream()
+            .collect(Collectors.toMap(FieldError::getField, f ->
+                Objects.requireNonNullElse(f.getDefaultMessage(), "inválido"), (a, b) -> a)));
+        return pd;
+    }
+
+    @ExceptionHandler(Exception.class)
+    ProblemDetail inesperado(Exception ex) {
+        String id = UUID.randomUUID().toString();
+        LoggerFactory.getLogger(getClass()).error("erro inesperado id={}", id, ex);
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(
+            HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno. Informe o id ao suporte.");
+        pd.setProperty("id", id);                      // o detalhe fica no log, não na resposta
+        return pd;
+    }
+}
+```
+
+```json
+{
+  "type": "https://api.loja.com/erros/nao-encontrado",
+  "title": "Recurso não encontrado",
+  "status": 404,
+  "detail": "Produto 42 não existe",
+  "instance": "/api/produtos/42",
+  "recurso": "produto"
+}
+```
+
+#### Filtro × interceptor: quem vê o quê
+
+```java
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
+class CorrelationIdFilter extends OncePerRequestFilter {
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
+        String id = Optional.ofNullable(req.getHeader("X-Correlation-Id")).orElse(UUID.randomUUID().toString());
+        MDC.put("correlationId", id);                   // aparece em todos os logs da requisição
+        res.setHeader("X-Correlation-Id", id);
+        try { chain.doFilter(req, res); } finally { MDC.clear(); }
+    }
+}
+```
+
+```java
+@Component
+class TempoDeExecucaoInterceptor implements HandlerInterceptor {
+
+    @Override
+    public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) {
+        req.setAttribute("inicio", System.nanoTime());
+        if (handler instanceof HandlerMethod hm) {       // o interceptor SABE qual método vai rodar
+            MDC.put("handler", hm.getShortLogMessage());
+        }
+        return true;                                     // false interrompe a requisição
+    }
+
+    @Override
+    public void afterCompletion(HttpServletRequest req, HttpServletResponse res, Object h, Exception ex) {
+        long ms = (System.nanoTime() - (long) req.getAttribute("inicio")) / 1_000_000;
+        LoggerFactory.getLogger(getClass()).info("{} {} → {} em {} ms",
+            req.getMethod(), req.getRequestURI(), res.getStatus(), ms);
+    }
+}
+```
+
+```java
+@Configuration
+class WebConfig implements WebMvcConfigurer {
+    private final TempoDeExecucaoInterceptor interceptor;
+    WebConfig(TempoDeExecucaoInterceptor i) { this.interceptor = i; }
+
+    @Override public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(interceptor).addPathPatterns("/api/**").excludePathPatterns("/api/health");
+    }
+}
+```
+
+#### Conversores: transformando a entrada antes do controller
+
+```java
+@Component
+class StringParaStatusConverter implements Converter<String, StatusPedido> {
+    @Override public StatusPedido convert(String origem) {
+        return StatusPedido.valueOf(origem.trim().toUpperCase());
+    }
+}
+```
+
+```java
+@GetMapping("/por-status")
+List<PedidoDto> porStatus(@RequestParam StatusPedido status) { /* aceita "pago", "PAGO", " Pago " */ }
+```
+
+```java
+@ControllerAdvice
+class TrimAdvice {
+    @InitBinder
+    void init(WebDataBinder binder) {
+        binder.registerCustomEditor(String.class, new StringTrimmerEditor(true));  // "" vira null
+    }
+}
+```
+
+---
+
 ### Erros comuns
 
 - Colocar regra de negócio no controller (ele só traduz HTTP ↔ serviço).
@@ -866,6 +1627,207 @@ Os nomes exatos para configurar timeouts mudaram entre versões (inclusive há p
 - Erros em formato padronizado (Problem Details), com mensagens úteis e sem vazar *stack traces*.
 - Versionamento planejado antes da primeira versão pública.
 - Contrato como código: OpenAPI gerada e revisada.
+
+### Mais exemplos na prática
+
+#### `RestClient`: cliente HTTP síncrono moderno
+
+```java
+@Configuration
+class ClientsConfig {
+
+    @Bean
+    RestClient viaCepClient(RestClient.Builder builder) {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(2));
+        factory.setReadTimeout(Duration.ofSeconds(5));          // SEM timeout, uma falha externa trava você
+
+        return builder
+            .baseUrl("https://viacep.com.br/ws")
+            .requestFactory(factory)
+            .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+            .requestInterceptor((req, body, exec) -> {
+                req.getHeaders().add("X-Correlation-Id", MDC.get("correlationId"));
+                return exec.execute(req, body);
+            })
+            .build();
+    }
+}
+```
+
+```java
+@Service
+class EnderecoService {
+
+    private final RestClient client;
+    EnderecoService(RestClient viaCepClient) { this.client = viaCepClient; }
+
+    Endereco porCep(String cep) {
+        return client.get()
+            .uri("/{cep}/json", cep)
+            .retrieve()
+            .onStatus(HttpStatusCode::is4xxClientError,
+                (req, res) -> { throw new CepInvalido(cep); })
+            .onStatus(HttpStatusCode::is5xxServerError,
+                (req, res) -> { throw new ServicoIndisponivel("ViaCEP"); })
+            .body(Endereco.class);
+    }
+
+    ResponseEntity<Endereco> comCabecalhos(String cep) {
+        return client.get().uri("/{cep}/json", cep).retrieve().toEntity(Endereco.class);
+    }
+}
+```
+
+```java
+// POST com corpo e leitura de lista genérica
+CriacaoResposta r = client.post()
+    .uri("/pedidos")
+    .contentType(MediaType.APPLICATION_JSON)
+    .body(new PedidoRequest(123L, itens))
+    .retrieve()
+    .body(CriacaoResposta.class);
+
+List<ProdutoDto> produtos = client.get()
+    .uri(u -> u.path("/produtos").queryParam("categoria", "livros").build())
+    .retrieve()
+    .body(new ParameterizedTypeReference<List<ProdutoDto>>() {});
+```
+
+#### Interface declarativa (HTTP Interface)
+
+Em vez de escrever as chamadas, declare a API como interface e deixe o Spring implementá-la:
+
+```java
+public interface ViaCepApi {
+    @GetExchange("/{cep}/json")
+    Endereco porCep(@PathVariable String cep);
+
+    @PostExchange("/pedidos")
+    CriacaoResposta criar(@RequestBody PedidoRequest req);
+}
+```
+
+```java
+@Bean
+ViaCepApi viaCepApi(RestClient viaCepClient) {
+    return HttpServiceProxyFactory
+        .builderFor(RestClientAdapter.create(viaCepClient))
+        .build()
+        .createClient(ViaCepApi.class);
+}
+```
+
+> A API de criação do proxy mudou entre as versões (`builderFor`, `create`); confira a assinatura na documentação do seu Spring Framework.
+
+#### Falha externa não pode derrubar você
+
+```java
+@Service
+class EnderecoResiliente {
+
+    private final ViaCepApi api;
+    EnderecoResiliente(ViaCepApi api) { this.api = api; }
+
+    @Retry(name = "viacep")                       // Resilience4j: tenta de novo em falha transitória
+    @CircuitBreaker(name = "viacep", fallbackMethod = "semEndereco")
+    Endereco porCep(String cep) { return api.porCep(cep); }
+
+    Endereco semEndereco(String cep, Throwable causa) {
+        LoggerFactory.getLogger(getClass()).warn("ViaCEP indisponível ({}); seguindo sem endereço", causa.toString());
+        return Endereco.vazio(cep);               // degrada em vez de quebrar
+    }
+}
+```
+
+#### DTOs: nunca exponha a entidade
+
+```java
+// entrada: só o que o cliente pode enviar
+public record ProdutoRequest(
+    @NotBlank @Size(max = 120) String nome,
+    @NotNull @DecimalMin("0.01") BigDecimal preco,
+    @NotNull Long categoriaId) {}
+
+// saída enxuta, para listagem
+public record ProdutoResumo(Long id, String nome, BigDecimal preco) {
+    static ProdutoResumo de(Produto p) { return new ProdutoResumo(p.getId(), p.getNome(), p.getPreco()); }
+}
+
+// saída detalhada
+public record ProdutoDetalhe(Long id, String nome, BigDecimal preco, String categoria,
+                             Instant criadoEm, boolean ativo) {}
+```
+
+Expor a entidade acopla o contrato da API ao banco, vaza campos internos e abre espaço para *mass assignment* (Fase 6, tópico 8).
+
+#### Paginação, ordenação e resposta estável
+
+```java
+@GetMapping
+PagedModel<ProdutoResumo> listar(@PageableDefault(size = 20, sort = "nome") Pageable p) {
+    return new PagedModel<>(service.listar(p));     // JSON de paginação estável entre versões
+}
+```
+
+```yaml
+spring:
+  data:
+    web:
+      pageable:
+        max-page-size: 100        # teto: evita ?size=1000000
+        default-page-size: 20
+```
+
+```text
+GET /api/produtos?page=0&size=20&sort=preco,desc&sort=nome,asc
+```
+
+#### Versionamento da API
+
+```java
+@RestController
+@RequestMapping("/api/v1/pedidos")        // versão no caminho: simples e explícito
+class PedidoControllerV1 { }
+
+@RestController
+@RequestMapping(value = "/api/pedidos", headers = "X-API-Version=2")   // ou por cabeçalho
+class PedidoControllerV2 { }
+```
+
+#### Documentando com OpenAPI
+
+```xml
+<dependency>
+    <groupId>org.springdoc</groupId>
+    <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+    <version><!-- 2.x para Boot 3, 3.x para Boot 4: confira --></version>
+</dependency>
+```
+
+```java
+@Tag(name = "Produtos", description = "Catálogo da loja")
+@RestController
+@RequestMapping("/api/produtos")
+class ProdutoController {
+
+    @Operation(summary = "Busca um produto por id")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Encontrado"),
+        @ApiResponse(responseCode = "404", description = "Não existe", content = @Content)
+    })
+    @GetMapping("/{id}")
+    ProdutoDetalhe porId(@Parameter(description = "Id do produto") @PathVariable Long id) { /* … */ }
+}
+```
+
+```yaml
+springdoc:
+  swagger-ui.enabled: ${SWAGGER_ENABLED:false}     # desligado por padrão; ligue só em dev
+  api-docs.path: /v3/api-docs
+```
+
+---
 
 ### Erros comuns
 
@@ -1041,6 +2003,217 @@ ProblemDetail validacao(MethodArgumentNotValidException e) {
 
 Evite devolver o valor rejeitado quando ele for sensível (senha, documento).
 
+### Mais exemplos na prática
+
+#### Catálogo das restrições mais usadas
+
+```java
+public record ClienteRequest(
+
+    @NotBlank(message = "o nome é obrigatório")
+    @Size(min = 3, max = 120)
+    String nome,
+
+    @NotBlank @Email
+    String email,
+
+    @NotNull @Past
+    LocalDate nascimento,
+
+    @Pattern(regexp = "\\d{11}", message = "informe 11 dígitos, sem pontuação")
+    String cpf,
+
+    @NotNull @DecimalMin(value = "0.00", inclusive = true) @Digits(integer = 10, fraction = 2)
+    BigDecimal limiteCredito,
+
+    @NotEmpty @Valid                                  // @Valid faz descer a validação para cada endereço
+    List<EnderecoRequest> enderecos,
+
+    @AssertTrue(message = "é preciso aceitar os termos")
+    boolean termosAceitos) {}
+```
+
+| Anotação | Vale para | Cuidado |
+| --- | --- | --- |
+| `@NotNull` | Qualquer objeto | Não rejeita `""` |
+| `@NotEmpty` | `String`, coleções, mapas, arrays | Não rejeita `"   "` |
+| `@NotBlank` | Só `String` | O mais indicado para texto |
+| `@Size` | `String`, coleções | Em número use `@Min`/`@Max` |
+| `@Valid` | Objetos aninhados | Sem ele, o aninhado **não** é validado |
+
+#### Validação em cascata e em coleções
+
+```java
+public record PedidoRequest(
+    @NotNull Long clienteId,
+    @NotEmpty @Valid List<ItemRequest> itens,                       // valida cada item
+    @Valid EnderecoRequest entrega,                                 // valida o objeto aninhado
+    List<@NotBlank @Size(max = 40) String> etiquetas) {}            // valida cada elemento
+```
+
+#### Validando parâmetros soltos no controller
+
+```java
+@Validated                                                // necessário para validar parâmetros
+@RestController
+@RequestMapping("/api/produtos")
+class ProdutoController {
+
+    @GetMapping("/buscar")
+    List<ProdutoResumo> buscar(@RequestParam @NotBlank @Size(min = 3) String termo,
+                               @RequestParam @Min(1) @Max(100) int limite) { /* … */ }
+
+    @GetMapping("/{id}")
+    ProdutoDetalhe porId(@PathVariable @Positive Long id) { /* … */ }
+}
+```
+
+Falhas aqui lançam `HandlerMethodValidationException` (ou `ConstraintViolationException`, conforme a versão), não `MethodArgumentNotValidException`. Trate-as no `@RestControllerAdvice`:
+
+```java
+@ExceptionHandler(HandlerMethodValidationException.class)
+ProblemDetail parametroInvalido(HandlerMethodValidationException ex) {
+    ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Parâmetro inválido");
+    pd.setProperty("erros", ex.getAllErrors().stream().map(MessageSourceResolvable::getDefaultMessage).toList());
+    return pd;
+}
+```
+
+#### Restrição personalizada: CPF
+
+```java
+@Documented
+@Constraint(validatedBy = CpfValidator.class)
+@Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
+@Retention(RetentionPolicy.RUNTIME)
+public @interface Cpf {
+    String message() default "{br.com.loja.cpf.invalido}";
+    Class<?>[] groups() default {};
+    Class<? extends Payload>[] payload() default {};
+}
+```
+
+```java
+public class CpfValidator implements ConstraintValidator<Cpf, String> {
+
+    @Override
+    public boolean isValid(String valor, ConstraintValidatorContext ctx) {
+        if (valor == null || valor.isBlank()) return true;          // nulo é assunto do @NotBlank
+        String d = valor.replaceAll("\\D", "");
+        if (d.length() != 11 || d.chars().distinct().count() == 1) return false;
+        return digito(d, 9) == d.charAt(9) - '0' && digito(d, 10) == d.charAt(10) - '0';
+    }
+
+    private int digito(String d, int ate) {
+        int soma = 0, peso = ate + 1;
+        for (int i = 0; i < ate; i++) soma += (d.charAt(i) - '0') * peso--;
+        int r = 11 - soma % 11;
+        return r >= 10 ? 0 : r;
+    }
+}
+```
+
+Regra de ouro: **uma restrição valida um valor; ela não consulta o banco**. "E-mail já cadastrado" é regra de negócio, e pertence ao serviço.
+
+#### Restrição de classe (um campo depende do outro)
+
+```java
+@Documented
+@Constraint(validatedBy = PeriodoValidator.class)
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+public @interface PeriodoValido {
+    String message() default "a data final deve ser posterior à inicial";
+    Class<?>[] groups() default {};
+    Class<? extends Payload>[] payload() default {};
+}
+```
+
+```java
+public class PeriodoValidator implements ConstraintValidator<PeriodoValido, RelatorioRequest> {
+    @Override public boolean isValid(RelatorioRequest r, ConstraintValidatorContext ctx) {
+        if (r.inicio() == null || r.fim() == null) return true;
+        if (!r.fim().isAfter(r.inicio())) {
+            ctx.disableDefaultConstraintViolation();
+            ctx.buildConstraintViolationWithTemplate(ctx.getDefaultConstraintMessageTemplate())
+               .addPropertyNode("fim").addConstraintViolation();      // aponta o erro ao campo certo
+            return false;
+        }
+        return true;
+    }
+}
+```
+
+```java
+@PeriodoValido
+public record RelatorioRequest(@NotNull LocalDate inicio, @NotNull LocalDate fim) {}
+```
+
+#### Grupos: a mesma classe, regras diferentes
+
+```java
+public interface AoCriar {}
+public interface AoAtualizar {}
+
+public record UsuarioRequest(
+    @Null(groups = AoCriar.class) @NotNull(groups = AoAtualizar.class) Long id,
+    @NotBlank(groups = {AoCriar.class, AoAtualizar.class}) String nome,
+    @NotBlank(groups = AoCriar.class) @Size(min = 10) String senha) {}
+```
+
+```java
+@PostMapping void criar(@Validated(AoCriar.class) @RequestBody UsuarioRequest req) { }
+@PutMapping("/{id}") void atualizar(@Validated(AoAtualizar.class) @RequestBody UsuarioRequest req) { }
+```
+
+#### Mensagens traduzidas
+
+```properties
+# src/main/resources/messages.properties
+br.com.loja.cpf.invalido=CPF inválido
+jakarta.validation.constraints.NotBlank.message=campo obrigatório
+```
+
+```properties
+# messages_en.properties
+br.com.loja.cpf.invalido=Invalid CPF
+```
+
+```java
+@Bean
+LocalValidatorFactoryBean validator(MessageSource messageSource) {
+    var v = new LocalValidatorFactoryBean();
+    v.setValidationMessageSource(messageSource);     // usa o MessageSource do Spring (i18n)
+    return v;
+}
+```
+
+#### Validando no serviço, sem controller
+
+```java
+@Validated
+@Service
+class ImportacaoService {
+
+    void importar(@Valid @NotNull ClienteRequest cliente) { /* … */ }   // validado via AOP
+}
+```
+
+```java
+@Service
+class ValidacaoManual {
+    private final Validator validator;
+    ValidacaoManual(Validator validator) { this.validator = validator; }
+
+    void conferir(ClienteRequest c) {
+        Set<ConstraintViolation<ClienteRequest>> erros = validator.validate(c);
+        if (!erros.isEmpty()) throw new ConstraintViolationException(erros);
+    }
+}
+```
+
+---
+
 ### Erros comuns
 
 - Esquecer o `@Valid` em objetos aninhados e listas.
@@ -1195,6 +2368,167 @@ class AmbienteLog implements ApplicationRunner {
 }
 ```
 
+### Mais exemplos na prática
+
+#### Um arquivo por ambiente
+
+```yaml
+# application.yml — comum a todos
+spring:
+  application.name: loja
+  jpa.open-in-view: false
+app:
+  moeda: BRL
+```
+
+```yaml
+# application-dev.yml
+spring:
+  datasource.url: jdbc:postgresql://localhost:5432/loja
+  jpa.show-sql: true
+logging.level.br.com.loja: DEBUG
+app:
+  pagamento.simulado: true
+```
+
+```yaml
+# application-prod.yml
+spring:
+  datasource.url: ${DB_URL}
+  jpa.show-sql: false
+logging.level.root: WARN
+app:
+  pagamento.simulado: false
+```
+
+Ou tudo em um arquivo, separado por `---`:
+
+```yaml
+app.moeda: BRL
+---
+spring.config.activate.on-profile: dev
+app.pagamento.simulado: true
+---
+spring.config.activate.on-profile: prod
+app.pagamento.simulado: false
+```
+
+#### Ativando o perfil (em ordem de precedência prática)
+
+```bash
+java -jar app.jar --spring.profiles.active=prod          # argumento
+SPRING_PROFILES_ACTIVE=prod java -jar app.jar            # variável de ambiente (ideal em container)
+java -Dspring.profiles.active=prod -jar app.jar          # propriedade de sistema
+```
+
+```yaml
+spring:
+  profiles:
+    active: dev          # padrão para a máquina do desenvolvedor
+    include: comum       # sempre junto
+```
+
+#### Beans diferentes por perfil
+
+```java
+public interface PagamentoGateway { Recibo cobrar(Pedido p); }
+
+@Component
+@Profile("!prod")                                  // qualquer ambiente que não seja produção
+class GatewaySimulado implements PagamentoGateway {
+    public Recibo cobrar(Pedido p) { return Recibo.aprovado("SIMULADO-" + UUID.randomUUID()); }
+}
+
+@Component
+@Profile("prod")
+class GatewayReal implements PagamentoGateway {
+    private final RestClient client;
+    GatewayReal(RestClient pagamentoClient) { this.client = pagamentoClient; }
+    public Recibo cobrar(Pedido p) { /* chamada real */ }
+}
+```
+
+```java
+@Configuration
+@Profile({"dev", "test"})                          // dev OU test
+class DadosDeExemploConfig {
+    @Bean CommandLineRunner popular(ProdutoRepository repo) {
+        return args -> repo.saveAll(List.of(new Produto("Caneca", "19.90"), new Produto("Camiseta", "59.90")));
+    }
+}
+```
+
+```java
+@Profile("prod & !legado")                         // expressões booleanas
+```
+
+#### Perfis em teste
+
+```java
+@SpringBootTest
+@ActiveProfiles("test")
+class PedidoServiceTest {
+
+    @Autowired PagamentoGateway gateway;
+
+    @Test void usaOSimuladoEmTeste() {
+        assertThat(gateway).isInstanceOf(GatewaySimulado.class);
+    }
+}
+```
+
+#### Descobrindo os perfis ativos em tempo de execução
+
+```java
+@Component
+class PerfisAtivos implements ApplicationRunner {
+    private final Environment env;
+    PerfisAtivos(Environment env) { this.env = env; }
+
+    @Override public void run(ApplicationArguments args) {
+        System.out.println("ativos: " + Arrays.toString(env.getActiveProfiles()));
+        System.out.println("padrão: " + Arrays.toString(env.getDefaultProfiles()));
+        if (env.matchesProfiles("prod")) System.out.println("modo produção");
+    }
+}
+```
+
+#### Ordem de precedência das configurações
+
+Da **maior** para a menor prioridade (resumo prático; a lista completa está na documentação do Boot):
+
+| # | Fonte | Exemplo |
+| --- | --- | --- |
+| 1 | Argumentos de linha de comando | `--server.port=9090` |
+| 2 | Variáveis de ambiente | `SERVER_PORT=9090` |
+| 3 | Propriedades de sistema da JVM | `-Dserver.port=9090` |
+| 4 | `application-{perfil}.yml` externo | ao lado do jar |
+| 5 | `application-{perfil}.yml` no jar | empacotado |
+| 6 | `application.yml` | o padrão |
+| 7 | `setDefaultProperties` | código |
+
+```bash
+# conferindo na prática
+SERVER_PORT=9000 java -jar app.jar --server.port=9100     # vence 9100 (argumento)
+```
+
+#### Configuração externa, sem reconstruir a imagem
+
+```bash
+java -jar app.jar --spring.config.additional-location=file:/etc/loja/
+# procura /etc/loja/application.yml e /etc/loja/application-prod.yml
+```
+
+```bash
+docker run -e SPRING_PROFILES_ACTIVE=prod \
+           -e DB_URL=jdbc:postgresql://db:5432/loja \
+           -v /etc/loja:/config \
+           -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/ \
+           loja:1.0
+```
+
+---
+
 ### Erros comuns
 
 - Deixar `spring.profiles.active=dev` fixo no `application.yml` e subir **dev em produção**.
@@ -1347,6 +2681,175 @@ Com o Actuator, `GET /actuator/configprops` mostra todos os beans de configuraç
 - Tipos ricos (`Duration`, `DataSize`, `enum`) em vez de números mágicos e strings soltas.
 - Falhar rápido: valide as propriedades na subida.
 - Documente cada propriedade própria (Javadoc no campo gera metadados via processor).
+
+### Mais exemplos na prática
+
+#### `@ConfigurationProperties` com record, validação e valores padrão
+
+```java
+@Validated
+@ConfigurationProperties(prefix = "app.pedido")
+public record PedidoProperties(
+
+    @DefaultValue("10") @Min(1) @Max(100)
+    int limiteItens,
+
+    @NotNull @DefaultValue("PT15M")
+    Duration prazoPagamento,
+
+    @NotBlank
+    String emailSuporte,
+
+    @DefaultValue("true")
+    boolean notificarCliente,
+
+    @Valid @NotNull
+    Retentativa retentativa,
+
+    Map<String, BigDecimal> taxasPorEstado,
+
+    List<@NotBlank String> statusBloqueados) {
+
+    public record Retentativa(@Min(0) @DefaultValue("3") int tentativas,
+                              @DefaultValue("PT2S") Duration intervalo) {}
+}
+```
+
+```yaml
+app:
+  pedido:
+    limite-itens: 20
+    prazo-pagamento: 30m            # Duration aceita 30m, PT30M, 1800s
+    email-suporte: suporte@loja.com
+    retentativa:
+      tentativas: 5
+      intervalo: 3s
+    taxas-por-estado:
+      SP: 0.12
+      RJ: 0.14
+    status-bloqueados: [CANCELADO, FRAUDE]
+```
+
+```java
+@SpringBootApplication
+@ConfigurationPropertiesScan            // registra todas as @ConfigurationProperties do pacote
+public class LojaApplication { }
+```
+
+Com validação ligada, um valor fora da faixa **impede a aplicação de subir**, com uma mensagem clara, em vez de causar um erro estranho em produção horas depois.
+
+#### Nomes: relaxed binding
+
+Uma mesma propriedade aceita várias grafias, e isso é o que permite configurar por variável de ambiente:
+
+| Forma | Exemplo |
+| --- | --- |
+| kebab-case (recomendado em YAML) | `app.pedido.limite-itens` |
+| camelCase | `app.pedido.limiteItens` |
+| Variável de ambiente | `APP_PEDIDO_LIMITEITENS` |
+
+```bash
+export APP_PEDIDO_LIMITEITENS=50
+export APP_PEDIDO_RETENTATIVA_TENTATIVAS=7
+export APP_PEDIDO_TAXASPORESTADO_SP=0.13
+```
+
+#### `@Value` × `@ConfigurationProperties`
+
+```java
+@Service
+class ComValue {                                  // ok para 1 ou 2 valores soltos
+    ComValue(@Value("${app.pedido.limite-itens:10}") int limite,
+             @Value("${app.pedido.email-suporte}") String email,
+             @Value("#{T(java.time.LocalDate).now().getYear()}") int ano) {}   // SpEL
+}
+```
+
+```java
+@Service
+class ComProperties {                             // preferível a partir de 3 valores
+    private final PedidoProperties props;
+    ComProperties(PedidoProperties props) { this.props = props; }
+}
+```
+
+| | `@Value` | `@ConfigurationProperties` |
+| --- | --- | --- |
+| Agrupa valores | Não | **Sim** |
+| Valida | Não | **Sim** (`@Validated`) |
+| Tipos complexos (lista, mapa, aninhado) | Limitado | **Sim** |
+| Autocompletar no IDE | Não | **Sim** (com o *configuration processor*) |
+| SpEL | **Sim** | Não |
+
+#### Autocompletar e metadados no IDE
+
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-configuration-processor</artifactId>
+    <optional>true</optional>
+</dependency>
+```
+
+```json
+// gerado em target/classes/META-INF/spring-configuration-metadata.json
+{ "properties": [ { "name": "app.pedido.limite-itens", "type": "java.lang.Integer",
+                    "defaultValue": 10, "description": "Máximo de itens por pedido." } ] }
+```
+
+#### Propriedades que mudam sem reiniciar
+
+```java
+@Component
+@ConfigurationProperties(prefix = "app.promocao")
+class PromocaoProperties {              // classe mutável + @RefreshScope (Spring Cloud) = recarregável
+    private BigDecimal desconto = BigDecimal.ZERO;
+    // getters e setters
+}
+```
+
+Sem o Spring Cloud Config (Fase 10), uma alternativa simples é guardar parâmetros que mudam com frequência **no banco**, com cache (Fase 5), e deixar no arquivo apenas o que é de infraestrutura.
+
+#### Segredos fora do repositório
+
+```yaml
+spring:
+  datasource:
+    url: ${DB_URL}                       # falha na subida se faltar: isso é bom
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+app:
+  jwt.secret: ${JWT_SECRET}
+```
+
+```bash
+# .env NUNCA versionado; .gitignore com .env, *.pem, *.p12
+echo ".env" >> .gitignore
+```
+
+```java
+// máscara em logs: nunca imprima o objeto inteiro de configuração sensível
+@Override public String toString() { return "DbProps[url=%s, user=%s, password=***]".formatted(url, user); }
+```
+
+#### Lendo qualquer configuração pelo `Environment`
+
+```java
+@Component
+class Diagnostico {
+    private final Environment env;
+    Diagnostico(Environment env) { this.env = env; }
+
+    void imprimir() {
+        System.out.println(env.getProperty("app.pedido.limite-itens", Integer.class, 10));
+        System.out.println(env.getRequiredProperty("spring.application.name"));
+        ((AbstractEnvironment) env).getPropertySources()
+            .forEach(ps -> System.out.println("fonte: " + ps.getName()));   // ordem de precedência real
+    }
+}
+```
+
+---
 
 ### Erros comuns
 
@@ -1514,6 +3017,207 @@ curl -X POST localhost:8080/actuator/loggers/br.com.exemplo.pedido \
 
 Expor `env` e `heapdump` publicamente é uma das falhas mais comuns e graves em aplicações Spring.
 
+### Mais exemplos na prática
+
+#### Exposição mínima e segura
+
+```yaml
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus     # NUNCA "*" em produção
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when-authorized                 # detalhes só para quem tem permissão
+      probes.enabled: true                          # /health/liveness e /health/readiness
+    env.show-values: never                          # não vaza valores de configuração
+  server:
+    port: 9090                                      # porta separada, não exposta na internet
+  info:
+    env.enabled: true
+    git.mode: full
+  metrics:
+    tags:
+      application: ${spring.application.name}
+```
+
+```java
+// protegendo o Actuator com Spring Security (Fase 6)
+http.authorizeHttpRequests(a -> a
+    .requestMatchers(EndpointRequest.to(HealthEndpoint.class, InfoEndpoint.class)).permitAll()
+    .requestMatchers(EndpointRequest.toAnyEndpoint()).hasRole("ADMIN"));
+```
+
+#### Liveness × readiness
+
+```text
+/actuator/health/liveness   → a aplicação está viva? (se falha, o orquestrador REINICIA o pod)
+/actuator/health/readiness  → pode receber tráfego? (se falha, apenas SAI do balanceador)
+```
+
+> Um banco fora do ar **não** deve derrubar a *liveness*: reiniciar o pod não conserta o banco e só piora o problema. Dependências externas pertencem à *readiness*.
+
+```yaml
+management:
+  endpoint.health.group:
+    readiness:
+      include: db, redis, diskSpace
+    liveness:
+      include: livenessState
+```
+
+```yaml
+# Kubernetes
+livenessProbe:
+  httpGet: { path: /actuator/health/liveness, port: 9090 }
+  initialDelaySeconds: 20
+readinessProbe:
+  httpGet: { path: /actuator/health/readiness, port: 9090 }
+  periodSeconds: 5
+```
+
+#### `HealthIndicator` próprio
+
+```java
+@Component("gatewayPagamento")
+class GatewayPagamentoHealth implements HealthIndicator {
+
+    private final RestClient client;
+    GatewayPagamentoHealth(RestClient pagamentoClient) { this.client = pagamentoClient; }
+
+    @Override
+    public Health health() {
+        long inicio = System.nanoTime();
+        try {
+            client.get().uri("/ping").retrieve().toBodilessEntity();
+            return Health.up()
+                .withDetail("latenciaMs", (System.nanoTime() - inicio) / 1_000_000)
+                .build();
+        } catch (Exception ex) {
+            return Health.down(ex).withDetail("mensagem", "gateway inacessível").build();
+        }
+    }
+}
+```
+
+```json
+GET /actuator/health
+{
+  "status": "DOWN",
+  "components": {
+    "db": { "status": "UP", "details": { "database": "PostgreSQL", "validationQuery": "isValid()" } },
+    "gatewayPagamento": { "status": "DOWN", "details": { "mensagem": "gateway inacessível" } }
+  }
+}
+```
+
+#### Métricas com Micrometer
+
+```java
+@Service
+class PedidoMetrics {
+
+    private final Counter criados;
+    private final Counter rejeitados;
+    private final Timer tempoProcessamento;
+    private final DistributionSummary valorPedido;
+
+    PedidoMetrics(MeterRegistry registry) {
+        this.criados = Counter.builder("pedidos.criados")
+            .description("Pedidos criados com sucesso").tag("canal", "api").register(registry);
+        this.rejeitados = Counter.builder("pedidos.rejeitados").register(registry);
+        this.tempoProcessamento = Timer.builder("pedidos.processamento")
+            .publishPercentiles(0.5, 0.95, 0.99).register(registry);
+        this.valorPedido = DistributionSummary.builder("pedidos.valor")
+            .baseUnit("BRL").register(registry);
+        Gauge.builder("pedidos.fila", this, m -> filaAtual()).register(registry);
+    }
+
+    <T> T medir(Supplier<T> acao) { return tempoProcessamento.record(acao); }
+    void registrar(BigDecimal valor) { criados.increment(); valorPedido.record(valor.doubleValue()); }
+    private double filaAtual() { return 0; }
+}
+```
+
+```java
+@Timed(value = "relatorio.geracao", percentiles = {0.95, 0.99})   // precisa do bean TimedAspect
+@Service
+class RelatorioService { }
+
+@Bean
+TimedAspect timedAspect(MeterRegistry registry) { return new TimedAspect(registry); }
+```
+
+> **Cardinalidade alta mata o monitoramento.** Nunca use id de pedido, e-mail ou CPF como *tag*; cada valor distinto vira uma série temporal nova. Use `status`, `canal`, `tipo`.
+
+#### Expondo para o Prometheus
+
+```xml
+<dependency>
+    <groupId>io.micrometer</groupId>
+    <artifactId>micrometer-registry-prometheus</artifactId>
+    <scope>runtime</scope>
+</dependency>
+```
+
+```text
+GET /actuator/prometheus
+
+# HELP pedidos_criados_total Pedidos criados com sucesso
+# TYPE pedidos_criados_total counter
+pedidos_criados_total{application="loja",canal="api"} 128.0
+http_server_requests_seconds_count{method="GET",status="200",uri="/api/produtos"} 4210.0
+```
+
+```promql
+# consultas úteis no Prometheus/Grafana
+rate(http_server_requests_seconds_count{status=~"5.."}[5m])                 # taxa de erro
+histogram_quantile(0.95, rate(http_server_requests_seconds_bucket[5m]))     # p95 de latência
+sum by (uri) (rate(http_server_requests_seconds_count[5m]))                 # tráfego por rota
+```
+
+#### `InfoContributor` e dados de build
+
+```java
+@Component
+class AmbienteInfo implements InfoContributor {
+    @Override public void contribute(Info.Builder builder) {
+        builder.withDetail("regiao", System.getenv().getOrDefault("REGIAO", "local"))
+               .withDetail("iniciadoEm", Instant.now().toString());
+    }
+}
+```
+
+```xml
+<plugin>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-maven-plugin</artifactId>
+    <executions><execution><goals><goal>build-info</goal></goals></execution></executions>
+</plugin>
+```
+
+#### Endpoint personalizado
+
+```java
+@Component
+@Endpoint(id = "filas")
+class FilasEndpoint {
+
+    @ReadOperation
+    Map<String, Integer> todas() { return Map.of("pedidos", 12, "notas", 0); }
+
+    @ReadOperation
+    Integer uma(@Selector String nome) { return todas().getOrDefault(nome, 0); }
+
+    @WriteOperation
+    void limpar(String nome) { /* POST /actuator/filas com {"nome":"pedidos"} */ }
+}
+```
+
+---
+
 ### Erros comuns
 
 - `include: "*"` em produção, sem autenticação.
@@ -1671,6 +3375,169 @@ Um listener pode **devolver** um novo evento, que será publicado em seguida (en
 | Regra de negócio central e obrigatória | Chamada explícita: eventos escondem o fluxo |
 
 Eventos internos desacoplam **código**; não são um sistema de mensageria confiável.
+
+### Mais exemplos na prática
+
+#### Evento, publicação e escuta
+
+```java
+public record PedidoConfirmado(Long pedidoId, String email, BigDecimal total, Instant em) {}
+```
+
+```java
+@Service
+class PedidoService {
+
+    private final ApplicationEventPublisher eventos;
+    private final PedidoRepository repo;
+
+    PedidoService(ApplicationEventPublisher eventos, PedidoRepository repo) {
+        this.eventos = eventos; this.repo = repo;
+    }
+
+    @Transactional
+    public Pedido confirmar(Long id) {
+        Pedido p = repo.buscar(id);
+        p.confirmar();
+        eventos.publishEvent(new PedidoConfirmado(p.getId(), p.getEmail(), p.getTotal(), Instant.now()));
+        return p;                                 // o serviço não conhece e-mail, estoque nem relatório
+    }
+}
+```
+
+```java
+@Component
+class EnviaEmailDeConfirmacao {
+    @EventListener
+    void ao(PedidoConfirmado e) { /* envia e-mail */ }
+}
+
+@Component
+class BaixaEstoque {
+    @EventListener
+    void ao(PedidoConfirmado e) { /* reserva itens */ }
+}
+```
+
+Para adicionar um novo efeito, cria-se um novo listener. `PedidoService` **não muda**.
+
+#### Síncrono por padrão (e o que isso significa)
+
+```java
+@Component
+class ListenerLento {
+    @EventListener
+    void ao(PedidoConfirmado e) throws InterruptedException {
+        Thread.sleep(3000);          // o confirmar() do serviço fica 3 s mais lento
+    }
+}
+```
+
+```java
+@Configuration
+@EnableAsync
+class AsyncConfig {
+    @Bean("eventosExecutor")
+    Executor eventosExecutor() {
+        var ex = new ThreadPoolTaskExecutor();
+        ex.setCorePoolSize(4);
+        ex.setMaxPoolSize(8);
+        ex.setQueueCapacity(500);
+        ex.setThreadNamePrefix("evt-");
+        ex.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        ex.initialize();
+        return ex;
+    }
+}
+```
+
+```java
+@Component
+class ListenerAssincrono {
+    @Async("eventosExecutor")
+    @EventListener
+    void ao(PedidoConfirmado e) { /* não bloqueia quem publicou */ }
+}
+```
+
+Com `@Async`, a exceção do listener **não** volta para quem publicou: trate-a lá dentro (ou registre um `AsyncUncaughtExceptionHandler`).
+
+#### O detalhe que mais gera bug: transação
+
+```java
+@Component
+class EmailPosCommit {
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void ao(PedidoConfirmado e) {
+        // só roda se a transação REALMENTE foi gravada
+        email.enviar(e.email(), "Pedido %d confirmado".formatted(e.pedidoId()));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_ROLLBACK)
+    void aoFalhar(PedidoConfirmado e) { metrics.incrementar("pedido.rollback"); }
+}
+```
+
+```text
+Sem AFTER_COMMIT: publica → listener envia e-mail → a transação dá rollback
+                  → o pedido não existe, mas o cliente recebeu a confirmação.
+```
+
+#### Filtro por condição e ordem entre listeners
+
+```java
+@EventListener(condition = "#evento.total > 1000")
+void ao(PedidoConfirmado evento) { /* só pedidos acima de mil */ }
+
+@EventListener @Order(1) void primeiro(PedidoConfirmado e) { }
+@EventListener @Order(2) void depois(PedidoConfirmado e) { }
+```
+
+#### Eventos do próprio ciclo de vida da aplicação
+
+```java
+@Component
+class CicloDeVida {
+
+    @EventListener(ApplicationReadyEvent.class)
+    void pronto() { /* pré-aquecer cache, registrar no service discovery */ }
+
+    @EventListener
+    void aoFechar(ContextClosedEvent e) { /* liberar recursos */ }
+
+    @EventListener
+    void mudouDisponibilidade(AvailabilityChangeEvent<ReadinessState> e) {
+        System.out.println("readiness: " + e.getState());
+    }
+}
+```
+
+#### Encadeando: o listener que publica outro evento
+
+```java
+@Component
+class Encadeado {
+    @EventListener
+    NotaFiscalSolicitada ao(PedidoConfirmado e) {
+        return new NotaFiscalSolicitada(e.pedidoId());     // o retorno é publicado automaticamente
+    }
+}
+```
+
+#### Onde eventos internos NÃO bastam
+
+| Cenário | Evento do Spring | Mensageria (Fase 9) |
+| --- | --- | --- |
+| Efeito dentro do mesmo processo | **Sim** | Exagero |
+| Precisa sobreviver a um restart | **Não** (some na memória) | **Sim** (durável) |
+| Outro serviço precisa saber | Não | **Sim** |
+| Precisa de nova tentativa e DLQ | Não | **Sim** |
+| Precisa de ordem e replay | Não | **Sim** (Kafka) |
+
+Se o evento **não pode ser perdido**, grave-o no banco na mesma transação e publique depois (padrão *Outbox*, Fase 9).
+
+---
 
 ### Erros comuns
 
@@ -1853,6 +3720,208 @@ O mesmo vale para `@Transactional`, `@Cacheable` e `@Async`. Soluções: mover o
 | Preocupação repetida em dezenas de classes | Algo usado em 2 lugares: uma chamada simples basta |
 
 Um aspecto é “mágica”: quem lê o serviço não vê o que acontece. Compense com **anotações explícitas** (`@Auditado`) e nomes claros.
+
+### Mais exemplos na prática
+
+#### Um aspecto de auditoria, do zero
+
+```java
+@Documented
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+public @interface Auditar { String acao(); }
+```
+
+```java
+@Aspect
+@Component
+class AuditoriaAspect {
+
+    private static final Logger log = LoggerFactory.getLogger(AuditoriaAspect.class);
+
+    @Around("@annotation(auditar)")
+    Object registrar(ProceedingJoinPoint jp, Auditar auditar) throws Throwable {
+        long inicio = System.nanoTime();
+        String metodo = jp.getSignature().toShortString();
+        try {
+            Object resultado = jp.proceed();                      // executa o método original
+            log.info("acao={} metodo={} status=OK duracaoMs={}",
+                auditar.acao(), metodo, (System.nanoTime() - inicio) / 1_000_000);
+            return resultado;
+        } catch (Throwable ex) {
+            log.warn("acao={} metodo={} status=ERRO causa={}", auditar.acao(), metodo, ex.toString());
+            throw ex;                                             // NUNCA engula a exceção
+        }
+    }
+}
+```
+
+```java
+@Service
+class PedidoService {
+    @Auditar(acao = "PEDIDO_CANCELADO")
+    void cancelar(Long id) { /* … */ }
+}
+```
+
+#### Os cinco tipos de *advice*
+
+```java
+@Aspect
+@Component
+class TiposDeAdvice {
+
+    @Pointcut("execution(* br.com.loja..service..*(..))")
+    void camadaDeServico() {}                                   // pointcut nomeado, reutilizável
+
+    @Before("camadaDeServico()")
+    void antes(JoinPoint jp) { }
+
+    @AfterReturning(pointcut = "camadaDeServico()", returning = "resultado")
+    void aoRetornar(JoinPoint jp, Object resultado) { }
+
+    @AfterThrowing(pointcut = "camadaDeServico()", throwing = "ex")
+    void aoFalhar(JoinPoint jp, Throwable ex) { }
+
+    @After("camadaDeServico()")
+    void sempre(JoinPoint jp) { }                               // como o finally
+
+    @Around("camadaDeServico()")
+    Object envolvendo(ProceedingJoinPoint jp) throws Throwable { return jp.proceed(); }
+}
+```
+
+#### Expressões de pointcut mais comuns
+
+| Expressão | Casa com |
+| --- | --- |
+| `execution(* br.com.loja.service.*.*(..))` | Qualquer método das classes do pacote `service` |
+| `execution(public * *(..))` | Qualquer método público |
+| `within(br.com.loja.repository..*)` | Tudo dentro do pacote e subpacotes |
+| `@annotation(br.com.loja.Auditar)` | Métodos com a anotação |
+| `@within(org.springframework.stereotype.Service)` | Métodos de classes anotadas com `@Service` |
+| `args(Long, ..)` | Primeiro parâmetro `Long` |
+| `bean(*Service)` | Beans cujo nome termina em `Service` |
+
+```java
+@Around("execution(* br.com.loja..*(..)) && @annotation(medir) && args(id, ..)")
+Object exemplo(ProceedingJoinPoint jp, Medir medir, Long id) throws Throwable { return jp.proceed(); }
+```
+
+#### Lendo e alterando argumentos
+
+```java
+@Aspect
+@Component
+class MascaraAspect {
+
+    @Around("@annotation(MascararLog)")
+    Object mascarar(ProceedingJoinPoint jp) throws Throwable {
+        Object[] args = jp.getArgs();
+        Object[] paraLog = Arrays.stream(args)
+            .map(a -> a instanceof String s && s.contains("@") ? "***@***" : a)
+            .toArray();
+        LoggerFactory.getLogger(jp.getTarget().getClass()).debug("args={}", Arrays.toString(paraLog));
+        return jp.proceed(args);                 // proceed(args) permitiria alterar os argumentos
+    }
+}
+```
+
+#### Nova tentativa com `@Around`
+
+```java
+@Documented @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.METHOD)
+public @interface Tentar { int vezes() default 3; long esperaMs() default 200; }
+```
+
+```java
+@Aspect
+@Component
+class RetryAspect {
+
+    @Around("@annotation(tentar)")
+    Object executar(ProceedingJoinPoint jp, Tentar tentar) throws Throwable {
+        Throwable ultima = null;
+        for (int i = 1; i <= tentar.vezes(); i++) {
+            try { return jp.proceed(); }
+            catch (ServicoIndisponivel ex) {                     // só falhas transitórias
+                ultima = ex;
+                Thread.sleep(tentar.esperaMs() * (long) Math.pow(2, i - 1));   // backoff exponencial
+            }
+        }
+        throw ultima;
+    }
+}
+```
+
+Para produção, prefira o **Resilience4j** ou o **Spring Retry**, que já tratam *jitter*, métricas e circuito aberto.
+
+#### A armadilha da auto-invocação
+
+```java
+@Service
+class RelatorioService {
+
+    public void gerarTudo() {
+        gerarUm();            // chamada interna: NÃO passa pelo proxy → @Auditar e @Transactional IGNORADOS
+    }
+
+    @Auditar(acao = "RELATORIO")
+    @Transactional
+    public void gerarUm() { }
+}
+```
+
+Saídas possíveis:
+
+```java
+// 1) mover o método anotado para outro bean (melhor)
+@Service class RelatorioItemService { @Transactional public void gerarUm() { } }
+
+// 2) injetar a si mesmo (funciona, mas é um cheiro de projeto)
+@Service
+class RelatorioService {
+    @Lazy private final RelatorioService self;
+    RelatorioService(@Lazy RelatorioService self) { this.self = self; }
+    public void gerarTudo() { self.gerarUm(); }
+}
+```
+
+#### Vendo o proxy
+
+```java
+@Component
+class ProvaDoProxy implements ApplicationRunner {
+    private final PedidoService service;
+    ProvaDoProxy(PedidoService service) { this.service = service; }
+
+    @Override public void run(ApplicationArguments args) {
+        System.out.println(service.getClass().getName());
+        // br.com.loja.PedidoService$$SpringCGLIB$$0   ← não é a sua classe, é o proxy
+        System.out.println(AopUtils.isCglibProxy(service) + " / " + AopUtils.isJdkDynamicProxy(service));
+    }
+}
+```
+
+| Tipo de proxy | Quando | Limitação |
+| --- | --- | --- |
+| **JDK dynamic proxy** | O bean implementa interface | Só métodos da interface |
+| **CGLIB** (padrão no Boot) | Sem interface | Não intercepta `private`, `static` nem `final` |
+
+#### Aspectos que você já usava sem saber
+
+```java
+@Transactional      // abre/fecha transação em volta do método
+@Cacheable          // consulta o cache antes de executar
+@Async              // executa em outra thread
+@PreAuthorize       // checa permissão antes (Fase 6)
+@Timed              // mede o tempo (Actuator)
+@Retryable          // repete em caso de falha
+```
+
+Todas seguem a mesma mecânica: anotação → proxy → *advice*. Entender AOP é entender por que elas às vezes "não funcionam".
+
+---
 
 ### Erros comuns
 

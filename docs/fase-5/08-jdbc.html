@@ -209,6 +209,168 @@ ps.setString(<span class="hljs-number">1</span>, email);       <span class="hljs
 <li>Gerenciamento manual de transações e recursos.</li>
 <li>Código repetitivo para CRUD.</li>
 </ul>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="jdbc-puro-todos-os-passos-e-por-que-nao-se-faz-mais-assim">JDBC puro: todos os passos (e por que não se faz mais assim)<a class="anchor" href="#jdbc-puro-todos-os-passos-e-por-que-nao-se-faz-mais-assim" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">String</span> <span class="hljs-variable">sql</span> <span class="hljs-operator">=</span> <span class="hljs-string">&quot;select id, nome, preco from produto where categoria_id = ? and ativo = true&quot;</span>;
+
+<span class="hljs-keyword">try</span> (<span class="hljs-type">Connection</span> <span class="hljs-variable">conn</span> <span class="hljs-operator">=</span> dataSource.getConnection();
+     <span class="hljs-type">PreparedStatement</span> <span class="hljs-variable">ps</span> <span class="hljs-operator">=</span> conn.prepareStatement(sql)) {
+
+    ps.setLong(<span class="hljs-number">1</span>, categoriaId);
+
+    <span class="hljs-keyword">try</span> (<span class="hljs-type">ResultSet</span> <span class="hljs-variable">rs</span> <span class="hljs-operator">=</span> ps.executeQuery()) {
+        <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-variable">produtos</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;&gt;();
+        <span class="hljs-keyword">while</span> (rs.next()) {
+            produtos.add(<span class="hljs-keyword">new</span> <span class="hljs-title class_">Produto</span>(rs.getLong(<span class="hljs-string">&quot;id&quot;</span>), rs.getString(<span class="hljs-string">&quot;nome&quot;</span>), rs.getBigDecimal(<span class="hljs-string">&quot;preco&quot;</span>)));
+        }
+        <span class="hljs-keyword">return</span> produtos;
+    }
+} <span class="hljs-keyword">catch</span> (SQLException e) {
+    <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">DataAccessResourceFailureException</span>(<span class="hljs-string">&quot;falha ao listar produtos&quot;</span>, e);
+}</code></pre></div>
+<p>São 15 linhas para uma consulta trivial, e qualquer esquecimento no <code>try-with-resources</code> vaza conexão. Daí o <code>JdbcClient</code>.</p>
+<h3 id="jdbcclient-a-forma-atual"><code>JdbcClient</code>: a forma atual<a class="anchor" href="#jdbcclient-a-forma-atual" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Repository</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoJdbcRepository</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> JdbcClient jdbc;
+    ProdutoJdbcRepository(JdbcClient jdbc) { <span class="hljs-built_in">this</span>.jdbc = jdbc; }
+
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">porCategoria</span><span class="hljs-params">(Long categoriaId)</span> {
+        <span class="hljs-keyword">return</span> jdbc.sql(<span class="hljs-string">&quot;select id, nome, preco from produto where categoria_id = :cat and ativo&quot;</span>)
+                   .param(<span class="hljs-string">&quot;cat&quot;</span>, categoriaId)
+                   .query(Produto.class)                 <span class="hljs-comment">// mapeia por nome de coluna → record</span>
+                   .list();
+    }
+
+    <span class="hljs-type">Optional</span>&lt;Produto&gt; <span class="hljs-title function_">porId</span><span class="hljs-params">(Long id)</span> {
+        <span class="hljs-keyword">return</span> jdbc.sql(<span class="hljs-string">&quot;select id, nome, preco from produto where id = :id&quot;</span>)
+                   .param(<span class="hljs-string">&quot;id&quot;</span>, id)
+                   .query(Produto.class)
+                   .optional();
+    }
+
+    <span class="hljs-type">long</span> <span class="hljs-title function_">contarAtivos</span><span class="hljs-params">()</span> {
+        <span class="hljs-keyword">return</span> jdbc.sql(<span class="hljs-string">&quot;select count(*) from produto where ativo&quot;</span>).query(Long.class).single();
+    }
+
+    <span class="hljs-type">int</span> <span class="hljs-title function_">inativar</span><span class="hljs-params">(Long id)</span> {
+        <span class="hljs-keyword">return</span> jdbc.sql(<span class="hljs-string">&quot;update produto set ativo = false where id = :id&quot;</span>).param(<span class="hljs-string">&quot;id&quot;</span>, id).update();
+    }
+}</code></pre></div>
+<blockquote>
+<p><code>JdbcClient</code> chegou no Spring Framework 6.1. Em bases mais antigas, o equivalente é <code>NamedParameterJdbcTemplate</code>.</p>
+</blockquote>
+<h3 id="rowmapper-quando-o-mapeamento-nao-e-direto"><code>RowMapper</code> quando o mapeamento não é direto<a class="anchor" href="#rowmapper-quando-o-mapeamento-nao-e-direto" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">final</span> <span class="hljs-type">RowMapper</span>&lt;PedidoResumo&gt; <span class="hljs-variable">RESUMO</span> <span class="hljs-operator">=</span> (rs, i) -&gt; <span class="hljs-keyword">new</span> <span class="hljs-title class_">PedidoResumo</span>(
+    rs.getLong(<span class="hljs-string">&quot;id&quot;</span>),
+    rs.getString(<span class="hljs-string">&quot;cliente&quot;</span>),
+    StatusPedido.valueOf(rs.getString(<span class="hljs-string">&quot;status&quot;</span>)),
+    rs.getBigDecimal(<span class="hljs-string">&quot;total&quot;</span>),
+    rs.getObject(<span class="hljs-string">&quot;criado_em&quot;</span>, OffsetDateTime.class).toInstant());
+
+<span class="hljs-type">List</span>&lt;PedidoResumo&gt; <span class="hljs-title function_">resumo</span><span class="hljs-params">()</span> {
+    <span class="hljs-keyword">return</span> jdbc.sql(<span class="hljs-string">&quot;&quot;&quot;
+            select p.id, c.nome as cliente, p.status, p.total, p.criado_em
+            from   pedido p join cliente c on c.id = p.cliente_id
+            order  by p.criado_em desc
+            limit  50
+            &quot;&quot;&quot;</span>)
+        .query(RESUMO)
+        .list();
+}</code></pre></div>
+<h3 id="recuperando-a-chave-gerada">Recuperando a chave gerada<a class="anchor" href="#recuperando-a-chave-gerada" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">Long</span> <span class="hljs-title function_">inserir</span><span class="hljs-params">(Produto p)</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">keys</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">GeneratedKeyHolder</span>();
+    jdbc.sql(<span class="hljs-string">&quot;insert into produto (sku, nome, preco, categoria_id) values (:sku, :nome, :preco, :cat)&quot;</span>)
+        .param(<span class="hljs-string">&quot;sku&quot;</span>, p.sku()).param(<span class="hljs-string">&quot;nome&quot;</span>, p.nome())
+        .param(<span class="hljs-string">&quot;preco&quot;</span>, p.preco()).param(<span class="hljs-string">&quot;cat&quot;</span>, p.categoriaId())
+        .update(keys);
+    <span class="hljs-keyword">return</span> keys.getKeyAs(Long.class);
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// alternativa em PostgreSQL: RETURNING</span>
+<span class="hljs-type">Long</span> <span class="hljs-title function_">inserirComReturning</span><span class="hljs-params">(Produto p)</span> {
+    <span class="hljs-keyword">return</span> jdbc.sql(<span class="hljs-string">&quot;insert into produto (sku, nome, preco) values (:sku, :nome, :preco) returning id&quot;</span>)
+               .param(<span class="hljs-string">&quot;sku&quot;</span>, p.sku()).param(<span class="hljs-string">&quot;nome&quot;</span>, p.nome()).param(<span class="hljs-string">&quot;preco&quot;</span>, p.preco())
+               .query(Long.class).single();
+}</code></pre></div>
+<h3 id="lote-a-diferenca-entre-10-segundos-e-200-milissegundos">Lote: a diferença entre 10 segundos e 200 milissegundos<a class="anchor" href="#lote-a-diferenca-entre-10-segundos-e-200-milissegundos" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Repository</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CargaRepository</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> JdbcTemplate jdbcTemplate;
+    CargaRepository(JdbcTemplate jdbcTemplate) { <span class="hljs-built_in">this</span>.jdbcTemplate = jdbcTemplate; }
+
+    <span class="hljs-type">void</span> <span class="hljs-title function_">inserirTodos</span><span class="hljs-params">(List&lt;Produto&gt; produtos)</span> {
+        jdbcTemplate.batchUpdate(
+            <span class="hljs-string">&quot;insert into produto (sku, nome, preco, categoria_id) values (?, ?, ?, ?)&quot;</span>,
+            produtos, <span class="hljs-number">500</span>,                                   <span class="hljs-comment">// tamanho do lote</span>
+            (ps, p) -&gt; {
+                ps.setString(<span class="hljs-number">1</span>, p.sku());
+                ps.setString(<span class="hljs-number">2</span>, p.nome());
+                ps.setBigDecimal(<span class="hljs-number">3</span>, p.preco());
+                ps.setLong(<span class="hljs-number">4</span>, p.categoriaId());
+            });
+    }
+}</code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">jdbc:postgresql://localhost:5432/loja?reWriteBatchedInserts=true</code></pre></div>
+<p>Esse parâmetro faz o driver transformar vários <code>INSERT</code> em um só, com várias tuplas, e costuma dar um ganho grande em carga.</p>
+<h3 id="streaming-de-resultado-grande-sem-estourar-a-memoria">Streaming de resultado grande, sem estourar a memória<a class="anchor" href="#streaming-de-resultado-grande-sem-estourar-a-memoria" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">void</span> <span class="hljs-title function_">exportar</span><span class="hljs-params">(Writer saida)</span> {
+    jdbcTemplate.setFetchSize(<span class="hljs-number">500</span>);                       <span class="hljs-comment">// não traz tudo de uma vez</span>
+    jdbcTemplate.query(<span class="hljs-string">&quot;select id, nome, preco from produto&quot;</span>, rs -&gt; {
+        <span class="hljs-keyword">while</span> (rs.next()) {
+            saida.write(<span class="hljs-string">&quot;%d;%s;%s%n&quot;</span>.formatted(rs.getLong(<span class="hljs-number">1</span>), rs.getString(<span class="hljs-number">2</span>), rs.getBigDecimal(<span class="hljs-number">3</span>)));
+        }
+        <span class="hljs-keyword">return</span> <span class="hljs-literal">null</span>;
+    });
+}</code></pre></div>
+<h3 id="hierarquia-de-excecoes-sem-sqlexception-espalhada">Hierarquia de exceções (sem <code>SQLException</code> espalhada)<a class="anchor" href="#hierarquia-de-excecoes-sem-sqlexception-espalhada" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">try</span> {
+    repo.inserir(produto);
+} <span class="hljs-keyword">catch</span> (DuplicateKeyException e) {            <span class="hljs-comment">// viola unique</span>
+    <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">SkuJaCadastrado</span>(produto.sku());
+} <span class="hljs-keyword">catch</span> (DataIntegrityViolationException e) {  <span class="hljs-comment">// viola FK, check, not null</span>
+    <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">DadosInvalidos</span>(<span class="hljs-string">&quot;verifique categoria e preço&quot;</span>);
+} <span class="hljs-keyword">catch</span> (CannotAcquireLockException e) {       <span class="hljs-comment">// deadlock/timeout de lock</span>
+    <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">TenteNovamente</span>();
+} <span class="hljs-keyword">catch</span> (DataAccessException e) {              <span class="hljs-comment">// raiz de todas: unchecked</span>
+    <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">FalhaDePersistencia</span>(e);
+}</code></pre></div>
+<p>O Spring traduz os códigos de erro de cada banco para essa hierarquia: o seu código fica independente do fornecedor.</p>
+<h3 id="quando-usar-jdbc-em-vez-de-jpa">Quando usar JDBC em vez de JPA<a class="anchor" href="#quando-usar-jdbc-em-vez-de-jpa" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Caso</th>
+<th>Escolha</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CRUD por entidade, com relacionamentos</td>
+<td><strong>JPA/Spring Data</strong></td>
+</tr>
+<tr>
+<td>Relatório com joins, janelas e agregações</td>
+<td><strong>JDBC</strong> (ou view no banco)</td>
+</tr>
+<tr>
+<td>Carga em lote de milhares de linhas</td>
+<td><strong>JDBC</strong> em lote</td>
+</tr>
+<tr>
+<td>Recursos específicos do banco (<code>jsonb</code>, CTE, <code>LATERAL</code>)</td>
+<td><strong>JDBC</strong> ou query nativa</td>
+</tr>
+<tr>
+<td>Consulta de leitura muito sensível a desempenho</td>
+<td><strong>JDBC</strong> com projeção enxuta</td>
+</tr>
+</tbody>
+</table></div>
+<p>Os dois convivem no mesmo projeto: use JPA para o domínio e JDBC para relatório e carga.</p>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -237,7 +399,7 @@ ps.setString(<span class="hljs-number">1</span>, email);       <span class="hljs
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/07-postgresql.html"><span>Anterior</span><strong>7. PostgreSQL</strong></a><a class="next" href="../fase-5/09-jpa.html"><span>Próxima</span><strong>9. JPA</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#como-funciona">Como funciona</a></li><li class="l2"><a href="#o-ciclo-basico">O ciclo básico</a></li><li class="l2"><a href="#sql-injection-a-razao-de-existir-o-preparedstatement">SQL Injection: a razão de existir o PreparedStatement</a></li><li class="l2"><a href="#inserindo-e-recuperando-a-chave-gerada">Inserindo e recuperando a chave gerada</a></li><li class="l2"><a href="#mapeando-tipos-java-sql">Mapeando tipos Java ↔ SQL</a></li><li class="l2"><a href="#transacoes-manuais-em-jdbc">Transações manuais em JDBC</a></li><li class="l2"><a href="#batch-muitas-insercoes-de-uma-vez">Batch: muitas inserções de uma vez</a></li><li class="l2"><a href="#pool-de-conexoes-datasource-e-hikaricp">Pool de conexões: DataSource e HikariCP</a></li><li class="l2"><a href="#jdbctemplate-jdbc-sem-a-cerimonia">JdbcTemplate: JDBC sem a cerimônia</a></li><li class="l2"><a href="#limitacoes-do-jdbc-puro-o-que-o-orm-resolve">Limitações do JDBC puro (o que o ORM resolve)</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#como-funciona">Como funciona</a></li><li class="l2"><a href="#o-ciclo-basico">O ciclo básico</a></li><li class="l2"><a href="#sql-injection-a-razao-de-existir-o-preparedstatement">SQL Injection: a razão de existir o PreparedStatement</a></li><li class="l2"><a href="#inserindo-e-recuperando-a-chave-gerada">Inserindo e recuperando a chave gerada</a></li><li class="l2"><a href="#mapeando-tipos-java-sql">Mapeando tipos Java ↔ SQL</a></li><li class="l2"><a href="#transacoes-manuais-em-jdbc">Transações manuais em JDBC</a></li><li class="l2"><a href="#batch-muitas-insercoes-de-uma-vez">Batch: muitas inserções de uma vez</a></li><li class="l2"><a href="#pool-de-conexoes-datasource-e-hikaricp">Pool de conexões: DataSource e HikariCP</a></li><li class="l2"><a href="#jdbctemplate-jdbc-sem-a-cerimonia">JdbcTemplate: JDBC sem a cerimônia</a></li><li class="l2"><a href="#limitacoes-do-jdbc-puro-o-que-o-orm-resolve">Limitações do JDBC puro (o que o ORM resolve)</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#jdbc-puro-todos-os-passos-e-por-que-nao-se-faz-mais-assim">JDBC puro: todos os passos (e por que não se faz mais assim)</a></li><li class="l3"><a href="#jdbcclient-a-forma-atual">JdbcClient: a forma atual</a></li><li class="l3"><a href="#rowmapper-quando-o-mapeamento-nao-e-direto">RowMapper quando o mapeamento não é direto</a></li><li class="l3"><a href="#recuperando-a-chave-gerada">Recuperando a chave gerada</a></li><li class="l3"><a href="#lote-a-diferenca-entre-10-segundos-e-200-milissegundos">Lote: a diferença entre 10 segundos e 200 milissegundos</a></li><li class="l3"><a href="#streaming-de-resultado-grande-sem-estourar-a-memoria">Streaming de resultado grande, sem estourar a memória</a></li><li class="l3"><a href="#hierarquia-de-excecoes-sem-sqlexception-espalhada">Hierarquia de exceções (sem SQLException espalhada)</a></li><li class="l3"><a href="#quando-usar-jdbc-em-vez-de-jpa">Quando usar JDBC em vez de JPA</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

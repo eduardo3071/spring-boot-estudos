@@ -214,6 +214,160 @@
            .andExpect(status().isNoContent());
     }
 }</code></pre></div>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="reproduzindo-o-bola-e-corrigindo">Reproduzindo o BOLA (e corrigindo)<a class="anchor" href="#reproduzindo-o-bola-e-corrigindo" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// VULNERÁVEL: autentica, mas não verifica de quem é o pedido</span>
+<span class="hljs-meta">@GetMapping(&quot;/api/pedidos/{id}&quot;)</span>
+<span class="hljs-type">PedidoDto</span> <span class="hljs-title function_">buscar</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id)</span> {
+    <span class="hljs-keyword">return</span> PedidoDto.de(repo.findById(id).orElseThrow());
+}</code></pre></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-comment"># usuário A, autenticado, lê o pedido do usuário B só trocando o número</span>
+curl <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: Bearer <span class="hljs-variable">$TOKEN_A</span>&quot;</span> localhost:8080/api/pedidos/1   <span class="hljs-comment"># seu    → 200</span>
+curl <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: Bearer <span class="hljs-variable">$TOKEN_A</span>&quot;</span> localhost:8080/api/pedidos/2   <span class="hljs-comment"># do B   → 200 (falha!)</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// CORRETO: o dono entra na CONSULTA</span>
+<span class="hljs-meta">@GetMapping(&quot;/api/pedidos/{id}&quot;)</span>
+<span class="hljs-type">PedidoDto</span> <span class="hljs-title function_">buscar</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id, <span class="hljs-meta">@AuthenticationPrincipal</span> UsuarioAutenticado u)</span> {
+    <span class="hljs-keyword">return</span> repo.findByIdAndClienteId(id, u.getId())
+        .map(PedidoDto::de)
+        .orElseThrow(() -&gt; <span class="hljs-keyword">new</span> <span class="hljs-title class_">RecursoNaoEncontrado</span>(<span class="hljs-string">&quot;pedido&quot;</span>, id));     <span class="hljs-comment">// 404, não 403</span>
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">interface</span> <span class="hljs-title class_">PedidoRepository</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">JpaRepository</span>&lt;Pedido, Long&gt; {
+    <span class="hljs-type">Optional</span>&lt;Pedido&gt; <span class="hljs-title function_">findByIdAndClienteId</span><span class="hljs-params">(Long id, Long clienteId)</span>;
+    <span class="hljs-type">Page</span>&lt;Pedido&gt; <span class="hljs-title function_">findByClienteId</span><span class="hljs-params">(Long clienteId, Pageable pageable)</span>;
+    <span class="hljs-type">boolean</span> <span class="hljs-title function_">existsByIdAndClienteId</span><span class="hljs-params">(Long id, Long clienteId)</span>;
+}</code></pre></div>
+<h3 id="bean-de-autorizacao-reutilizavel">Bean de autorização reutilizável<a class="anchor" href="#bean-de-autorizacao-reutilizavel" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component(&quot;pedidoAuth&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoAuthorization</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PedidoRepository repo;
+    PedidoAuthorization(PedidoRepository repo) { <span class="hljs-built_in">this</span>.repo = repo; }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">ehDono</span><span class="hljs-params">(Long pedidoId, Authentication auth)</span> {
+        <span class="hljs-keyword">if</span> (!(auth.getPrincipal() <span class="hljs-keyword">instanceof</span> UsuarioAutenticado u)) <span class="hljs-keyword">return</span> <span class="hljs-literal">false</span>;
+        <span class="hljs-keyword">return</span> repo.existsByIdAndClienteId(pedidoId, u.getId());
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">podeCancelar</span><span class="hljs-params">(Long pedidoId, Authentication auth)</span> {
+        <span class="hljs-keyword">return</span> repo.findById(pedidoId)
+            .filter(p -&gt; p.getStatus() == StatusPedido.PENDENTE)
+            .filter(p -&gt; p.getCriadoEm().isAfter(Instant.now().minus(Duration.ofHours(<span class="hljs-number">24</span>))))
+            .map(p -&gt; ehDono(pedidoId, auth))
+            .orElse(<span class="hljs-literal">false</span>);
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span> {
+
+    <span class="hljs-meta">@PreAuthorize(&quot;hasRole(&#x27;ADMIN&#x27;) or @pedidoAuth.ehDono(#id, authentication)&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">PedidoDto</span> <span class="hljs-title function_">detalhar</span><span class="hljs-params">(Long id)</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@PreAuthorize(&quot;hasRole(&#x27;GERENTE&#x27;) or @pedidoAuth.podeCancelar(#id, authentication)&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">cancelar</span><span class="hljs-params">(Long id)</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@PostAuthorize(&quot;returnObject.clienteId == principal.id or hasRole(&#x27;ADMIN&#x27;)&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">PedidoDto</span> <span class="hljs-title function_">porCodigo</span><span class="hljs-params">(String codigo)</span> { <span class="hljs-comment">/* … */</span> }
+}</code></pre></div>
+<h3 id="authorizationmanager-regra-complexa-fora-da-expressao"><code>AuthorizationManager</code>: regra complexa fora da expressão<a class="anchor" href="#authorizationmanager-regra-complexa-fora-da-expressao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoAuthorizationManager</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">AuthorizationManager</span>&lt;RequestAuthorizationContext&gt; {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PedidoRepository repo;
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">AuthorizationDecision</span> <span class="hljs-title function_">check</span><span class="hljs-params">(Supplier&lt;Authentication&gt; auth, RequestAuthorizationContext ctx)</span> {
+        <span class="hljs-type">Authentication</span> <span class="hljs-variable">a</span> <span class="hljs-operator">=</span> auth.get();
+        <span class="hljs-keyword">if</span> (a == <span class="hljs-literal">null</span> || !a.isAuthenticated()) <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">AuthorizationDecision</span>(<span class="hljs-literal">false</span>);
+        <span class="hljs-keyword">if</span> (temPapel(a, <span class="hljs-string">&quot;ROLE_ADMIN&quot;</span>)) <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">AuthorizationDecision</span>(<span class="hljs-literal">true</span>);
+
+        <span class="hljs-type">Long</span> <span class="hljs-variable">id</span> <span class="hljs-operator">=</span> Long.valueOf(ctx.getVariables().get(<span class="hljs-string">&quot;id&quot;</span>));
+        <span class="hljs-type">Long</span> <span class="hljs-variable">usuarioId</span> <span class="hljs-operator">=</span> ((UsuarioAutenticado) a.getPrincipal()).getId();
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">AuthorizationDecision</span>(repo.existsByIdAndClienteId(id, usuarioId));
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">http.authorizeHttpRequests(a -&gt; a
+    .requestMatchers(<span class="hljs-string">&quot;/api/pedidos/{id}/**&quot;</span>).access(pedidoAuthorizationManager)
+    .anyRequest().authenticated());</code></pre></div>
+<h3 id="evitando-mass-assignment">Evitando mass assignment<a class="anchor" href="#evitando-mass-assignment" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// VULNERÁVEL: o JSON pode trazer campos que o cliente não deveria controlar</span>
+<span class="hljs-meta">@PostMapping(&quot;/api/usuarios&quot;)</span>
+<span class="hljs-type">Usuario</span> <span class="hljs-title function_">criar</span><span class="hljs-params">(<span class="hljs-meta">@RequestBody</span> Usuario u)</span> { <span class="hljs-keyword">return</span> repo.save(u); }</code></pre></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-X</span> POST localhost:8080/api/usuarios <span class="hljs-attr">-H</span> <span class="hljs-string">&#x27;Content-Type: application/json&#x27;</span> \
+  <span class="hljs-attr">-d</span> <span class="hljs-string">&#x27;{&quot;email&quot;:&quot;x@x.com&quot;,&quot;senhaHash&quot;:&quot;...&quot;,&quot;papeis&quot;:[{&quot;nome&quot;:&quot;ADMIN&quot;}],&quot;ativo&quot;:true}&#x27;</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// CORRETO: DTO fechado, papel definido pelo servidor</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">CriarUsuarioRequest</span><span class="hljs-params">(@NotBlank @Email String email,
+                                  @NotBlank @Size(min = 12, max = 64)</span> String senha,
+                                  <span class="hljs-meta">@NotBlank</span> String nome) {}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">jackson:</span>
+    <span class="hljs-attr">deserialization:</span>
+      <span class="hljs-attr">fail-on-unknown-properties:</span> <span class="hljs-literal">true</span>      <span class="hljs-comment"># recusa campos inesperados em vez de ignorar</span></code></pre></div>
+<h3 id="autorizacao-em-nivel-de-campo">Autorização em nível de campo<a class="anchor" href="#autorizacao-em-nivel-de-campo" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// em vez de esconder campo com anotação, devolva DTOs diferentes</span>
+<span class="hljs-meta">@GetMapping(&quot;/api/funcionarios/{id}&quot;)</span>
+<span class="hljs-type">Object</span> <span class="hljs-title function_">detalhar</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id, Authentication auth)</span> {
+    <span class="hljs-type">Funcionario</span> <span class="hljs-variable">f</span> <span class="hljs-operator">=</span> service.porId(id);
+    <span class="hljs-type">boolean</span> <span class="hljs-variable">rh</span> <span class="hljs-operator">=</span> auth.getAuthorities().stream()
+        .anyMatch(a -&gt; a.getAuthority().equals(<span class="hljs-string">&quot;ROLE_RH&quot;</span>) || a.getAuthority().equals(<span class="hljs-string">&quot;ROLE_ADMIN&quot;</span>));
+    <span class="hljs-keyword">return</span> rh ? FuncionarioRh.de(f) : FuncionarioPublico.de(f);
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// filtrando coleção (cuidado com o custo em listas grandes)</span>
+<span class="hljs-meta">@PostFilter(&quot;filterObject.clienteId == principal.id or hasRole(&#x27;ADMIN&#x27;)&quot;)</span>
+<span class="hljs-type">List</span>&lt;PedidoDto&gt; <span class="hljs-title function_">listarTudo</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* … */</span> }</code></pre></div>
+<p>Para listas, <strong>filtrar na consulta</strong> é sempre melhor do que filtrar depois:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">Page</span>&lt;PedidoDto&gt; <span class="hljs-title function_">meus</span><span class="hljs-params">(<span class="hljs-meta">@AuthenticationPrincipal</span> UsuarioAutenticado u, Pageable p)</span> {
+    <span class="hljs-keyword">return</span> repo.findByClienteId(u.getId(), p).map(PedidoDto::de);
+}</code></pre></div>
+<h3 id="multi-tenant-o-filtro-que-nao-pode-faltar">Multi-tenant: o filtro que não pode faltar<a class="anchor" href="#multi-tenant-o-filtro-que-nao-pode-faltar" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@FilterDef(name = &quot;tenantFilter&quot;, parameters = @ParamDef(name = &quot;tenantId&quot;, type = Long.class))</span>
+<span class="hljs-meta">@Filter(name = &quot;tenantFilter&quot;, condition = &quot;tenant_id = :tenantId&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Pedido</span> { <span class="hljs-meta">@Column(name = &quot;tenant_id&quot;, nullable = false, updatable = false)</span> Long tenantId; }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">TenantAspect</span> {
+    <span class="hljs-meta">@PersistenceContext</span> <span class="hljs-keyword">private</span> EntityManager em;
+
+    <span class="hljs-meta">@Before(&quot;@annotation(org.springframework.transaction.annotation.Transactional)&quot;)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">ativarFiltro</span><span class="hljs-params">()</span> {
+        <span class="hljs-type">Long</span> <span class="hljs-variable">tenant</span> <span class="hljs-operator">=</span> TenantContext.atual();
+        em.unwrap(Session.class).enableFilter(<span class="hljs-string">&quot;tenantFilter&quot;</span>).setParameter(<span class="hljs-string">&quot;tenantId&quot;</span>, tenant);
+    }
+}</code></pre></div>
+<h3 id="testes-que-provam-as-negativas">Testes que provam as negativas<a class="anchor" href="#testes-que-provam-as-negativas" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@SpringBootTest</span>
+<span class="hljs-meta">@AutoConfigureMockMvc</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AutorizacaoIT</span> {
+
+    <span class="hljs-meta">@Autowired</span> MockMvc mvc;
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">semTokenDa401</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+        mvc.perform(get(<span class="hljs-string">&quot;/api/pedidos/1&quot;</span>)).andExpect(status().isUnauthorized());
+    }
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">donoLe</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+        mvc.perform(get(<span class="hljs-string">&quot;/api/pedidos/1&quot;</span>).with(jwt().jwt(j -&gt; j.subject(<span class="hljs-string">&quot;1&quot;</span>))))
+           .andExpect(status().isOk());
+    }
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">naoDonoRecebe404</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+        mvc.perform(get(<span class="hljs-string">&quot;/api/pedidos/1&quot;</span>).with(jwt().jwt(j -&gt; j.subject(<span class="hljs-string">&quot;2&quot;</span>))))
+           .andExpect(status().isNotFound());             <span class="hljs-comment">// não revela que o pedido existe</span>
+    }
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">userNaoCadastraProduto</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+        mvc.perform(post(<span class="hljs-string">&quot;/api/produtos&quot;</span>).with(jwt().authorities(<span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleGrantedAuthority</span>(<span class="hljs-string">&quot;ROLE_USER&quot;</span>)))
+                .contentType(MediaType.APPLICATION_JSON).content(<span class="hljs-string">&quot;{}&quot;</span>))
+           .andExpect(status().isForbidden());
+    }
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">papelNoCorpoEIgnorado</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+        mvc.perform(post(<span class="hljs-string">&quot;/api/auth/cadastro&quot;</span>).contentType(MediaType.APPLICATION_JSON)
+                .content(<span class="hljs-string">&quot;&quot;&quot;
+                    {&quot;email&quot;:&quot;x@x.com&quot;,&quot;senha&quot;:&quot;senha-de-teste-123&quot;,&quot;nome&quot;:&quot;X&quot;,&quot;papeis&quot;:[&quot;ADMIN&quot;]}&quot;&quot;&quot;</span>))
+           .andExpect(status().isBadRequest());           <span class="hljs-comment">// campo desconhecido recusado</span>
+    }
+}</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -239,7 +393,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/07-rbac.html"><span>Anterior</span><strong>7. RBAC</strong></a><a class="next" href="../fase-6/09-cors-e-csrf.html"><span>Próxima</span><strong>9. CORS e CSRF</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#seguranca-de-metodos">Segurança de métodos</a></li><li class="l2"><a href="#expressoes-spel-uteis">Expressões SpEL úteis</a></li><li class="l2"><a href="#posse-do-recurso-o-antidoto-do-bola-idor">Posse do recurso (o antídoto do BOLA/IDOR)</a></li><li class="l2"><a href="#nunca-confie-no-identificador-vindo-do-cliente">Nunca confie no identificador vindo do cliente</a></li><li class="l2"><a href="#mass-assignment-o-cliente-nao-escolhe-papeis">Mass assignment: o cliente não escolhe papéis</a></li><li class="l2"><a href="#autorizacao-no-nivel-de-campo">Autorização no nível de campo</a></li><li class="l2"><a href="#abac-decisoes-por-atributos">ABAC: decisões por atributos</a></li><li class="l2"><a href="#testando-autorizacao">Testando autorização</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#seguranca-de-metodos">Segurança de métodos</a></li><li class="l2"><a href="#expressoes-spel-uteis">Expressões SpEL úteis</a></li><li class="l2"><a href="#posse-do-recurso-o-antidoto-do-bola-idor">Posse do recurso (o antídoto do BOLA/IDOR)</a></li><li class="l2"><a href="#nunca-confie-no-identificador-vindo-do-cliente">Nunca confie no identificador vindo do cliente</a></li><li class="l2"><a href="#mass-assignment-o-cliente-nao-escolhe-papeis">Mass assignment: o cliente não escolhe papéis</a></li><li class="l2"><a href="#autorizacao-no-nivel-de-campo">Autorização no nível de campo</a></li><li class="l2"><a href="#abac-decisoes-por-atributos">ABAC: decisões por atributos</a></li><li class="l2"><a href="#testando-autorizacao">Testando autorização</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#reproduzindo-o-bola-e-corrigindo">Reproduzindo o BOLA (e corrigindo)</a></li><li class="l3"><a href="#bean-de-autorizacao-reutilizavel">Bean de autorização reutilizável</a></li><li class="l3"><a href="#authorizationmanager-regra-complexa-fora-da-expressao">AuthorizationManager: regra complexa fora da expressão</a></li><li class="l3"><a href="#evitando-mass-assignment">Evitando mass assignment</a></li><li class="l3"><a href="#autorizacao-em-nivel-de-campo">Autorização em nível de campo</a></li><li class="l3"><a href="#multi-tenant-o-filtro-que-nao-pode-faltar">Multi-tenant: o filtro que não pode faltar</a></li><li class="l3"><a href="#testes-que-provam-as-negativas">Testes que provam as negativas</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

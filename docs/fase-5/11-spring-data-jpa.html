@@ -260,6 +260,199 @@ resultado.hasNext();</code></pre></div>
 <p>Para filtros opcionais combináveis (<code>nome</code>, <code>status</code>, <code>período</code>), o repositório estende <code>JpaSpecificationExecutor&lt;T&gt;</code> e você compõe critérios (veja o próximo tópico). Outra alternativa é o <em>Query by Example</em> para casos simples.</p>
 <h2 id="auditoria-e-eventos-de-dominio">Auditoria e eventos de domínio<a class="anchor" href="#auditoria-e-eventos-de-dominio" aria-label="Link para esta seção">#</a></h2>
 <p><code>@EnableJpaAuditing</code> preenche <code>@CreatedDate</code>/<code>@LastModifiedDate</code>/<code>@CreatedBy</code>. Entidades que estendem <code>AbstractAggregateRoot</code> podem registrar eventos (<code>registerEvent(...)</code>) publicados ao salvar.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="query-methods-o-nome-do-metodo-vira-a-consulta">Query methods: o nome do método vira a consulta<a class="anchor" href="#query-methods-o-nome-do-metodo-vira-a-consulta" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">ProdutoRepository</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">JpaRepository</span>&lt;Produto, Long&gt; {
+
+    <span class="hljs-type">Optional</span>&lt;Produto&gt; <span class="hljs-title function_">findBySku</span><span class="hljs-params">(String sku)</span>;
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">findByCategoriaIdAndAtivoTrue</span><span class="hljs-params">(Long categoriaId)</span>;
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">findByNomeContainingIgnoreCase</span><span class="hljs-params">(String termo)</span>;
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">findByPrecoBetween</span><span class="hljs-params">(BigDecimal min, BigDecimal max)</span>;
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">findByPrecoLessThanEqualOrderByPrecoAsc</span><span class="hljs-params">(BigDecimal teto)</span>;
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">findByCriadoEmAfter</span><span class="hljs-params">(Instant desde)</span>;
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">findByCategoriaNomeIgnoreCase</span><span class="hljs-params">(String nomeCategoria)</span>;     <span class="hljs-comment">// navega o relacionamento</span>
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">findTop10ByOrderByCriadoEmDesc</span><span class="hljs-params">()</span>;
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">findByIdIn</span><span class="hljs-params">(Collection&lt;Long&gt; ids)</span>;
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">findByDescricaoIsNull</span><span class="hljs-params">()</span>;
+
+    <span class="hljs-type">boolean</span> <span class="hljs-title function_">existsBySku</span><span class="hljs-params">(String sku)</span>;
+    <span class="hljs-type">long</span> <span class="hljs-title function_">countByCategoriaId</span><span class="hljs-params">(Long categoriaId)</span>;
+    <span class="hljs-type">void</span> <span class="hljs-title function_">deleteBySku</span><span class="hljs-params">(String sku)</span>;
+
+    <span class="hljs-type">Page</span>&lt;Produto&gt; <span class="hljs-title function_">findByAtivoTrue</span><span class="hljs-params">(Pageable pageable)</span>;
+    <span class="hljs-type">Slice</span>&lt;Produto&gt; <span class="hljs-title function_">findByCategoriaId</span><span class="hljs-params">(Long id, Pageable pageable)</span>;          <span class="hljs-comment">// sem count: mais barato</span>
+    <span class="hljs-type">Stream</span>&lt;Produto&gt; <span class="hljs-title function_">streamAllByAtivoTrue</span><span class="hljs-params">()</span>;                                 <span class="hljs-comment">// use com try-with-resources</span>
+}</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Palavra-chave</th>
+<th>Vira</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>And</code>, <code>Or</code></td>
+<td><code>and</code>, <code>or</code></td>
+</tr>
+<tr>
+<td><code>Between</code>, <code>LessThan</code>, <code>GreaterThanEqual</code></td>
+<td>Comparações</td>
+</tr>
+<tr>
+<td><code>Like</code>, <code>Containing</code>, <code>StartingWith</code></td>
+<td><code>like</code></td>
+</tr>
+<tr>
+<td><code>IgnoreCase</code></td>
+<td><code>lower(…) = lower(…)</code></td>
+</tr>
+<tr>
+<td><code>In</code>, <code>NotIn</code></td>
+<td><code>in (…)</code></td>
+</tr>
+<tr>
+<td><code>IsNull</code>, <code>IsNotNull</code></td>
+<td><code>is null</code></td>
+</tr>
+<tr>
+<td><code>OrderBy…Asc/Desc</code></td>
+<td><code>order by</code></td>
+</tr>
+<tr>
+<td><code>Top</code>/<code>First</code> + número</td>
+<td><code>limit</code></td>
+</tr>
+<tr>
+<td><code>Distinct</code></td>
+<td><code>select distinct</code></td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>Nome de método é ótimo até três condições. A partir daí ele vira ilegível (<code>findByCategoriaIdAndAtivoTrueAndPrecoBetweenOrderByNomeAsc</code>): passe para <code>@Query</code> ou <code>Specification</code>.</p>
+</blockquote>
+<h3 id="query-jpql-e-sql-nativo-2"><code>@Query</code>: JPQL e SQL nativo<a class="anchor" href="#query-jpql-e-sql-nativo-2" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">PedidoRepository</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">JpaRepository</span>&lt;Pedido, Long&gt; {
+
+    <span class="hljs-meta">@Query(&quot;&quot;&quot;
+           select p from Pedido p
+           join fetch p.cliente c
+           where p.status = :status and p.criadoEm &gt;= :desde
+           order by p.criadoEm desc
+           &quot;&quot;&quot;)</span>
+    <span class="hljs-type">List</span>&lt;Pedido&gt; <span class="hljs-title function_">buscar</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;status&quot;)</span> StatusPedido status, <span class="hljs-meta">@Param(&quot;desde&quot;)</span> Instant desde)</span>;
+
+    <span class="hljs-meta">@Query(&quot;select coalesce(sum(p.total), 0) from Pedido p where p.cliente.id = :id and p.status = &#x27;PAGO&#x27;&quot;)</span>
+    <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">totalPagoDoCliente</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;id&quot;)</span> Long clienteId)</span>;
+
+    <span class="hljs-meta">@Query(value = &quot;&quot;&quot;
+            select c.estado, sum(p.total) as total
+            from   pedido p join cliente c on c.id = p.cliente_id
+            where  p.status = &#x27;PAGO&#x27;
+            group  by c.estado
+            order  by total desc
+            &quot;&quot;&quot;, nativeQuery = true)</span>
+    <span class="hljs-type">List</span>&lt;FaturamentoPorEstado&gt; <span class="hljs-title function_">faturamentoPorEstado</span><span class="hljs-params">()</span>;        <span class="hljs-comment">// projeção por interface</span>
+
+    <span class="hljs-meta">@Modifying(clearAutomatically = true, flushAutomatically = true)</span>
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-meta">@Query(&quot;update Pedido p set p.status = &#x27;EXPIRADO&#x27; where p.status = &#x27;PENDENTE&#x27; and p.criadoEm &lt; :limite&quot;)</span>
+    <span class="hljs-type">int</span> <span class="hljs-title function_">expirar</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;limite&quot;)</span> Instant limite)</span>;
+}</code></pre></div>
+<p><code>@Modifying</code> passa <strong>por cima</strong> do contexto de persistência: entidades já carregadas ficam desatualizadas. Por isso <code>clearAutomatically = true</code>.</p>
+<h3 id="projecoes-traga-so-o-necessario">Projeções: traga só o necessário<a class="anchor" href="#projecoes-traga-so-o-necessario" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// 1) por interface (fechada): o Spring Data gera o proxy</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">ProdutoResumo</span> {
+    <span class="hljs-type">Long</span> <span class="hljs-title function_">getId</span><span class="hljs-params">()</span>;
+    <span class="hljs-type">String</span> <span class="hljs-title function_">getNome</span><span class="hljs-params">()</span>;
+    <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">getPreco</span><span class="hljs-params">()</span>;
+    <span class="hljs-meta">@Value(&quot;#{target.nome + &#x27; (&#x27; + target.sku + &#x27;)&#x27;}&quot;)</span> <span class="hljs-type">String</span> <span class="hljs-title function_">getRotulo</span><span class="hljs-params">()</span>;   <span class="hljs-comment">// aberta</span>
+}
+
+<span class="hljs-type">List</span>&lt;ProdutoResumo&gt; <span class="hljs-title function_">findByAtivoTrue</span><span class="hljs-params">()</span>;</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// 2) por record (DTO), com construtor no JPQL</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ProdutoDto</span><span class="hljs-params">(Long id, String nome, BigDecimal preco)</span> {}
+
+<span class="hljs-meta">@Query(&quot;select new br.com.loja.dto.ProdutoDto(p.id, p.nome, p.preco) from Produto p where p.ativo&quot;)</span>
+<span class="hljs-type">List</span>&lt;ProdutoDto&gt; <span class="hljs-title function_">listarResumo</span><span class="hljs-params">()</span>;</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// 3) dinâmica: o mesmo método serve a vários formatos</span>
+&lt;T&gt; <span class="hljs-type">List</span>&lt;T&gt; <span class="hljs-title function_">findByCategoriaId</span><span class="hljs-params">(Long id, Class&lt;T&gt; tipo)</span>;
+
+<span class="hljs-type">List</span>&lt;ProdutoDto&gt; <span class="hljs-variable">dtos</span> <span class="hljs-operator">=</span> repo.findByCategoriaId(<span class="hljs-number">1L</span>, ProdutoDto.class);
+<span class="hljs-type">List</span>&lt;Produto&gt;   <span class="hljs-variable">todos</span> <span class="hljs-operator">=</span> repo.findByCategoriaId(<span class="hljs-number">1L</span>, Produto.class);</code></pre></div>
+<p>Uma projeção evita carregar colunas pesadas (<code>@Lob</code>), não ativa <em>lazy loading</em> e reduz muito o tráfego com o banco.</p>
+<h3 id="specification-filtros-que-se-combinam"><code>Specification</code>: filtros que se combinam<a class="anchor" href="#specification-filtros-que-se-combinam" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">final</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoSpecs</span> {
+
+    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">Specification</span>&lt;Produto&gt; <span class="hljs-title function_">nomeContem</span><span class="hljs-params">(String termo)</span> {
+        <span class="hljs-keyword">return</span> (root, q, cb) -&gt; termo == <span class="hljs-literal">null</span> ? <span class="hljs-literal">null</span>
+            : cb.like(cb.lower(root.get(<span class="hljs-string">&quot;nome&quot;</span>)), <span class="hljs-string">&quot;%&quot;</span> + termo.toLowerCase() + <span class="hljs-string">&quot;%&quot;</span>);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">Specification</span>&lt;Produto&gt; <span class="hljs-title function_">daCategoria</span><span class="hljs-params">(Long id)</span> {
+        <span class="hljs-keyword">return</span> (root, q, cb) -&gt; id == <span class="hljs-literal">null</span> ? <span class="hljs-literal">null</span> : cb.equal(root.get(<span class="hljs-string">&quot;categoria&quot;</span>).get(<span class="hljs-string">&quot;id&quot;</span>), id);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">Specification</span>&lt;Produto&gt; <span class="hljs-title function_">precoAte</span><span class="hljs-params">(BigDecimal teto)</span> {
+        <span class="hljs-keyword">return</span> (root, q, cb) -&gt; teto == <span class="hljs-literal">null</span> ? <span class="hljs-literal">null</span> : cb.lessThanOrEqualTo(root.get(<span class="hljs-string">&quot;preco&quot;</span>), teto);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">Specification</span>&lt;Produto&gt; <span class="hljs-title function_">ativo</span><span class="hljs-params">()</span> {
+        <span class="hljs-keyword">return</span> (root, q, cb) -&gt; cb.isTrue(root.get(<span class="hljs-string">&quot;ativo&quot;</span>));
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">ProdutoRepository</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">JpaRepository</span>&lt;Produto, Long&gt;,
+                                           JpaSpecificationExecutor&lt;Produto&gt; {}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">Page</span>&lt;Produto&gt; <span class="hljs-title function_">buscar</span><span class="hljs-params">(FiltroProduto f, Pageable pageable)</span> {
+    <span class="hljs-type">Specification</span>&lt;Produto&gt; <span class="hljs-variable">spec</span> <span class="hljs-operator">=</span> ProdutoSpecs.ativo()
+        .and(ProdutoSpecs.nomeContem(f.termo()))
+        .and(ProdutoSpecs.daCategoria(f.categoriaId()))
+        .and(ProdutoSpecs.precoAte(f.precoMaximo()));
+    <span class="hljs-keyword">return</span> repo.findAll(spec, pageable);
+}</code></pre></div>
+<blockquote>
+<p>A forma de compor (<code>Specification.where(...)</code>, métodos estáticos <code>allOf</code>/<code>anyOf</code>) mudou entre versões do Spring Data. Confira a documentação da sua versão.</p>
+</blockquote>
+<h3 id="paginacao-e-ordenacao-2">Paginação e ordenação<a class="anchor" href="#paginacao-e-ordenacao-2" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">Pageable</span> <span class="hljs-variable">p</span> <span class="hljs-operator">=</span> PageRequest.of(<span class="hljs-number">0</span>, <span class="hljs-number">20</span>, Sort.by(<span class="hljs-string">&quot;nome&quot;</span>).ascending().and(Sort.by(<span class="hljs-string">&quot;preco&quot;</span>).descending()));
+<span class="hljs-type">Page</span>&lt;Produto&gt; <span class="hljs-variable">pagina</span> <span class="hljs-operator">=</span> repo.findByAtivoTrue(p);
+
+pagina.getContent();        <span class="hljs-comment">// os 20 itens</span>
+pagina.getTotalElements();  <span class="hljs-comment">// total geral (faz um count: custa uma consulta a mais)</span>
+pagina.getTotalPages();
+pagina.hasNext();</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// Slice evita o count quando você só precisa de &quot;tem próxima?&quot;</span>
+<span class="hljs-type">Slice</span>&lt;Produto&gt; <span class="hljs-variable">slice</span> <span class="hljs-operator">=</span> repo.findByCategoriaId(<span class="hljs-number">1L</span>, PageRequest.of(<span class="hljs-number">0</span>, <span class="hljs-number">20</span>));</code></pre></div>
+<h3 id="repositorio-com-implementacao-propria">Repositório com implementação própria<a class="anchor" href="#repositorio-com-implementacao-propria" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">ProdutoRepositoryCustom</span> {
+    <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">buscaComplexa</span><span class="hljs-params">(FiltroProduto filtro)</span>;
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoRepositoryImpl</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">ProdutoRepositoryCustom</span> {    <span class="hljs-comment">// sufixo Impl é obrigatório</span>
+
+    <span class="hljs-meta">@PersistenceContext</span> <span class="hljs-keyword">private</span> EntityManager em;
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">buscaComplexa</span><span class="hljs-params">(FiltroProduto f)</span> {
+        <span class="hljs-type">var</span> <span class="hljs-variable">sb</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">StringBuilder</span>(<span class="hljs-string">&quot;select p from Produto p where 1 = 1&quot;</span>);
+        <span class="hljs-type">var</span> <span class="hljs-variable">params</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">HashMap</span>&lt;String, Object&gt;();
+        <span class="hljs-keyword">if</span> (f.termo() != <span class="hljs-literal">null</span>) { sb.append(<span class="hljs-string">&quot; and lower(p.nome) like :t&quot;</span>); params.put(<span class="hljs-string">&quot;t&quot;</span>, <span class="hljs-string">&quot;%&quot;</span> + f.termo().toLowerCase() + <span class="hljs-string">&quot;%&quot;</span>); }
+        <span class="hljs-keyword">if</span> (f.categoriaId() != <span class="hljs-literal">null</span>) { sb.append(<span class="hljs-string">&quot; and p.categoria.id = :c&quot;</span>); params.put(<span class="hljs-string">&quot;c&quot;</span>, f.categoriaId()); }
+        <span class="hljs-type">var</span> <span class="hljs-variable">query</span> <span class="hljs-operator">=</span> em.createQuery(sb.toString(), Produto.class);
+        params.forEach(query::setParameter);
+        <span class="hljs-keyword">return</span> query.getResultList();
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">ProdutoRepository</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">JpaRepository</span>&lt;Produto, Long&gt;, ProdutoRepositoryCustom {}</code></pre></div>
+<h3 id="entitygraph-por-metodo"><code>EntityGraph</code> por método<a class="anchor" href="#entitygraph-por-metodo" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@EntityGraph(attributePaths = {&quot;cliente&quot;, &quot;itens&quot;, &quot;itens.produto&quot;})</span>
+<span class="hljs-meta">@Query(&quot;select p from Pedido p where p.id = :id&quot;)</span>
+<span class="hljs-type">Optional</span>&lt;Pedido&gt; <span class="hljs-title function_">carregarCompleto</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;id&quot;)</span> Long id)</span>;</code></pre></div>
+<h3 id="bloqueio-e-timeout-no-repositorio">Bloqueio e timeout no repositório<a class="anchor" href="#bloqueio-e-timeout-no-repositorio" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Lock(LockModeType.PESSIMISTIC_WRITE)</span>
+<span class="hljs-meta">@QueryHints(@QueryHint(name = &quot;jakarta.persistence.lock.timeout&quot;, value = &quot;3000&quot;))</span>
+<span class="hljs-meta">@Query(&quot;select p from Produto p where p.id = :id&quot;)</span>
+<span class="hljs-type">Optional</span>&lt;Produto&gt; <span class="hljs-title function_">bloquearParaAtualizar</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;id&quot;)</span> Long id)</span>;</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -290,7 +483,7 @@ resultado.hasNext();</code></pre></div>
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/10-hibernate.html"><span>Anterior</span><strong>10. Hibernate</strong></a><a class="next" href="../fase-5/12-jpql-e-criteria-api.html"><span>Próxima</span><strong>12. JPQL e Criteria API</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#dependencias">Dependências</a></li><li class="l2"><a href="#o-repositorio-basico">O repositório básico</a></li><li class="l2"><a href="#consultas-derivadas-do-nome-do-metodo">Consultas derivadas do nome do método</a></li><li class="l2"><a href="#query-jpql-e-sql-nativo">@Query: JPQL e SQL nativo</a></li><li class="l2"><a href="#paginacao-e-ordenacao">Paginação e ordenação</a></li><li class="l2"><a href="#projecoes-ler-so-o-necessario">Projeções: ler só o necessário</a></li><li class="l2"><a href="#transactional-com-spring-data">@Transactional com Spring Data</a></li><li class="l2"><a href="#especificacoes-consultas-dinamicas">Especificações (consultas dinâmicas)</a></li><li class="l2"><a href="#auditoria-e-eventos-de-dominio">Auditoria e eventos de domínio</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#dependencias">Dependências</a></li><li class="l2"><a href="#o-repositorio-basico">O repositório básico</a></li><li class="l2"><a href="#consultas-derivadas-do-nome-do-metodo">Consultas derivadas do nome do método</a></li><li class="l2"><a href="#query-jpql-e-sql-nativo">@Query: JPQL e SQL nativo</a></li><li class="l2"><a href="#paginacao-e-ordenacao">Paginação e ordenação</a></li><li class="l2"><a href="#projecoes-ler-so-o-necessario">Projeções: ler só o necessário</a></li><li class="l2"><a href="#transactional-com-spring-data">@Transactional com Spring Data</a></li><li class="l2"><a href="#especificacoes-consultas-dinamicas">Especificações (consultas dinâmicas)</a></li><li class="l2"><a href="#auditoria-e-eventos-de-dominio">Auditoria e eventos de domínio</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#query-methods-o-nome-do-metodo-vira-a-consulta">Query methods: o nome do método vira a consulta</a></li><li class="l3"><a href="#query-jpql-e-sql-nativo-2">@Query: JPQL e SQL nativo</a></li><li class="l3"><a href="#projecoes-traga-so-o-necessario">Projeções: traga só o necessário</a></li><li class="l3"><a href="#specification-filtros-que-se-combinam">Specification: filtros que se combinam</a></li><li class="l3"><a href="#paginacao-e-ordenacao-2">Paginação e ordenação</a></li><li class="l3"><a href="#repositorio-com-implementacao-propria">Repositório com implementação própria</a></li><li class="l3"><a href="#entitygraph-por-metodo">EntityGraph por método</a></li><li class="l3"><a href="#bloqueio-e-timeout-no-repositorio">Bloqueio e timeout no repositório</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 5</a><i>/</i><span>Modelagem relacional</span></nav><p class="eyebrow">Fase 5 · Tópico 2 de 15</p><h1>Modelagem relacional</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#os-blocos-de-construcao">Os blocos de construção</a></li><li><a href="#cardinalidade-os-tres-tipos-de-relacionamento">Cardinalidade: os três tipos de relacionamento</a></li><li><a href="#chave-primaria-natural-substituta-ou-uuid">Chave primária: natural, substituta ou UUID?</a></li><li><a href="#escolha-de-tipos-postgresql">Escolha de tipos (PostgreSQL)</a></li><li><a href="#integridade-referencial-em-acao">Integridade referencial em ação</a></li><li><a href="#exclusao-logica-e-auditoria">Exclusão lógica e auditoria</a></li><li><a href="#do-modelo-ao-diagrama">Do modelo ao diagrama</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#os-blocos-de-construcao">Os blocos de construção</a></li><li><a href="#cardinalidade-os-tres-tipos-de-relacionamento">Cardinalidade: os três tipos de relacionamento</a></li><li><a href="#chave-primaria-natural-substituta-ou-uuid">Chave primária: natural, substituta ou UUID?</a></li><li><a href="#escolha-de-tipos-postgresql">Escolha de tipos (PostgreSQL)</a></li><li><a href="#integridade-referencial-em-acao">Integridade referencial em ação</a></li><li><a href="#exclusao-logica-e-auditoria">Exclusão lógica e auditoria</a></li><li><a href="#do-modelo-ao-diagrama">Do modelo ao diagrama</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>Um banco bem modelado faz o código ficar simples; um mal modelado cobra juros para sempre. A modelagem vem <strong>antes</strong> do código Java e, quase sempre, sobrevive a ele: aplicações são reescritas, dados ficam.</p>
 <h2 id="os-blocos-de-construcao">Os blocos de construção<a class="anchor" href="#os-blocos-de-construcao" aria-label="Link para esta seção">#</a></h2>
 <div class="table-wrap"><table>
@@ -194,6 +194,172 @@
 </ul>
 <h2 id="do-modelo-ao-diagrama">Do modelo ao diagrama<a class="anchor" href="#do-modelo-ao-diagrama" aria-label="Link para esta seção">#</a></h2>
 <p>Antes de codificar, desenhe o <strong>DER</strong> (Diagrama Entidade-Relacionamento) com entidades, atributos e a notação de cardinalidade (pé de galinha). Ferramentas: dbdiagram.io, draw.io, ou o diagrama do DBeaver/IntelliJ gerado a partir do banco. Revise com a pergunta: <em>&quot;que perguntas o sistema precisa responder, e este modelo as responde sem malabarismo?&quot;</em></p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="um-esquema-completo-e-comentado">Um esquema completo e comentado<a class="anchor" href="#um-esquema-completo-e-comentado" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create table</span> categoria (
+  id        <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  nome      <span class="hljs-type">varchar</span>(<span class="hljs-number">80</span>) <span class="hljs-keyword">not null</span>,
+  pai_id    <span class="hljs-type">bigint</span>      <span class="hljs-keyword">references</span> categoria(id),          <span class="hljs-comment">-- auto-relacionamento (árvore)</span>
+  <span class="hljs-keyword">constraint</span> uk_categoria_nome <span class="hljs-keyword">unique</span> (nome)
+);
+
+<span class="hljs-keyword">create table</span> produto (
+  id           <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  sku          <span class="hljs-type">varchar</span>(<span class="hljs-number">40</span>)   <span class="hljs-keyword">not null</span>,
+  nome         <span class="hljs-type">varchar</span>(<span class="hljs-number">160</span>)  <span class="hljs-keyword">not null</span>,
+  preco        <span class="hljs-type">numeric</span>(<span class="hljs-number">12</span>,<span class="hljs-number">2</span>) <span class="hljs-keyword">not null</span>,
+  categoria_id <span class="hljs-type">bigint</span>        <span class="hljs-keyword">not null</span>,
+  ativo        <span class="hljs-type">boolean</span>       <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> <span class="hljs-literal">true</span>,
+  criado_em    timestamptz   <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> now(),
+
+  <span class="hljs-keyword">constraint</span> uk_produto_sku      <span class="hljs-keyword">unique</span> (sku),
+  <span class="hljs-keyword">constraint</span> ck_produto_preco    <span class="hljs-keyword">check</span> (preco <span class="hljs-operator">&gt;=</span> <span class="hljs-number">0</span>),
+  <span class="hljs-keyword">constraint</span> fk_produto_categoria <span class="hljs-keyword">foreign key</span> (categoria_id)
+      <span class="hljs-keyword">references</span> categoria(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> restrict            <span class="hljs-comment">-- não deixa apagar categoria em uso</span>
+);
+
+<span class="hljs-keyword">create table</span> pedido (
+  id          <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  cliente_id  <span class="hljs-type">bigint</span>      <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> cliente(id),
+  status      <span class="hljs-type">varchar</span>(<span class="hljs-number">20</span>) <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> <span class="hljs-string">&#x27;PENDENTE&#x27;</span>,
+  criado_em   timestamptz <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> now(),
+  <span class="hljs-keyword">constraint</span> ck_pedido_status <span class="hljs-keyword">check</span> (status <span class="hljs-keyword">in</span> (<span class="hljs-string">&#x27;PENDENTE&#x27;</span>,<span class="hljs-string">&#x27;PAGO&#x27;</span>,<span class="hljs-string">&#x27;ENVIADO&#x27;</span>,<span class="hljs-string">&#x27;ENTREGUE&#x27;</span>,<span class="hljs-string">&#x27;CANCELADO&#x27;</span>))
+);
+
+<span class="hljs-keyword">create table</span> item_pedido (
+  pedido_id      <span class="hljs-type">bigint</span>        <span class="hljs-keyword">not null</span>,
+  produto_id     <span class="hljs-type">bigint</span>        <span class="hljs-keyword">not null</span>,
+  quantidade     <span class="hljs-type">integer</span>       <span class="hljs-keyword">not null</span>,
+  preco_unitario <span class="hljs-type">numeric</span>(<span class="hljs-number">12</span>,<span class="hljs-number">2</span>) <span class="hljs-keyword">not null</span>,                    <span class="hljs-comment">-- preço CONGELADO na compra</span>
+
+  <span class="hljs-keyword">constraint</span> pk_item <span class="hljs-keyword">primary key</span> (pedido_id, produto_id),    <span class="hljs-comment">-- chave composta</span>
+  <span class="hljs-keyword">constraint</span> fk_item_pedido  <span class="hljs-keyword">foreign key</span> (pedido_id)  <span class="hljs-keyword">references</span> pedido(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+  <span class="hljs-keyword">constraint</span> fk_item_produto <span class="hljs-keyword">foreign key</span> (produto_id) <span class="hljs-keyword">references</span> produto(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> restrict,
+  <span class="hljs-keyword">constraint</span> ck_item_qtd     <span class="hljs-keyword">check</span> (quantidade <span class="hljs-operator">&gt;</span> <span class="hljs-number">0</span>)
+);</code></pre></div>
+<blockquote>
+<p><code>preco_unitario</code> repetido no item <strong>não</strong> é desnormalização por descuido: é um <strong>fato histórico</strong>. Se o produto mudar de preço amanhã, o pedido de ontem não pode mudar junto.</p>
+</blockquote>
+<h3 id="cardinalidades-na-pratica">Cardinalidades, na prática<a class="anchor" href="#cardinalidades-na-pratica" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- 1:1 → mesma PK nas duas tabelas (ou unique na FK)</span>
+<span class="hljs-keyword">create table</span> usuario (id <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>, email <span class="hljs-type">varchar</span>(<span class="hljs-number">180</span>) <span class="hljs-keyword">not null</span> <span class="hljs-keyword">unique</span>);
+<span class="hljs-keyword">create table</span> perfil  (usuario_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">primary key</span> <span class="hljs-keyword">references</span> usuario(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+                      bio text, avatar_url <span class="hljs-type">varchar</span>(<span class="hljs-number">300</span>));
+
+<span class="hljs-comment">-- 1:N → a FK fica no lado &quot;muitos&quot;</span>
+<span class="hljs-keyword">create table</span> endereco (id <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+                       cliente_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> cliente(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+                       logradouro <span class="hljs-type">varchar</span>(<span class="hljs-number">200</span>) <span class="hljs-keyword">not null</span>, cep <span class="hljs-type">char</span>(<span class="hljs-number">8</span>) <span class="hljs-keyword">not null</span>);
+
+<span class="hljs-comment">-- N:N → tabela de ligação, com PK composta</span>
+<span class="hljs-keyword">create table</span> produto_tag (
+  produto_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> produto(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+  tag_id     <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> tag(id)     <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+  <span class="hljs-keyword">primary key</span> (produto_id, tag_id)
+);
+
+<span class="hljs-comment">-- N:N com atributos → a ligação vira entidade própria</span>
+<span class="hljs-keyword">create table</span> matricula (
+  aluno_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> aluno(id),
+  turma_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> turma(id),
+  data_matricula <span class="hljs-type">date</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> <span class="hljs-built_in">current_date</span>,
+  nota <span class="hljs-type">numeric</span>(<span class="hljs-number">4</span>,<span class="hljs-number">2</span>),
+  <span class="hljs-keyword">primary key</span> (aluno_id, turma_id)
+);</code></pre></div>
+<h3 id="escolhendo-os-tipos-certos">Escolhendo os tipos certos<a class="anchor" href="#escolhendo-os-tipos-certos" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Precisa de</th>
+<th>Use</th>
+<th>Evite</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dinheiro</td>
+<td><code>numeric(12,2)</code></td>
+<td><code>float</code>, <code>double</code>, <code>money</code></td>
+</tr>
+<tr>
+<td>Texto variável</td>
+<td><code>varchar(n)</code> ou <code>text</code></td>
+<td><code>char(n)</code> com desperdício</td>
+</tr>
+<tr>
+<td>Data e hora com fuso</td>
+<td><code>timestamptz</code></td>
+<td><code>timestamp</code> sem fuso</td>
+</tr>
+<tr>
+<td>Verdadeiro/falso</td>
+<td><code>boolean</code></td>
+<td><code>char(1)</code> com 'S'/'N'</td>
+</tr>
+<tr>
+<td>Identificador</td>
+<td><code>bigint identity</code> ou <code>uuid</code></td>
+<td><code>varchar</code> com número</td>
+</tr>
+<tr>
+<td>Conjunto fixo</td>
+<td><code>varchar</code> + <code>check</code> (ou <code>enum</code>)</td>
+<td>Número mágico sem documentação</td>
+</tr>
+<tr>
+<td>Documento semiestruturado</td>
+<td><code>jsonb</code></td>
+<td><code>text</code> com JSON dentro</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- por que não usar float para dinheiro</span>
+<span class="hljs-keyword">select</span> <span class="hljs-number">0.1</span>::float8 <span class="hljs-operator">+</span> <span class="hljs-number">0.2</span>::float8 <span class="hljs-operator">=</span> <span class="hljs-number">0.3</span>::float8;    <span class="hljs-comment">-- false</span>
+<span class="hljs-keyword">select</span> <span class="hljs-number">0.1</span>::<span class="hljs-type">numeric</span> <span class="hljs-operator">+</span> <span class="hljs-number">0.2</span>::<span class="hljs-type">numeric</span> <span class="hljs-operator">=</span> <span class="hljs-number">0.3</span>::<span class="hljs-type">numeric</span>; <span class="hljs-comment">-- true</span></code></pre></div>
+<h3 id="acoes-referenciais">Ações referenciais<a class="anchor" href="#acoes-referenciais" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade     <span class="hljs-comment">-- apagou o pedido, apagam-se os itens (relação de composição)</span>
+<span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> restrict    <span class="hljs-comment">-- impede apagar enquanto houver filhos (o padrão mais seguro)</span>
+<span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> <span class="hljs-keyword">set</span> <span class="hljs-keyword">null</span>    <span class="hljs-comment">-- o filho sobrevive sem o pai (ex.: produto sem categoria)</span>
+<span class="hljs-keyword">on</span> <span class="hljs-keyword">update</span> cascade     <span class="hljs-comment">-- raro quando a PK é artificial e nunca muda</span></code></pre></div>
+<h3 id="chave-natural-chave-artificial">Chave natural × chave artificial<a class="anchor" href="#chave-natural-chave-artificial" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- artificial (surrogate): padrão recomendado</span>
+id <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>
+
+<span class="hljs-comment">-- natural: CPF como PK parece bom até o dia em que precisa mudar ou é digitado errado</span>
+cpf <span class="hljs-type">char</span>(<span class="hljs-number">11</span>) <span class="hljs-keyword">primary key</span>
+
+<span class="hljs-comment">-- solução usual: id artificial como PK + unique na chave natural</span>
+id  <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+cpf <span class="hljs-type">char</span>(<span class="hljs-number">11</span>) <span class="hljs-keyword">not null</span> <span class="hljs-keyword">unique</span></code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- UUID: bom para ids expostos publicamente e geração distribuída</span>
+id uuid <span class="hljs-keyword">primary key</span> <span class="hljs-keyword">default</span> gen_random_uuid()</code></pre></div>
+<blockquote>
+<p>UUID aleatório como PK em tabelas muito grandes fragmenta índices. Um padrão comum é <code>bigint</code> como PK interna e um <code>uuid</code> público (<code>unique</code>) para a API.</p>
+</blockquote>
+<h3 id="soft-delete-e-auditoria">Soft delete e auditoria<a class="anchor" href="#soft-delete-e-auditoria" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">alter table</span> produto <span class="hljs-keyword">add</span> <span class="hljs-keyword">column</span> excluido_em timestamptz;
+<span class="hljs-keyword">create</span> <span class="hljs-keyword">unique</span> index uk_produto_sku_ativo <span class="hljs-keyword">on</span> produto (sku) <span class="hljs-keyword">where</span> excluido_em <span class="hljs-keyword">is</span> <span class="hljs-keyword">null</span>;  <span class="hljs-comment">-- índice parcial</span>
+
+<span class="hljs-comment">-- &quot;apagar&quot;</span>
+<span class="hljs-keyword">update</span> produto <span class="hljs-keyword">set</span> excluido_em <span class="hljs-operator">=</span> now() <span class="hljs-keyword">where</span> id <span class="hljs-operator">=</span> <span class="hljs-number">10</span>;
+<span class="hljs-comment">-- consultar</span>
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> produto <span class="hljs-keyword">where</span> excluido_em <span class="hljs-keyword">is</span> <span class="hljs-keyword">null</span>;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create table</span> produto_auditoria (
+  id          <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  produto_id  <span class="hljs-type">bigint</span>      <span class="hljs-keyword">not null</span>,
+  operacao    <span class="hljs-type">char</span>(<span class="hljs-number">1</span>)     <span class="hljs-keyword">not null</span>,       <span class="hljs-comment">-- I, U, D</span>
+  dados_antes jsonb,
+  dados_depois jsonb,
+  usuario     <span class="hljs-type">varchar</span>(<span class="hljs-number">120</span>),
+  em          timestamptz <span class="hljs-keyword">not null</span> <span class="hljs-keyword">default</span> now()
+);</code></pre></div>
+<h3 id="modelo-logico-em-uma-figura">Modelo lógico em uma figura<a class="anchor" href="#modelo-logico-em-uma-figura" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">cliente 1 ────&lt; endereco
+   │ 1
+   └──&lt; pedido 1 ────&lt; item_pedido &gt;──── 1 produto &gt;──── 1 categoria
+            │                                 │
+            └ 1 ──── 1 pagamento              └──&lt; produto_tag &gt;──── tag</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -221,7 +387,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/01-sql-avancado.html"><span>Anterior</span><strong>1. SQL avançado</strong></a><a class="next" href="../fase-5/03-normalizacao.html"><span>Próxima</span><strong>3. Normalização</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#os-blocos-de-construcao">Os blocos de construção</a></li><li class="l2"><a href="#cardinalidade-os-tres-tipos-de-relacionamento">Cardinalidade: os três tipos de relacionamento</a></li><li class="l2"><a href="#chave-primaria-natural-substituta-ou-uuid">Chave primária: natural, substituta ou UUID?</a></li><li class="l2"><a href="#escolha-de-tipos-postgresql">Escolha de tipos (PostgreSQL)</a></li><li class="l2"><a href="#integridade-referencial-em-acao">Integridade referencial em ação</a></li><li class="l2"><a href="#exclusao-logica-e-auditoria">Exclusão lógica e auditoria</a></li><li class="l2"><a href="#do-modelo-ao-diagrama">Do modelo ao diagrama</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#os-blocos-de-construcao">Os blocos de construção</a></li><li class="l2"><a href="#cardinalidade-os-tres-tipos-de-relacionamento">Cardinalidade: os três tipos de relacionamento</a></li><li class="l2"><a href="#chave-primaria-natural-substituta-ou-uuid">Chave primária: natural, substituta ou UUID?</a></li><li class="l2"><a href="#escolha-de-tipos-postgresql">Escolha de tipos (PostgreSQL)</a></li><li class="l2"><a href="#integridade-referencial-em-acao">Integridade referencial em ação</a></li><li class="l2"><a href="#exclusao-logica-e-auditoria">Exclusão lógica e auditoria</a></li><li class="l2"><a href="#do-modelo-ao-diagrama">Do modelo ao diagrama</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#um-esquema-completo-e-comentado">Um esquema completo e comentado</a></li><li class="l3"><a href="#cardinalidades-na-pratica">Cardinalidades, na prática</a></li><li class="l3"><a href="#escolhendo-os-tipos-certos">Escolhendo os tipos certos</a></li><li class="l3"><a href="#acoes-referenciais">Ações referenciais</a></li><li class="l3"><a href="#chave-natural-chave-artificial">Chave natural × chave artificial</a></li><li class="l3"><a href="#soft-delete-e-auditoria">Soft delete e auditoria</a></li><li class="l3"><a href="#modelo-logico-em-uma-figura">Modelo lógico em uma figura</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

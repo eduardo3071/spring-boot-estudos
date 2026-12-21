@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 5</a><i>/</i><span>Joins e Subqueries</span></nav><p class="eyebrow">Fase 5 · Tópico 4 de 15</p><h1>Joins e Subqueries</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#dados-de-exemplo">Dados de exemplo</a></li><li><a href="#os-tipos-de-join">Os tipos de JOIN</a></li><li><a href="#a-armadilha-do-where-no-left-join">A armadilha do WHERE no LEFT JOIN</a></li><li><a href="#a-explosao-de-linhas-join-1-n">A explosão de linhas (join 1:N)</a></li><li><a href="#subqueries-subconsultas">Subqueries (subconsultas)</a></li><li><a href="#in-exists-ou-join">IN, EXISTS ou JOIN?</a></li><li><a href="#lateral-join-postgres">Lateral join (Postgres)</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#dados-de-exemplo">Dados de exemplo</a></li><li><a href="#os-tipos-de-join">Os tipos de JOIN</a></li><li><a href="#a-armadilha-do-where-no-left-join">A armadilha do WHERE no LEFT JOIN</a></li><li><a href="#a-explosao-de-linhas-join-1-n">A explosão de linhas (join 1:N)</a></li><li><a href="#subqueries-subconsultas">Subqueries (subconsultas)</a></li><li><a href="#in-exists-ou-join">IN, EXISTS ou JOIN?</a></li><li><a href="#lateral-join-postgres">Lateral join (Postgres)</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>O modelo normalizado espalha a informação por várias tabelas; <strong>joins</strong> e <strong>subqueries</strong> são como você a reconstrói. Entender joins visualmente (e o que acontece com as linhas) evita a maior parte dos bugs de relatório.</p>
 <h2 id="dados-de-exemplo">Dados de exemplo<a class="anchor" href="#dados-de-exemplo" aria-label="Link para esta seção">#</a></h2>
 <div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">cliente:  1 Ana | 2 Bruno | 3 Carla (nunca comprou)
@@ -174,6 +174,178 @@ pedido:   10 (cliente 1) | 11 (cliente 1) | 12 (cliente 2)</code></pre></div>
     <span class="hljs-keyword">WHERE</span> p.cliente_id <span class="hljs-operator">=</span> c.id <span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> p.criado_em <span class="hljs-keyword">DESC</span> LIMIT <span class="hljs-number">3</span>
 ) u;</code></pre></div>
 <p><code>LATERAL</code> permite que a subconsulta use colunas das tabelas anteriores: resolve o clássico &quot;top N por grupo&quot; com ótima performance quando há índice.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="os-tipos-de-join-com-o-mesmo-par-de-tabelas">Os tipos de join, com o mesmo par de tabelas<a class="anchor" href="#os-tipos-de-join-com-o-mesmo-par-de-tabelas" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- INNER: só quem tem correspondência dos dois lados</span>
+<span class="hljs-keyword">select</span> c.nome, p.id, p.total
+<span class="hljs-keyword">from</span>   cliente c
+<span class="hljs-keyword">join</span>   pedido  p <span class="hljs-keyword">on</span> p.cliente_id <span class="hljs-operator">=</span> c.id;
+
+<span class="hljs-comment">-- LEFT: todos os clientes, mesmo sem pedido (colunas de pedido vêm NULL)</span>
+<span class="hljs-keyword">select</span> c.nome, p.id
+<span class="hljs-keyword">from</span>   cliente c
+<span class="hljs-keyword">left</span> <span class="hljs-keyword">join</span> pedido p <span class="hljs-keyword">on</span> p.cliente_id <span class="hljs-operator">=</span> c.id;
+
+<span class="hljs-comment">-- clientes SEM pedido (anti-join)</span>
+<span class="hljs-keyword">select</span> c.nome
+<span class="hljs-keyword">from</span>   cliente c
+<span class="hljs-keyword">left</span> <span class="hljs-keyword">join</span> pedido p <span class="hljs-keyword">on</span> p.cliente_id <span class="hljs-operator">=</span> c.id
+<span class="hljs-keyword">where</span>  p.id <span class="hljs-keyword">is</span> <span class="hljs-keyword">null</span>;
+
+<span class="hljs-comment">-- FULL: tudo dos dois lados</span>
+<span class="hljs-keyword">select</span> c.nome, p.id <span class="hljs-keyword">from</span> cliente c <span class="hljs-keyword">full</span> <span class="hljs-keyword">join</span> pedido p <span class="hljs-keyword">on</span> p.cliente_id <span class="hljs-operator">=</span> c.id;
+
+<span class="hljs-comment">-- CROSS: produto cartesiano (útil para gerar combinações, perigoso por acidente)</span>
+<span class="hljs-keyword">select</span> t.nome, s.nome <span class="hljs-keyword">from</span> tamanho t <span class="hljs-keyword">cross</span> <span class="hljs-keyword">join</span> sabor s;</code></pre></div>
+<blockquote>
+<p>O erro mais comum: pôr o filtro da tabela à direita no <code>WHERE</code> de um <code>LEFT JOIN</code>. Isso o transforma em <code>INNER JOIN</code> silenciosamente.</p>
+</blockquote>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- ERRADO: vira inner join</span>
+<span class="hljs-keyword">select</span> c.nome, p.id <span class="hljs-keyword">from</span> cliente c
+<span class="hljs-keyword">left</span> <span class="hljs-keyword">join</span> pedido p <span class="hljs-keyword">on</span> p.cliente_id <span class="hljs-operator">=</span> c.id
+<span class="hljs-keyword">where</span> p.status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span>;
+
+<span class="hljs-comment">-- CERTO: a condição vai para o ON</span>
+<span class="hljs-keyword">select</span> c.nome, p.id <span class="hljs-keyword">from</span> cliente c
+<span class="hljs-keyword">left</span> <span class="hljs-keyword">join</span> pedido p <span class="hljs-keyword">on</span> p.cliente_id <span class="hljs-operator">=</span> c.id <span class="hljs-keyword">and</span> p.status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span>;</code></pre></div>
+<h3 id="join-de-varias-tabelas-com-agregacao">Join de várias tabelas, com agregação<a class="anchor" href="#join-de-varias-tabelas-com-agregacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">select</span>  c.nome                                   <span class="hljs-keyword">as</span> cliente,
+        cat.nome                                 <span class="hljs-keyword">as</span> categoria,
+        <span class="hljs-built_in">count</span>(<span class="hljs-keyword">distinct</span> p.id)                     <span class="hljs-keyword">as</span> pedidos,
+        <span class="hljs-built_in">sum</span>(i.quantidade)                        <span class="hljs-keyword">as</span> pecas,
+        <span class="hljs-built_in">sum</span>(i.quantidade <span class="hljs-operator">*</span> i.preco_unitario)     <span class="hljs-keyword">as</span> valor
+<span class="hljs-keyword">from</span>        cliente    c
+<span class="hljs-keyword">join</span>        pedido     p   <span class="hljs-keyword">on</span> p.cliente_id  <span class="hljs-operator">=</span> c.id
+<span class="hljs-keyword">join</span>        item_pedido i  <span class="hljs-keyword">on</span> i.pedido_id   <span class="hljs-operator">=</span> p.id
+<span class="hljs-keyword">join</span>        produto    pr  <span class="hljs-keyword">on</span> pr.id         <span class="hljs-operator">=</span> i.produto_id
+<span class="hljs-keyword">join</span>        categoria  cat <span class="hljs-keyword">on</span> cat.id        <span class="hljs-operator">=</span> pr.categoria_id
+<span class="hljs-keyword">left</span> <span class="hljs-keyword">join</span>   pagamento  pg  <span class="hljs-keyword">on</span> pg.pedido_id  <span class="hljs-operator">=</span> p.id
+<span class="hljs-keyword">where</span>   p.status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span>
+  <span class="hljs-keyword">and</span>   p.criado_em <span class="hljs-operator">&gt;=</span> date_trunc(<span class="hljs-string">&#x27;year&#x27;</span>, now())
+<span class="hljs-keyword">group</span> <span class="hljs-keyword">by</span> c.nome, cat.nome
+<span class="hljs-keyword">having</span>  <span class="hljs-built_in">sum</span>(i.quantidade <span class="hljs-operator">*</span> i.preco_unitario) <span class="hljs-operator">&gt;</span> <span class="hljs-number">100</span>
+<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> valor <span class="hljs-keyword">desc</span>
+limit <span class="hljs-number">20</span>;</code></pre></div>
+<h3 id="self-join">Self join<a class="anchor" href="#self-join" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- cada funcionário com o nome do gestor</span>
+<span class="hljs-keyword">select</span> f.nome <span class="hljs-keyword">as</span> funcionario, g.nome <span class="hljs-keyword">as</span> gestor
+<span class="hljs-keyword">from</span>   funcionario f
+<span class="hljs-keyword">left</span> <span class="hljs-keyword">join</span> funcionario g <span class="hljs-keyword">on</span> g.id <span class="hljs-operator">=</span> f.gestor_id;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- pares de produtos comprados juntos</span>
+<span class="hljs-keyword">select</span> a.produto_id <span class="hljs-keyword">as</span> produto_a, b.produto_id <span class="hljs-keyword">as</span> produto_b, <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>) <span class="hljs-keyword">as</span> vezes
+<span class="hljs-keyword">from</span>   item_pedido a
+<span class="hljs-keyword">join</span>   item_pedido b <span class="hljs-keyword">on</span> b.pedido_id <span class="hljs-operator">=</span> a.pedido_id <span class="hljs-keyword">and</span> b.produto_id <span class="hljs-operator">&gt;</span> a.produto_id
+<span class="hljs-keyword">group</span>  <span class="hljs-keyword">by</span> <span class="hljs-number">1</span>, <span class="hljs-number">2</span>
+<span class="hljs-keyword">having</span> <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>) <span class="hljs-operator">&gt;=</span> <span class="hljs-number">3</span>
+<span class="hljs-keyword">order</span>  <span class="hljs-keyword">by</span> vezes <span class="hljs-keyword">desc</span>;</code></pre></div>
+<h3 id="subconsultas-os-tres-lugares-onde-aparecem">Subconsultas: os três lugares onde aparecem<a class="anchor" href="#subconsultas-os-tres-lugares-onde-aparecem" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- 1) escalar, no SELECT (uma linha, uma coluna)</span>
+<span class="hljs-keyword">select</span> c.nome,
+       (<span class="hljs-keyword">select</span> <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>) <span class="hljs-keyword">from</span> pedido p <span class="hljs-keyword">where</span> p.cliente_id <span class="hljs-operator">=</span> c.id)            <span class="hljs-keyword">as</span> qtd_pedidos,
+       (<span class="hljs-keyword">select</span> <span class="hljs-built_in">max</span>(p.criado_em) <span class="hljs-keyword">from</span> pedido p <span class="hljs-keyword">where</span> p.cliente_id <span class="hljs-operator">=</span> c.id)    <span class="hljs-keyword">as</span> ultimo_pedido
+<span class="hljs-keyword">from</span>   cliente c;
+
+<span class="hljs-comment">-- 2) no WHERE, com IN / EXISTS</span>
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> cliente c
+<span class="hljs-keyword">where</span>  c.id <span class="hljs-keyword">in</span> (<span class="hljs-keyword">select</span> cliente_id <span class="hljs-keyword">from</span> pedido <span class="hljs-keyword">where</span> total <span class="hljs-operator">&gt;</span> <span class="hljs-number">300</span>);
+
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> cliente c
+<span class="hljs-keyword">where</span>  <span class="hljs-keyword">exists</span> (<span class="hljs-keyword">select</span> <span class="hljs-number">1</span> <span class="hljs-keyword">from</span> pedido p <span class="hljs-keyword">where</span> p.cliente_id <span class="hljs-operator">=</span> c.id <span class="hljs-keyword">and</span> p.total <span class="hljs-operator">&gt;</span> <span class="hljs-number">300</span>);
+
+<span class="hljs-comment">-- 3) no FROM (tabela derivada)</span>
+<span class="hljs-keyword">select</span> estado, round(<span class="hljs-built_in">avg</span>(total), <span class="hljs-number">2</span>) <span class="hljs-keyword">as</span> media
+<span class="hljs-keyword">from</span>  (<span class="hljs-keyword">select</span> c.estado, p.total <span class="hljs-keyword">from</span> pedido p <span class="hljs-keyword">join</span> cliente c <span class="hljs-keyword">on</span> c.id <span class="hljs-operator">=</span> p.cliente_id
+       <span class="hljs-keyword">where</span> p.status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span>) t
+<span class="hljs-keyword">group</span> <span class="hljs-keyword">by</span> estado;</code></pre></div>
+<h3 id="exists-in-join"><code>EXISTS</code> × <code>IN</code> × <code>JOIN</code><a class="anchor" href="#exists-in-join" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Situação</th>
+<th>Prefira</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Só verificar existência</td>
+<td><code>EXISTS</code> (para na primeira linha encontrada)</td>
+</tr>
+<tr>
+<td>Lista pequena e fixa de valores</td>
+<td><code>IN (1, 2, 3)</code></td>
+</tr>
+<tr>
+<td>Precisa de colunas da outra tabela</td>
+<td><code>JOIN</code></td>
+</tr>
+<tr>
+<td>Negação com possibilidade de <code>NULL</code></td>
+<td><strong><code>NOT EXISTS</code></strong> (nunca <code>NOT IN</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- a armadilha do NOT IN com NULL</span>
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> cliente <span class="hljs-keyword">where</span> id <span class="hljs-keyword">not</span> <span class="hljs-keyword">in</span> (<span class="hljs-keyword">select</span> cliente_id <span class="hljs-keyword">from</span> pedido);
+<span class="hljs-comment">-- se QUALQUER cliente_id for NULL, o resultado é VAZIO. Use:</span>
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> cliente c <span class="hljs-keyword">where</span> <span class="hljs-keyword">not</span> <span class="hljs-keyword">exists</span> (<span class="hljs-keyword">select</span> <span class="hljs-number">1</span> <span class="hljs-keyword">from</span> pedido p <span class="hljs-keyword">where</span> p.cliente_id <span class="hljs-operator">=</span> c.id);</code></pre></div>
+<h3 id="lateral-subconsulta-que-enxerga-a-linha-de-fora"><code>LATERAL</code>: subconsulta que enxerga a linha de fora<a class="anchor" href="#lateral-subconsulta-que-enxerga-a-linha-de-fora" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- os 3 pedidos mais recentes de cada cliente</span>
+<span class="hljs-keyword">select</span> c.nome, u.id, u.total, u.criado_em
+<span class="hljs-keyword">from</span>   cliente c
+<span class="hljs-keyword">cross</span> <span class="hljs-keyword">join</span> <span class="hljs-keyword">lateral</span> (
+    <span class="hljs-keyword">select</span> p.id, p.total, p.criado_em
+    <span class="hljs-keyword">from</span>   pedido p
+    <span class="hljs-keyword">where</span>  p.cliente_id <span class="hljs-operator">=</span> c.id             <span class="hljs-comment">-- referencia a linha externa: só possível com LATERAL</span>
+    <span class="hljs-keyword">order</span>  <span class="hljs-keyword">by</span> p.criado_em <span class="hljs-keyword">desc</span>
+    limit  <span class="hljs-number">3</span>
+) u
+<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> c.nome, u.criado_em <span class="hljs-keyword">desc</span>;</code></pre></div>
+<h3 id="conjuntos-union-intersect-except">Conjuntos: <code>UNION</code>, <code>INTERSECT</code>, <code>EXCEPT</code><a class="anchor" href="#conjuntos-union-intersect-except" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">select</span> email <span class="hljs-keyword">from</span> cliente
+<span class="hljs-keyword">union</span>                       <span class="hljs-comment">-- remove duplicatas (mais caro)</span>
+<span class="hljs-keyword">select</span> email <span class="hljs-keyword">from</span> lead;
+
+<span class="hljs-keyword">select</span> email <span class="hljs-keyword">from</span> cliente
+<span class="hljs-keyword">union</span> <span class="hljs-keyword">all</span>                   <span class="hljs-comment">-- mantém duplicatas (mais rápido; use quando sabe que não há)</span>
+<span class="hljs-keyword">select</span> email <span class="hljs-keyword">from</span> lead;
+
+<span class="hljs-keyword">select</span> email <span class="hljs-keyword">from</span> cliente <span class="hljs-keyword">intersect</span> <span class="hljs-keyword">select</span> email <span class="hljs-keyword">from</span> lead;   <span class="hljs-comment">-- em ambos</span>
+<span class="hljs-keyword">select</span> email <span class="hljs-keyword">from</span> lead     <span class="hljs-keyword">except</span>    <span class="hljs-keyword">select</span> email <span class="hljs-keyword">from</span> cliente; <span class="hljs-comment">-- leads que ainda não compraram</span></code></pre></div>
+<h3 id="lendo-um-plano-de-execucao-de-join">Lendo um plano de execução de join<a class="anchor" href="#lendo-um-plano-de-execucao-de-join" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql">explain analyze
+<span class="hljs-keyword">select</span> c.nome, <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>) <span class="hljs-keyword">from</span> cliente c <span class="hljs-keyword">join</span> pedido p <span class="hljs-keyword">on</span> p.cliente_id <span class="hljs-operator">=</span> c.id <span class="hljs-keyword">group</span> <span class="hljs-keyword">by</span> c.nome;</code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">HashAggregate  (cost=… rows=4) (actual time=0.120..0.123 rows=3 loops=1)
+  -&gt;  Hash Join  (cost=… rows=6) (actual time=0.060..0.085 rows=6 loops=1)
+        Hash Cond: (p.cliente_id = c.id)
+        -&gt;  Seq Scan on pedido p
+        -&gt;  Hash
+              -&gt;  Seq Scan on cliente c
+Planning Time: 0.３ ms
+Execution Time: 0.２ ms</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Estratégia</th>
+<th>Quando o planejador escolhe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Nested Loop</strong></td>
+<td>Um lado é muito pequeno, e há índice do outro lado</td>
+</tr>
+<tr>
+<td><strong>Hash Join</strong></td>
+<td>Conjuntos médios/grandes sem ordenação útil</td>
+</tr>
+<tr>
+<td><strong>Merge Join</strong></td>
+<td>Ambos já ordenados pela chave de junção</td>
+</tr>
+</tbody>
+</table></div>
+<p>Se aparecer <code>Seq Scan</code> em tabela grande dentro de um join frequente, falta índice na coluna de FK (tópico 5).</p>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -201,7 +373,7 @@ pedido:   10 (cliente 1) | 11 (cliente 1) | 12 (cliente 2)</code></pre></div>
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/03-normalizacao.html"><span>Anterior</span><strong>3. Normalização</strong></a><a class="next" href="../fase-5/05-indices-e-otimizacao-de-consultas.html"><span>Próxima</span><strong>5. Índices e otimização de consultas</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#dados-de-exemplo">Dados de exemplo</a></li><li class="l2"><a href="#os-tipos-de-join">Os tipos de JOIN</a></li><li class="l2"><a href="#a-armadilha-do-where-no-left-join">A armadilha do WHERE no LEFT JOIN</a></li><li class="l2"><a href="#a-explosao-de-linhas-join-1-n">A explosão de linhas (join 1:N)</a></li><li class="l2"><a href="#subqueries-subconsultas">Subqueries (subconsultas)</a></li><li class="l2"><a href="#in-exists-ou-join">IN, EXISTS ou JOIN?</a></li><li class="l2"><a href="#lateral-join-postgres">Lateral join (Postgres)</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#dados-de-exemplo">Dados de exemplo</a></li><li class="l2"><a href="#os-tipos-de-join">Os tipos de JOIN</a></li><li class="l2"><a href="#a-armadilha-do-where-no-left-join">A armadilha do WHERE no LEFT JOIN</a></li><li class="l2"><a href="#a-explosao-de-linhas-join-1-n">A explosão de linhas (join 1:N)</a></li><li class="l2"><a href="#subqueries-subconsultas">Subqueries (subconsultas)</a></li><li class="l2"><a href="#in-exists-ou-join">IN, EXISTS ou JOIN?</a></li><li class="l2"><a href="#lateral-join-postgres">Lateral join (Postgres)</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#os-tipos-de-join-com-o-mesmo-par-de-tabelas">Os tipos de join, com o mesmo par de tabelas</a></li><li class="l3"><a href="#join-de-varias-tabelas-com-agregacao">Join de várias tabelas, com agregação</a></li><li class="l3"><a href="#self-join">Self join</a></li><li class="l3"><a href="#subconsultas-os-tres-lugares-onde-aparecem">Subconsultas: os três lugares onde aparecem</a></li><li class="l3"><a href="#exists-in-join">EXISTS × IN × JOIN</a></li><li class="l3"><a href="#lateral-subconsulta-que-enxerga-a-linha-de-fora">LATERAL: subconsulta que enxerga a linha de fora</a></li><li class="l3"><a href="#conjuntos-union-intersect-except">Conjuntos: UNION, INTERSECT, EXCEPT</a></li><li class="l3"><a href="#lendo-um-plano-de-execucao-de-join">Lendo um plano de execução de join</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

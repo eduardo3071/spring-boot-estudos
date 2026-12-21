@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 4</a><i>/</i><span>Spring Profiles</span></nav><p class="eyebrow">Fase 4 · Tópico 7 de 11</p><h1>Spring Profiles: configurações por ambiente</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#ativando-perfis">Ativando perfis</a></li><li><a href="#arquivos-por-perfil">Arquivos por perfil</a></li><li><a href="#beans-por-perfil">Beans por perfil</a></li><li><a href="#grupos-de-perfis">Grupos de perfis</a></li><li><a href="#o-que-muda-entre-ambientes">O que muda entre ambientes</a></li><li><a href="#segredos-a-regra-mais-importante">Segredos: a regra mais importante</a></li><li><a href="#ver-o-perfil-ativo">Ver o perfil ativo</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#ativando-perfis">Ativando perfis</a></li><li><a href="#arquivos-por-perfil">Arquivos por perfil</a></li><li><a href="#beans-por-perfil">Beans por perfil</a></li><li><a href="#grupos-de-perfis">Grupos de perfis</a></li><li><a href="#o-que-muda-entre-ambientes">O que muda entre ambientes</a></li><li><a href="#segredos-a-regra-mais-importante">Segredos: a regra mais importante</a></li><li><a href="#ver-o-perfil-ativo">Ver o perfil ativo</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>A mesma aplicação roda em ambientes diferentes: sua máquina (dev), a esteira de testes (test) e a produção (prod). Cada um precisa de bancos, URLs, níveis de log e integrações distintos. <strong>Profiles</strong> são o mecanismo do Spring para isso, <strong>sem recompilar nada</strong>: o mesmo JAR roda em qualquer ambiente, mudando só o perfil ativo.</p>
 <h2 id="ativando-perfis">Ativando perfis<a class="anchor" href="#ativando-perfis" aria-label="Link para esta seção">#</a></h2>
 <div class="table-wrap"><table>
@@ -193,6 +193,150 @@
         System.out.println(<span class="hljs-string">&quot;Perfis ativos: &quot;</span> + Arrays.toString(env.getActiveProfiles()));
     }
 }</code></pre></div>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="um-arquivo-por-ambiente">Um arquivo por ambiente<a class="anchor" href="#um-arquivo-por-ambiente" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-comment"># application.yml — comum a todos</span>
+<span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">application.name:</span> <span class="hljs-string">loja</span>
+  <span class="hljs-attr">jpa.open-in-view:</span> <span class="hljs-literal">false</span>
+<span class="hljs-attr">app:</span>
+  <span class="hljs-attr">moeda:</span> <span class="hljs-string">BRL</span></code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-comment"># application-dev.yml</span>
+<span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">datasource.url:</span> <span class="hljs-string">jdbc:postgresql://localhost:5432/loja</span>
+  <span class="hljs-attr">jpa.show-sql:</span> <span class="hljs-literal">true</span>
+<span class="hljs-attr">logging.level.br.com.loja:</span> <span class="hljs-string">DEBUG</span>
+<span class="hljs-attr">app:</span>
+  <span class="hljs-attr">pagamento.simulado:</span> <span class="hljs-literal">true</span></code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-comment"># application-prod.yml</span>
+<span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">datasource.url:</span> <span class="hljs-string">${DB_URL}</span>
+  <span class="hljs-attr">jpa.show-sql:</span> <span class="hljs-literal">false</span>
+<span class="hljs-attr">logging.level.root:</span> <span class="hljs-string">WARN</span>
+<span class="hljs-attr">app:</span>
+  <span class="hljs-attr">pagamento.simulado:</span> <span class="hljs-literal">false</span></code></pre></div>
+<p>Ou tudo em um arquivo, separado por <code>---</code>:</p>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">app.moeda:</span> <span class="hljs-string">BRL</span>
+<span class="hljs-meta">---</span>
+<span class="hljs-attr">spring.config.activate.on-profile:</span> <span class="hljs-string">dev</span>
+<span class="hljs-attr">app.pagamento.simulado:</span> <span class="hljs-literal">true</span>
+<span class="hljs-meta">---</span>
+<span class="hljs-attr">spring.config.activate.on-profile:</span> <span class="hljs-string">prod</span>
+<span class="hljs-attr">app.pagamento.simulado:</span> <span class="hljs-literal">false</span></code></pre></div>
+<h3 id="ativando-o-perfil-em-ordem-de-precedencia-pratica">Ativando o perfil (em ordem de precedência prática)<a class="anchor" href="#ativando-o-perfil-em-ordem-de-precedencia-pratica" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">java <span class="hljs-attr">-jar</span> app.jar <span class="hljs-attr">--spring</span>.profiles.active=prod          <span class="hljs-comment"># argumento</span>
+SPRING_PROFILES_ACTIVE=prod java <span class="hljs-attr">-jar</span> app.jar            <span class="hljs-comment"># variável de ambiente (ideal em container)</span>
+java <span class="hljs-attr">-Dspring</span>.profiles.active=prod <span class="hljs-attr">-jar</span> app.jar          <span class="hljs-comment"># propriedade de sistema</span></code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">profiles:</span>
+    <span class="hljs-attr">active:</span> <span class="hljs-string">dev</span>          <span class="hljs-comment"># padrão para a máquina do desenvolvedor</span>
+    <span class="hljs-attr">include:</span> <span class="hljs-string">comum</span>       <span class="hljs-comment"># sempre junto</span></code></pre></div>
+<h3 id="beans-diferentes-por-perfil">Beans diferentes por perfil<a class="anchor" href="#beans-diferentes-por-perfil" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">PagamentoGateway</span> { <span class="hljs-type">Recibo</span> <span class="hljs-title function_">cobrar</span><span class="hljs-params">(Pedido p)</span>; }
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@Profile(&quot;!prod&quot;)</span>                                  <span class="hljs-comment">// qualquer ambiente que não seja produção</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">GatewaySimulado</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">PagamentoGateway</span> {
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Recibo</span> <span class="hljs-title function_">cobrar</span><span class="hljs-params">(Pedido p)</span> { <span class="hljs-keyword">return</span> Recibo.aprovado(<span class="hljs-string">&quot;SIMULADO-&quot;</span> + UUID.randomUUID()); }
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@Profile(&quot;prod&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">GatewayReal</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">PagamentoGateway</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> RestClient client;
+    GatewayReal(RestClient pagamentoClient) { <span class="hljs-built_in">this</span>.client = pagamentoClient; }
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Recibo</span> <span class="hljs-title function_">cobrar</span><span class="hljs-params">(Pedido p)</span> { <span class="hljs-comment">/* chamada real */</span> }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-meta">@Profile({&quot;dev&quot;, &quot;test&quot;})</span>                          <span class="hljs-comment">// dev OU test</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">DadosDeExemploConfig</span> {
+    <span class="hljs-meta">@Bean</span> <span class="hljs-type">CommandLineRunner</span> <span class="hljs-title function_">popular</span><span class="hljs-params">(ProdutoRepository repo)</span> {
+        <span class="hljs-keyword">return</span> args -&gt; repo.saveAll(List.of(<span class="hljs-keyword">new</span> <span class="hljs-title class_">Produto</span>(<span class="hljs-string">&quot;Caneca&quot;</span>, <span class="hljs-string">&quot;19.90&quot;</span>), <span class="hljs-keyword">new</span> <span class="hljs-title class_">Produto</span>(<span class="hljs-string">&quot;Camiseta&quot;</span>, <span class="hljs-string">&quot;59.90&quot;</span>)));
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Profile(&quot;prod &amp; !legado&quot;)</span>                         <span class="hljs-comment">// expressões booleanas</span></code></pre></div>
+<h3 id="perfis-em-teste">Perfis em teste<a class="anchor" href="#perfis-em-teste" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@SpringBootTest</span>
+<span class="hljs-meta">@ActiveProfiles(&quot;test&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoServiceTest</span> {
+
+    <span class="hljs-meta">@Autowired</span> PagamentoGateway gateway;
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">usaOSimuladoEmTeste</span><span class="hljs-params">()</span> {
+        assertThat(gateway).isInstanceOf(GatewaySimulado.class);
+    }
+}</code></pre></div>
+<h3 id="descobrindo-os-perfis-ativos-em-tempo-de-execucao">Descobrindo os perfis ativos em tempo de execução<a class="anchor" href="#descobrindo-os-perfis-ativos-em-tempo-de-execucao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PerfisAtivos</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">ApplicationRunner</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Environment env;
+    PerfisAtivos(Environment env) { <span class="hljs-built_in">this</span>.env = env; }
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">run</span><span class="hljs-params">(ApplicationArguments args)</span> {
+        System.out.println(<span class="hljs-string">&quot;ativos: &quot;</span> + Arrays.toString(env.getActiveProfiles()));
+        System.out.println(<span class="hljs-string">&quot;padrão: &quot;</span> + Arrays.toString(env.getDefaultProfiles()));
+        <span class="hljs-keyword">if</span> (env.matchesProfiles(<span class="hljs-string">&quot;prod&quot;</span>)) System.out.println(<span class="hljs-string">&quot;modo produção&quot;</span>);
+    }
+}</code></pre></div>
+<h3 id="ordem-de-precedencia-das-configuracoes">Ordem de precedência das configurações<a class="anchor" href="#ordem-de-precedencia-das-configuracoes" aria-label="Link para esta seção">#</a></h3>
+<p>Da <strong>maior</strong> para a menor prioridade (resumo prático; a lista completa está na documentação do Boot):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Fonte</th>
+<th>Exemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Argumentos de linha de comando</td>
+<td><code>--server.port=9090</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Variáveis de ambiente</td>
+<td><code>SERVER_PORT=9090</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>Propriedades de sistema da JVM</td>
+<td><code>-Dserver.port=9090</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>application-{perfil}.yml</code> externo</td>
+<td>ao lado do jar</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>application-{perfil}.yml</code> no jar</td>
+<td>empacotado</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>application.yml</code></td>
+<td>o padrão</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>setDefaultProperties</code></td>
+<td>código</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-comment"># conferindo na prática</span>
+SERVER_PORT=9000 java <span class="hljs-attr">-jar</span> app.jar <span class="hljs-attr">--server</span>.port=9100     <span class="hljs-comment"># vence 9100 (argumento)</span></code></pre></div>
+<h3 id="configuracao-externa-sem-reconstruir-a-imagem">Configuração externa, sem reconstruir a imagem<a class="anchor" href="#configuracao-externa-sem-reconstruir-a-imagem" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">java <span class="hljs-attr">-jar</span> app.jar <span class="hljs-attr">--spring</span>.config.additional-location=file:/etc/loja/
+<span class="hljs-comment"># procura /etc/loja/application.yml e /etc/loja/application-prod.yml</span></code></pre></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">docker run <span class="hljs-attr">-e</span> SPRING_PROFILES_ACTIVE=prod \
+           <span class="hljs-attr">-e</span> DB_URL=jdbc:postgresql://db:5432/loja \
+           <span class="hljs-attr">-v</span> /etc/loja:/config \
+           <span class="hljs-attr">-e</span> SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/ \
+           loja:1.0</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -218,7 +362,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/06-spring-validation.html"><span>Anterior</span><strong>6. Spring Validation</strong></a><a class="next" href="../fase-4/08-spring-configuration.html"><span>Próxima</span><strong>8. Spring Configuration</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#ativando-perfis">Ativando perfis</a></li><li class="l2"><a href="#arquivos-por-perfil">Arquivos por perfil</a></li><li class="l2"><a href="#beans-por-perfil">Beans por perfil</a></li><li class="l2"><a href="#grupos-de-perfis">Grupos de perfis</a></li><li class="l2"><a href="#o-que-muda-entre-ambientes">O que muda entre ambientes</a></li><li class="l2"><a href="#segredos-a-regra-mais-importante">Segredos: a regra mais importante</a></li><li class="l2"><a href="#ver-o-perfil-ativo">Ver o perfil ativo</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#ativando-perfis">Ativando perfis</a></li><li class="l2"><a href="#arquivos-por-perfil">Arquivos por perfil</a></li><li class="l2"><a href="#beans-por-perfil">Beans por perfil</a></li><li class="l2"><a href="#grupos-de-perfis">Grupos de perfis</a></li><li class="l2"><a href="#o-que-muda-entre-ambientes">O que muda entre ambientes</a></li><li class="l2"><a href="#segredos-a-regra-mais-importante">Segredos: a regra mais importante</a></li><li class="l2"><a href="#ver-o-perfil-ativo">Ver o perfil ativo</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#um-arquivo-por-ambiente">Um arquivo por ambiente</a></li><li class="l3"><a href="#ativando-o-perfil-em-ordem-de-precedencia-pratica">Ativando o perfil (em ordem de precedência prática)</a></li><li class="l3"><a href="#beans-diferentes-por-perfil">Beans diferentes por perfil</a></li><li class="l3"><a href="#perfis-em-teste">Perfis em teste</a></li><li class="l3"><a href="#descobrindo-os-perfis-ativos-em-tempo-de-execucao">Descobrindo os perfis ativos em tempo de execução</a></li><li class="l3"><a href="#ordem-de-precedencia-das-configuracoes">Ordem de precedência das configurações</a></li><li class="l3"><a href="#configuracao-externa-sem-reconstruir-a-imagem">Configuração externa, sem reconstruir a imagem</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

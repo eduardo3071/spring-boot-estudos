@@ -261,6 +261,154 @@ response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());</code></pre></div
 </tr>
 </tbody>
 </table></div>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="reproduzindo-o-erro-de-cors">Reproduzindo o erro de CORS<a class="anchor" href="#reproduzindo-o-erro-de-cors" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="html"><div class="code-head"><span class="code-lang">html</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-comment">&lt;!-- página servida em http://localhost:3000 --&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">script</span>&gt;</span>
+fetch(&#x27;http://localhost:8080/api/produtos&#x27;)
+  .then(r =&gt; r.json()).then(console.log)
+  .catch(console.error);
+<span class="hljs-tag">&lt;/<span class="hljs-name">script</span>&gt;</span></code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Access to fetch at 'http://localhost:8080/api/produtos' from origin 'http://localhost:3000'
+has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present
+on the requested resource.</code></pre></div>
+<p>Repare: a requisição <strong>chegou</strong> ao servidor. Quem bloqueou a leitura foi o navegador.</p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-comment"># prova de que CORS não protege a API</span>
+curl <span class="hljs-attr">-s</span> http://localhost:8080/api/produtos        <span class="hljs-comment"># funciona normalmente: curl ignora CORS</span></code></pre></div>
+<h3 id="configuracao-central-por-ambiente">Configuração central, por ambiente<a class="anchor" href="#configuracao-central-por-ambiente" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CorsConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">CorsConfigurationSource</span> <span class="hljs-title function_">corsConfigurationSource</span><span class="hljs-params">(CorsProperties props)</span> {
+        <span class="hljs-type">var</span> <span class="hljs-variable">cfg</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">CorsConfiguration</span>();
+        cfg.setAllowedOrigins(props.origens());                 <span class="hljs-comment">// lista EXATA, por perfil</span>
+        cfg.setAllowedMethods(List.of(<span class="hljs-string">&quot;GET&quot;</span>,<span class="hljs-string">&quot;POST&quot;</span>,<span class="hljs-string">&quot;PUT&quot;</span>,<span class="hljs-string">&quot;PATCH&quot;</span>,<span class="hljs-string">&quot;DELETE&quot;</span>,<span class="hljs-string">&quot;OPTIONS&quot;</span>));
+        cfg.setAllowedHeaders(List.of(<span class="hljs-string">&quot;Authorization&quot;</span>,<span class="hljs-string">&quot;Content-Type&quot;</span>,<span class="hljs-string">&quot;X-Correlation-Id&quot;</span>));
+        cfg.setExposedHeaders(List.of(<span class="hljs-string">&quot;Location&quot;</span>,<span class="hljs-string">&quot;X-Total-Count&quot;</span>));
+        cfg.setAllowCredentials(props.credenciais());           <span class="hljs-comment">// true só se usar cookies</span>
+        cfg.setMaxAge(Duration.ofHours(<span class="hljs-number">1</span>));                     <span class="hljs-comment">// cacheia o preflight</span>
+
+        <span class="hljs-type">var</span> <span class="hljs-variable">source</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">UrlBasedCorsConfigurationSource</span>();
+        source.registerCorsConfiguration(<span class="hljs-string">&quot;/api/**&quot;</span>, cfg);
+        <span class="hljs-keyword">return</span> source;
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Validated</span>
+<span class="hljs-meta">@ConfigurationProperties(prefix = &quot;app.cors&quot;)</span>
+<span class="hljs-keyword">record</span> <span class="hljs-title class_">CorsProperties</span><span class="hljs-params">(@NotEmpty List&lt;String&gt; origens, <span class="hljs-type">boolean</span> credenciais)</span> {}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-comment"># application-dev.yml</span>
+<span class="hljs-attr">app.cors:</span>
+  <span class="hljs-attr">origens:</span> [ <span class="hljs-string">&quot;http://localhost:3000&quot;</span>, <span class="hljs-string">&quot;http://localhost:5173&quot;</span> ]
+  <span class="hljs-attr">credenciais:</span> <span class="hljs-literal">false</span>
+<span class="hljs-meta">---</span>
+<span class="hljs-comment"># application-prod.yml</span>
+<span class="hljs-attr">app.cors:</span>
+  <span class="hljs-attr">origens:</span> [ <span class="hljs-string">&quot;https://app.loja.com&quot;</span>, <span class="hljs-string">&quot;https://admin.loja.com&quot;</span> ]
+  <span class="hljs-attr">credenciais:</span> <span class="hljs-literal">true</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">http.cors(Customizer.withDefaults());     <span class="hljs-comment">// precisa estar NA cadeia, para o preflight passar antes do auth</span></code></pre></div>
+<h3 id="inspecionando-o-preflight">Inspecionando o preflight<a class="anchor" href="#inspecionando-o-preflight" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-i</span> <span class="hljs-attr">-X</span> OPTIONS http://localhost:8080/api/pedidos \
+  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Origin: https://app.loja.com&quot;</span> \
+  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Access-Control-Request-Method: POST&quot;</span> \
+  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Access-Control-Request-Headers: authorization,content-type&quot;</span></code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">HTTP/1.1 200
+Access-Control-Allow-Origin: https://app.loja.com
+Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+Access-Control-Allow-Headers: authorization, content-type
+Access-Control-Max-Age: 3600
+Vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers</code></pre></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-comment"># origem não permitida</span>
+curl <span class="hljs-attr">-i</span> <span class="hljs-attr">-X</span> OPTIONS http://localhost:8080/api/pedidos <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Origin: https://site-malicioso.com&quot;</span> \
+  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Access-Control-Request-Method: POST&quot;</span>
+<span class="hljs-comment"># HTTP/1.1 403  Invalid CORS request</span></code></pre></div>
+<h3 id="o-que-nao-fazer-em-cors">O que <strong>não</strong> fazer em CORS<a class="anchor" href="#o-que-nao-fazer-em-cors" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">cfg.setAllowedOrigins(List.of(<span class="hljs-string">&quot;*&quot;</span>));
+cfg.setAllowCredentials(<span class="hljs-literal">true</span>);                 <span class="hljs-comment">// combinação proibida (e insegura)</span>
+
+cfg.setAllowedOriginPatterns(List.of(<span class="hljs-string">&quot;*&quot;</span>));    <span class="hljs-comment">// equivalente a liberar tudo: evite em API autenticada</span>
+
+<span class="hljs-comment">// pior de todos: refletir a origem recebida</span>
+<span class="hljs-type">String</span> <span class="hljs-variable">origem</span> <span class="hljs-operator">=</span> request.getHeader(<span class="hljs-string">&quot;Origin&quot;</span>);
+response.setHeader(<span class="hljs-string">&quot;Access-Control-Allow-Origin&quot;</span>, origem);   <span class="hljs-comment">// qualquer site passa a ter acesso</span></code></pre></div>
+<h3 id="demonstrando-o-csrf">Demonstrando o CSRF<a class="anchor" href="#demonstrando-o-csrf" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="html"><div class="code-head"><span class="code-lang">html</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-comment">&lt;!-- site-malicioso.com — a vítima só precisa abrir esta página --&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">h1</span>&gt;</span>Você ganhou um prêmio!<span class="hljs-tag">&lt;/<span class="hljs-name">h1</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">form</span> <span class="hljs-attr">id</span>=<span class="hljs-string">&quot;f&quot;</span> <span class="hljs-attr">action</span>=<span class="hljs-string">&quot;https://banco.com/transferir&quot;</span> <span class="hljs-attr">method</span>=<span class="hljs-string">&quot;POST&quot;</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">input</span> <span class="hljs-attr">type</span>=<span class="hljs-string">&quot;hidden&quot;</span> <span class="hljs-attr">name</span>=<span class="hljs-string">&quot;para&quot;</span> <span class="hljs-attr">value</span>=<span class="hljs-string">&quot;conta-do-atacante&quot;</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">input</span> <span class="hljs-attr">type</span>=<span class="hljs-string">&quot;hidden&quot;</span> <span class="hljs-attr">name</span>=<span class="hljs-string">&quot;valor&quot;</span> <span class="hljs-attr">value</span>=<span class="hljs-string">&quot;5000&quot;</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">form</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">script</span>&gt;</span>document.getElementById(&#x27;f&#x27;).submit();<span class="hljs-tag">&lt;/<span class="hljs-name">script</span>&gt;</span></code></pre></div>
+<p>O navegador envia o cookie de sessão de <code>banco.com</code> <strong>automaticamente</strong>. Sem defesa, a transferência acontece.</p>
+<h3 id="token-csrf-em-spa">Token CSRF em SPA<a class="anchor" href="#token-csrf-em-spa" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">comCookie</span><span class="hljs-params">(HttpSecurity http)</span> <span class="hljs-keyword">throws</span> Exception {
+    http.csrf(csrf -&gt; csrf
+        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())   <span class="hljs-comment">// JS lê XSRF-TOKEN</span>
+        .ignoringRequestMatchers(<span class="hljs-string">&quot;/api/webhooks/**&quot;</span>));                        <span class="hljs-comment">// webhook externo assinado</span>
+    <span class="hljs-keyword">return</span> http.build();
+}</code></pre></div>
+<div class="code" data-lang="javascript"><div class="code-head"><span class="code-lang">javascript</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-javascript">// no front: lê o cookie e devolve no cabeçalho
+function csrfToken() {
+  return document.cookie.split('; ').find(c =&gt; c.startsWith('XSRF-TOKEN='))?.split('=')[1];
+}
+
+fetch('/api/pedidos', {
+  method: 'POST',
+  credentials: 'include',
+  headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(csrfToken()) },
+  body: JSON.stringify(pedido)
+});</code></pre></div>
+<blockquote>
+<p>A integração do CSRF com SPAs tem detalhes de versão (proteção contra BREACH, <code>CsrfTokenRequestAttributeHandler</code>, necessidade de um filtro que force a geração do token). Siga a documentação da sua versão do Spring Security.</p>
+</blockquote>
+<h3 id="cookies-bem-configurados">Cookies bem configurados<a class="anchor" href="#cookies-bem-configurados" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">ResponseCookie</span> <span class="hljs-variable">sessao</span> <span class="hljs-operator">=</span> ResponseCookie.from(<span class="hljs-string">&quot;SESSION&quot;</span>, valor)
+    .httpOnly(<span class="hljs-literal">true</span>)        <span class="hljs-comment">// JavaScript não lê → mitiga roubo por XSS</span>
+    .secure(<span class="hljs-literal">true</span>)          <span class="hljs-comment">// só em HTTPS</span>
+    .sameSite(<span class="hljs-string">&quot;Lax&quot;</span>)       <span class="hljs-comment">// &quot;Strict&quot; é mais seguro; &quot;Lax&quot; permite navegação vinda de links</span>
+    .path(<span class="hljs-string">&quot;/&quot;</span>)
+    .maxAge(Duration.ofHours(<span class="hljs-number">8</span>))
+    .build();</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">server:</span>
+  <span class="hljs-attr">servlet:</span>
+    <span class="hljs-attr">session:</span>
+      <span class="hljs-attr">cookie:</span>
+        <span class="hljs-attr">http-only:</span> <span class="hljs-literal">true</span>
+        <span class="hljs-attr">secure:</span> <span class="hljs-literal">true</span>
+        <span class="hljs-attr">same-site:</span> <span class="hljs-string">lax</span></code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>SameSite</code></th>
+<th>Comportamento</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Strict</code></td>
+<td>Nunca enviado em requisição vinda de outro site (quebra links externos logados)</td>
+</tr>
+<tr>
+<td><code>Lax</code></td>
+<td>Enviado em navegação de topo por GET; bloqueado em POST de outro site</td>
+</tr>
+<tr>
+<td><code>None</code></td>
+<td>Sempre enviado — <strong>exige</strong> <code>Secure</code>; só com motivo claro</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="decidindo-em-30-segundos">Decidindo em 30 segundos<a class="anchor" href="#decidindo-em-30-segundos" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">A API usa Authorization: Bearer e não usa cookies?
+   → CSRF pode ficar desabilitado. CORS precisa estar configurado para o front.
+
+A aplicação usa cookie de sessão (ou JWT em cookie)?
+   → CSRF LIGADO + SameSite + HttpOnly + Secure.
+
+O front está em outro domínio e usa cookies?
+   → CORS com allowCredentials=true, origem exata, e CSRF ligado.</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -286,7 +434,7 @@ response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());</code></pre></div
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/08-controle-de-permissoes.html"><span>Anterior</span><strong>8. Controle de permissões</strong></a><a class="next" href="../fase-6/10-seguranca-de-apis.html"><span>Próxima</span><strong>10. Segurança de APIs</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#fundamento-a-same-origin-policy">Fundamento: a Same-Origin Policy</a></li><li class="l2"><a href="#cors-cross-origin-resource-sharing">CORS (Cross-Origin Resource Sharing)</a></li><li class="l2"><a href="#configurando-cors-no-spring-security">Configurando CORS no Spring Security</a></li><li class="l2"><a href="#csrf-cross-site-request-forgery">CSRF (Cross-Site Request Forgery)</a></li><li class="l2"><a href="#defesas-contra-csrf">Defesas contra CSRF</a></li><li class="l2"><a href="#quando-e-preciso-proteger-contra-csrf">Quando é preciso proteger contra CSRF?</a></li><li class="l2"><a href="#csrf-com-spa-e-cookie-padrao-do-spring">CSRF com SPA e cookie (padrão do Spring)</a></li><li class="l2"><a href="#atributos-dos-cookies">Atributos dos cookies</a></li><li class="l2"><a href="#resumo-cors-csrf">Resumo: CORS × CSRF</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#fundamento-a-same-origin-policy">Fundamento: a Same-Origin Policy</a></li><li class="l2"><a href="#cors-cross-origin-resource-sharing">CORS (Cross-Origin Resource Sharing)</a></li><li class="l2"><a href="#configurando-cors-no-spring-security">Configurando CORS no Spring Security</a></li><li class="l2"><a href="#csrf-cross-site-request-forgery">CSRF (Cross-Site Request Forgery)</a></li><li class="l2"><a href="#defesas-contra-csrf">Defesas contra CSRF</a></li><li class="l2"><a href="#quando-e-preciso-proteger-contra-csrf">Quando é preciso proteger contra CSRF?</a></li><li class="l2"><a href="#csrf-com-spa-e-cookie-padrao-do-spring">CSRF com SPA e cookie (padrão do Spring)</a></li><li class="l2"><a href="#atributos-dos-cookies">Atributos dos cookies</a></li><li class="l2"><a href="#resumo-cors-csrf">Resumo: CORS × CSRF</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#reproduzindo-o-erro-de-cors">Reproduzindo o erro de CORS</a></li><li class="l3"><a href="#configuracao-central-por-ambiente">Configuração central, por ambiente</a></li><li class="l3"><a href="#inspecionando-o-preflight">Inspecionando o preflight</a></li><li class="l3"><a href="#o-que-nao-fazer-em-cors">O que não fazer em CORS</a></li><li class="l3"><a href="#demonstrando-o-csrf">Demonstrando o CSRF</a></li><li class="l3"><a href="#token-csrf-em-spa">Token CSRF em SPA</a></li><li class="l3"><a href="#cookies-bem-configurados">Cookies bem configurados</a></li><li class="l3"><a href="#decidindo-em-30-segundos">Decidindo em 30 segundos</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

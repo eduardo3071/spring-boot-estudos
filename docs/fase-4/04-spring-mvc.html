@@ -218,6 +218,216 @@
 <p>Limite o tamanho: <code>spring.servlet.multipart.max-file-size=5MB</code>. <strong>Nunca</strong> confie no nome do arquivo enviado nem grave com ele sem sanitizar (risco de <em>path traversal</em>).</p>
 <h2 id="versionamento-de-api">Versionamento de API<a class="anchor" href="#versionamento-de-api" aria-label="Link para esta seção">#</a></h2>
 <p>As estratégias clássicas são por caminho (<code>/api/v1/...</code>), por header ou por <em>media type</em>. O Spring Framework 7 trouxe suporte de primeira classe ao versionamento (confira a documentação atual para a configuração exata); até dominar isso, <code>/v1</code> no caminho continua simples e claro.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="um-crud-inteiro-com-os-codigos-http-certos">Um CRUD inteiro, com os códigos HTTP certos<a class="anchor" href="#um-crud-inteiro-com-os-codigos-http-certos" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@RestController</span>
+<span class="hljs-meta">@RequestMapping(&quot;/api/produtos&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoController</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ProdutoService service;
+    ProdutoController(ProdutoService service) { <span class="hljs-built_in">this</span>.service = service; }
+
+    <span class="hljs-meta">@GetMapping</span>
+    <span class="hljs-type">Page</span>&lt;ProdutoResumo&gt; <span class="hljs-title function_">listar</span><span class="hljs-params">(<span class="hljs-meta">@RequestParam(required = false)</span> String nome,
+                               <span class="hljs-meta">@PageableDefault(size = 20, sort = &quot;nome&quot;)</span> Pageable pageable)</span> {
+        <span class="hljs-keyword">return</span> service.buscar(nome, pageable);
+    }
+
+    <span class="hljs-meta">@GetMapping(&quot;/{id}&quot;)</span>
+    <span class="hljs-type">ProdutoDetalhe</span> <span class="hljs-title function_">porId</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id)</span> {
+        <span class="hljs-keyword">return</span> service.porId(id);                       <span class="hljs-comment">// 404 via exceção + @RestControllerAdvice</span>
+    }
+
+    <span class="hljs-meta">@PostMapping</span>
+    <span class="hljs-type">ResponseEntity</span>&lt;ProdutoDetalhe&gt; <span class="hljs-title function_">criar</span><span class="hljs-params">(<span class="hljs-meta">@Valid</span> <span class="hljs-meta">@RequestBody</span> ProdutoRequest req,
+                                         UriComponentsBuilder uri)</span> {
+        <span class="hljs-type">ProdutoDetalhe</span> <span class="hljs-variable">criado</span> <span class="hljs-operator">=</span> service.criar(req);
+        <span class="hljs-keyword">return</span> ResponseEntity
+            .created(uri.path(<span class="hljs-string">&quot;/api/produtos/{id}&quot;</span>).buildAndExpand(criado.id()).toUri())   <span class="hljs-comment">// 201 + Location</span>
+            .body(criado);
+    }
+
+    <span class="hljs-meta">@PutMapping(&quot;/{id}&quot;)</span>
+    <span class="hljs-type">ProdutoDetalhe</span> <span class="hljs-title function_">substituir</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id, <span class="hljs-meta">@Valid</span> <span class="hljs-meta">@RequestBody</span> ProdutoRequest req)</span> {
+        <span class="hljs-keyword">return</span> service.substituir(id, req);             <span class="hljs-comment">// 200</span>
+    }
+
+    <span class="hljs-meta">@PatchMapping(&quot;/{id}/preco&quot;)</span>
+    <span class="hljs-type">ProdutoDetalhe</span> <span class="hljs-title function_">reprecificar</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id, <span class="hljs-meta">@Valid</span> <span class="hljs-meta">@RequestBody</span> PrecoRequest req)</span> {
+        <span class="hljs-keyword">return</span> service.reprecificar(id, req.preco());
+    }
+
+    <span class="hljs-meta">@DeleteMapping(&quot;/{id}&quot;)</span>
+    <span class="hljs-meta">@ResponseStatus(HttpStatus.NO_CONTENT)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">excluir</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id)</span> { service.excluir(id); }   <span class="hljs-comment">// 204</span>
+}</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Operação</th>
+<th>Verbo</th>
+<th>Sucesso</th>
+<th>Observação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Listar</td>
+<td>GET</td>
+<td>200</td>
+<td>Sempre paginado</td>
+</tr>
+<tr>
+<td>Criar</td>
+<td>POST</td>
+<td><strong>201</strong></td>
+<td>Com cabeçalho <code>Location</code></td>
+</tr>
+<tr>
+<td>Substituir</td>
+<td>PUT</td>
+<td>200 (ou 204)</td>
+<td>Envia o recurso inteiro</td>
+</tr>
+<tr>
+<td>Atualizar em parte</td>
+<td>PATCH</td>
+<td>200</td>
+<td>Envia só o que muda</td>
+</tr>
+<tr>
+<td>Excluir</td>
+<td>DELETE</td>
+<td><strong>204</strong></td>
+<td>Sem corpo</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="extraindo-tudo-o-que-vem-na-requisicao">Extraindo tudo o que vem na requisição<a class="anchor" href="#extraindo-tudo-o-que-vem-na-requisicao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping(&quot;/{id}/itens/{itemId}&quot;)</span>
+<span class="hljs-type">ItemDto</span> <span class="hljs-title function_">item</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id,
+             <span class="hljs-meta">@PathVariable(&quot;itemId&quot;)</span> Long item,
+             <span class="hljs-meta">@RequestParam(defaultValue = &quot;false&quot;)</span> <span class="hljs-type">boolean</span> detalhado,
+             <span class="hljs-meta">@RequestParam(required = false)</span> List&lt;String&gt; campos,
+             <span class="hljs-meta">@RequestHeader(value = &quot;X-Correlation-Id&quot;, required = false)</span> String correlationId,
+             <span class="hljs-meta">@CookieValue(value = &quot;tema&quot;, defaultValue = &quot;claro&quot;)</span> String tema,
+             HttpServletRequest raw)</span> {
+    <span class="hljs-comment">// …</span>
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@PostMapping(value = &quot;/importar&quot;, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)</span>
+<span class="hljs-type">ResultadoImportacao</span> <span class="hljs-title function_">importar</span><span class="hljs-params">(<span class="hljs-meta">@RequestPart(&quot;arquivo&quot;)</span> MultipartFile arquivo,
+                             <span class="hljs-meta">@RequestPart(&quot;opcoes&quot;)</span> <span class="hljs-meta">@Valid</span> OpcoesImportacao opcoes)</span> <span class="hljs-keyword">throws</span> IOException {
+    <span class="hljs-keyword">if</span> (arquivo.isEmpty()) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">IllegalArgumentException</span>(<span class="hljs-string">&quot;arquivo vazio&quot;</span>);
+    <span class="hljs-keyword">return</span> service.importar(arquivo.getInputStream(), opcoes);
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping(&quot;/{id}/nota-fiscal&quot;)</span>
+<span class="hljs-type">ResponseEntity</span>&lt;Resource&gt; <span class="hljs-title function_">baixar</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id)</span> {
+    <span class="hljs-type">Resource</span> <span class="hljs-variable">pdf</span> <span class="hljs-operator">=</span> service.notaFiscal(id);
+    <span class="hljs-keyword">return</span> ResponseEntity.ok()
+        .contentType(MediaType.APPLICATION_PDF)
+        .header(HttpHeaders.CONTENT_DISPOSITION, <span class="hljs-string">&quot;attachment; filename=\&quot;nota-&quot;</span> + id + <span class="hljs-string">&quot;.pdf\&quot;&quot;</span>)
+        .body(pdf);
+}</code></pre></div>
+<h3 id="tratamento-de-erros-centralizado-com-problem-details-rfc-9457">Tratamento de erros centralizado com Problem Details (RFC 9457)<a class="anchor" href="#tratamento-de-erros-centralizado-com-problem-details-rfc-9457" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@RestControllerAdvice</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ApiExceptionHandler</span> {
+
+    <span class="hljs-meta">@ExceptionHandler(RecursoNaoEncontrado.class)</span>
+    <span class="hljs-type">ProblemDetail</span> <span class="hljs-title function_">naoEncontrado</span><span class="hljs-params">(RecursoNaoEncontrado ex)</span> {
+        <span class="hljs-type">ProblemDetail</span> <span class="hljs-variable">pd</span> <span class="hljs-operator">=</span> ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle(<span class="hljs-string">&quot;Recurso não encontrado&quot;</span>);
+        pd.setType(URI.create(<span class="hljs-string">&quot;https://api.loja.com/erros/nao-encontrado&quot;</span>));
+        pd.setProperty(<span class="hljs-string">&quot;recurso&quot;</span>, ex.getRecurso());
+        <span class="hljs-keyword">return</span> pd;
+    }
+
+    <span class="hljs-meta">@ExceptionHandler(MethodArgumentNotValidException.class)</span>
+    <span class="hljs-type">ProblemDetail</span> <span class="hljs-title function_">invalido</span><span class="hljs-params">(MethodArgumentNotValidException ex)</span> {
+        <span class="hljs-type">ProblemDetail</span> <span class="hljs-variable">pd</span> <span class="hljs-operator">=</span> ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, <span class="hljs-string">&quot;Dados inválidos&quot;</span>);
+        pd.setTitle(<span class="hljs-string">&quot;Falha de validação&quot;</span>);
+        pd.setProperty(<span class="hljs-string">&quot;campos&quot;</span>, ex.getFieldErrors().stream()
+            .collect(Collectors.toMap(FieldError::getField, f -&gt;
+                Objects.requireNonNullElse(f.getDefaultMessage(), <span class="hljs-string">&quot;inválido&quot;</span>), (a, b) -&gt; a)));
+        <span class="hljs-keyword">return</span> pd;
+    }
+
+    <span class="hljs-meta">@ExceptionHandler(Exception.class)</span>
+    <span class="hljs-type">ProblemDetail</span> <span class="hljs-title function_">inesperado</span><span class="hljs-params">(Exception ex)</span> {
+        <span class="hljs-type">String</span> <span class="hljs-variable">id</span> <span class="hljs-operator">=</span> UUID.randomUUID().toString();
+        LoggerFactory.getLogger(getClass()).error(<span class="hljs-string">&quot;erro inesperado id={}&quot;</span>, id, ex);
+        <span class="hljs-type">ProblemDetail</span> <span class="hljs-variable">pd</span> <span class="hljs-operator">=</span> ProblemDetail.forStatusAndDetail(
+            HttpStatus.INTERNAL_SERVER_ERROR, <span class="hljs-string">&quot;Erro interno. Informe o id ao suporte.&quot;</span>);
+        pd.setProperty(<span class="hljs-string">&quot;id&quot;</span>, id);                      <span class="hljs-comment">// o detalhe fica no log, não na resposta</span>
+        <span class="hljs-keyword">return</span> pd;
+    }
+}</code></pre></div>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">json</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;https://api.loja.com/erros/nao-encontrado&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Recurso não encontrado&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;status&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">404</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;detail&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Produto 42 não existe&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;instance&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;/api/produtos/42&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;recurso&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;produto&quot;</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<h3 id="filtro-interceptor-quem-ve-o-que">Filtro × interceptor: quem vê o quê<a class="anchor" href="#filtro-interceptor-quem-ve-o-que" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@Order(Ordered.HIGHEST_PRECEDENCE)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CorrelationIdFilter</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">OncePerRequestFilter</span> {
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-keyword">protected</span> <span class="hljs-type">void</span> <span class="hljs-title function_">doFilterInternal</span><span class="hljs-params">(HttpServletRequest req, HttpServletResponse res, FilterChain chain)</span>
+            <span class="hljs-keyword">throws</span> ServletException, IOException {
+        <span class="hljs-type">String</span> <span class="hljs-variable">id</span> <span class="hljs-operator">=</span> Optional.ofNullable(req.getHeader(<span class="hljs-string">&quot;X-Correlation-Id&quot;</span>)).orElse(UUID.randomUUID().toString());
+        MDC.put(<span class="hljs-string">&quot;correlationId&quot;</span>, id);                   <span class="hljs-comment">// aparece em todos os logs da requisição</span>
+        res.setHeader(<span class="hljs-string">&quot;X-Correlation-Id&quot;</span>, id);
+        <span class="hljs-keyword">try</span> { chain.doFilter(req, res); } <span class="hljs-keyword">finally</span> { MDC.clear(); }
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">TempoDeExecucaoInterceptor</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">HandlerInterceptor</span> {
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">preHandle</span><span class="hljs-params">(HttpServletRequest req, HttpServletResponse res, Object handler)</span> {
+        req.setAttribute(<span class="hljs-string">&quot;inicio&quot;</span>, System.nanoTime());
+        <span class="hljs-keyword">if</span> (handler <span class="hljs-keyword">instanceof</span> HandlerMethod hm) {       <span class="hljs-comment">// o interceptor SABE qual método vai rodar</span>
+            MDC.put(<span class="hljs-string">&quot;handler&quot;</span>, hm.getShortLogMessage());
+        }
+        <span class="hljs-keyword">return</span> <span class="hljs-literal">true</span>;                                     <span class="hljs-comment">// false interrompe a requisição</span>
+    }
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">afterCompletion</span><span class="hljs-params">(HttpServletRequest req, HttpServletResponse res, Object h, Exception ex)</span> {
+        <span class="hljs-type">long</span> <span class="hljs-variable">ms</span> <span class="hljs-operator">=</span> (System.nanoTime() - (<span class="hljs-type">long</span>) req.getAttribute(<span class="hljs-string">&quot;inicio&quot;</span>)) / <span class="hljs-number">1_000_000</span>;
+        LoggerFactory.getLogger(getClass()).info(<span class="hljs-string">&quot;{} {} → {} em {} ms&quot;</span>,
+            req.getMethod(), req.getRequestURI(), res.getStatus(), ms);
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">WebConfig</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">WebMvcConfigurer</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> TempoDeExecucaoInterceptor interceptor;
+    WebConfig(TempoDeExecucaoInterceptor i) { <span class="hljs-built_in">this</span>.interceptor = i; }
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">addInterceptors</span><span class="hljs-params">(InterceptorRegistry registry)</span> {
+        registry.addInterceptor(interceptor).addPathPatterns(<span class="hljs-string">&quot;/api/**&quot;</span>).excludePathPatterns(<span class="hljs-string">&quot;/api/health&quot;</span>);
+    }
+}</code></pre></div>
+<h3 id="conversores-transformando-a-entrada-antes-do-controller">Conversores: transformando a entrada antes do controller<a class="anchor" href="#conversores-transformando-a-entrada-antes-do-controller" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">StringParaStatusConverter</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">Converter</span>&lt;String, StatusPedido&gt; {
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">StatusPedido</span> <span class="hljs-title function_">convert</span><span class="hljs-params">(String origem)</span> {
+        <span class="hljs-keyword">return</span> StatusPedido.valueOf(origem.trim().toUpperCase());
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping(&quot;/por-status&quot;)</span>
+<span class="hljs-type">List</span>&lt;PedidoDto&gt; <span class="hljs-title function_">porStatus</span><span class="hljs-params">(<span class="hljs-meta">@RequestParam</span> StatusPedido status)</span> { <span class="hljs-comment">/* aceita &quot;pago&quot;, &quot;PAGO&quot;, &quot; Pago &quot; */</span> }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@ControllerAdvice</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">TrimAdvice</span> {
+    <span class="hljs-meta">@InitBinder</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">init</span><span class="hljs-params">(WebDataBinder binder)</span> {
+        binder.registerCustomEditor(String.class, <span class="hljs-keyword">new</span> <span class="hljs-title class_">StringTrimmerEditor</span>(<span class="hljs-literal">true</span>));  <span class="hljs-comment">// &quot;&quot; vira null</span>
+    }
+}</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -244,7 +454,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/03-spring-boot.html"><span>Anterior</span><strong>3. Spring Boot</strong></a><a class="next" href="../fase-4/05-spring-web.html"><span>Próxima</span><strong>5. Spring Web</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-caminho-de-uma-requisicao">O caminho de uma requisição</a></li><li class="l2"><a href="#controller-em-detalhe">Controller em detalhe</a></li><li class="l2"><a href="#conversao-de-mensagens-e-negociacao-de-conteudo">Conversão de mensagens e negociação de conteúdo</a></li><li class="l2"><a href="#filtros-interceptors-e-advice-quem-faz-o-que">Filtros, interceptors e advice: quem faz o quê</a></li><li class="l2"><a href="#tratamento-global-de-erros-revisao-aprofundada">Tratamento global de erros (revisão aprofundada)</a></li><li class="l2"><a href="#recursos-assincronos-e-threads">Recursos assíncronos e threads</a></li><li class="l2"><a href="#upload-e-download">Upload e download</a></li><li class="l2"><a href="#versionamento-de-api">Versionamento de API</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-caminho-de-uma-requisicao">O caminho de uma requisição</a></li><li class="l2"><a href="#controller-em-detalhe">Controller em detalhe</a></li><li class="l2"><a href="#conversao-de-mensagens-e-negociacao-de-conteudo">Conversão de mensagens e negociação de conteúdo</a></li><li class="l2"><a href="#filtros-interceptors-e-advice-quem-faz-o-que">Filtros, interceptors e advice: quem faz o quê</a></li><li class="l2"><a href="#tratamento-global-de-erros-revisao-aprofundada">Tratamento global de erros (revisão aprofundada)</a></li><li class="l2"><a href="#recursos-assincronos-e-threads">Recursos assíncronos e threads</a></li><li class="l2"><a href="#upload-e-download">Upload e download</a></li><li class="l2"><a href="#versionamento-de-api">Versionamento de API</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#um-crud-inteiro-com-os-codigos-http-certos">Um CRUD inteiro, com os códigos HTTP certos</a></li><li class="l3"><a href="#extraindo-tudo-o-que-vem-na-requisicao">Extraindo tudo o que vem na requisição</a></li><li class="l3"><a href="#tratamento-de-erros-centralizado-com-problem-details-rfc-9457">Tratamento de erros centralizado com Problem Details (RFC 9457)</a></li><li class="l3"><a href="#filtro-interceptor-quem-ve-o-que">Filtro × interceptor: quem vê o quê</a></li><li class="l3"><a href="#conversores-transformando-a-entrada-antes-do-controller">Conversores: transformando a entrada antes do controller</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

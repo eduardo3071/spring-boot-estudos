@@ -35,7 +35,7 @@
   <main class="main" id="conteudo">
     <article class="doc">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 5</a><i>/</i><span>Migrations com Flyway ou Liquibase</span></nav><p class="eyebrow">Fase 5 · Tópico 13 de 15</p><h1>Migrations com Flyway ou Liquibase</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#como-funciona-o-mesmo-principio-nas-duas-ferramentas">Como funciona (o mesmo princípio nas duas ferramentas)</a></li><li><a href="#flyway-o-mais-simples">Flyway (o mais simples)</a></li><li><a href="#liquibase-mais-declarativo">Liquibase (mais declarativo)</a></li><li><a href="#flyway-ou-liquibase">Flyway ou Liquibase?</a></li><li><a href="#regras-de-ouro-das-migrations">Regras de ouro das migrations</a></li><li><a href="#mudancas-destrutivas-e-deploy-sem-parada-expand-and-contract">Mudanças destrutivas e deploy sem parada: expand and contract</a></li><li><a href="#migrations-e-o-ciclo-de-desenvolvimento">Migrations e o ciclo de desenvolvimento</a></li></ul></div>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#como-funciona-o-mesmo-principio-nas-duas-ferramentas">Como funciona (o mesmo princípio nas duas ferramentas)</a></li><li><a href="#flyway-o-mais-simples">Flyway (o mais simples)</a></li><li><a href="#liquibase-mais-declarativo">Liquibase (mais declarativo)</a></li><li><a href="#flyway-ou-liquibase">Flyway ou Liquibase?</a></li><li><a href="#regras-de-ouro-das-migrations">Regras de ouro das migrations</a></li><li><a href="#mudancas-destrutivas-e-deploy-sem-parada-expand-and-contract">Mudanças destrutivas e deploy sem parada: expand and contract</a></li><li><a href="#migrations-e-o-ciclo-de-desenvolvimento">Migrations e o ciclo de desenvolvimento</a></li><li><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li></ul></div>
 <p>O código vive no Git, com histórico e revisão. O <strong>esquema do banco</strong> também precisa disso. Sem controle, surgem os clássicos: &quot;funciona na minha máquina&quot;, produção diferente de homologação, alguém altera uma coluna à mão e ninguém sabe. <strong>Migrations</strong> são scripts versionados que levam o banco de uma versão à próxima, de forma repetível e auditada.</p>
 <h2 id="como-funciona-o-mesmo-principio-nas-duas-ferramentas">Como funciona (o mesmo princípio nas duas ferramentas)<a class="anchor" href="#como-funciona-o-mesmo-principio-nas-duas-ferramentas" aria-label="Link para esta seção">#</a></h2>
 <ol>
@@ -201,6 +201,165 @@
 <li>Ferramentas (Hibernate/IntelliJ) podem <strong>gerar</strong> um rascunho de DDL; <strong>revise sempre</strong> antes de versionar.</li>
 <li><code>spring.flyway.clean-disabled=true</code> (padrão nas versões recentes): o comando <code>clean</code> apaga tudo; nunca habilite em produção.</li>
 </ul>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="estrutura-e-configuracao-do-flyway">Estrutura e configuração do Flyway<a class="anchor" href="#estrutura-e-configuracao-do-flyway" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">src/main/resources/db/migration/
+├── V1__cria_tabela_cliente.sql
+├── V2__cria_tabela_produto.sql
+├── V3__adiciona_coluna_status_em_pedido.sql
+├── V4__cria_indices.sql
+└── R__view_faturamento.sql          # repeatable: roda sempre que o conteúdo muda</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">flyway:</span>
+    <span class="hljs-attr">enabled:</span> <span class="hljs-literal">true</span>
+    <span class="hljs-attr">locations:</span> <span class="hljs-string">classpath:db/migration</span>
+    <span class="hljs-attr">baseline-on-migrate:</span> <span class="hljs-literal">true</span>        <span class="hljs-comment"># para banco que já existia antes do Flyway</span>
+    <span class="hljs-attr">validate-on-migrate:</span> <span class="hljs-literal">true</span>
+    <span class="hljs-attr">out-of-order:</span> <span class="hljs-literal">false</span>
+  <span class="hljs-attr">jpa:</span>
+    <span class="hljs-attr">hibernate.ddl-auto:</span> <span class="hljs-string">validate</span>     <span class="hljs-comment"># o Hibernate só CONFERE; quem cria é o Flyway</span></code></pre></div>
+<div class="code" data-lang="xml"><div class="code-head"><span class="code-lang">xml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">dependency</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">groupId</span>&gt;</span>org.flywaydb<span class="hljs-tag">&lt;/<span class="hljs-name">groupId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">artifactId</span>&gt;</span>flyway-core<span class="hljs-tag">&lt;/<span class="hljs-name">artifactId</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">dependency</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">dependency</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">groupId</span>&gt;</span>org.flywaydb<span class="hljs-tag">&lt;/<span class="hljs-name">groupId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">artifactId</span>&gt;</span>flyway-database-postgresql<span class="hljs-tag">&lt;/<span class="hljs-name">artifactId</span>&gt;</span>   <span class="hljs-comment">&lt;!-- confira se é necessária na sua versão --&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">dependency</span>&gt;</span></code></pre></div>
+<h3 id="regra-de-ouro-migration-aplicada-nunca-e-editada">Regra de ouro: migration aplicada nunca é editada<a class="anchor" href="#regra-de-ouro-migration-aplicada-nunca-e-editada" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">V3__adiciona_coluna.sql   ← já rodou em produção</code></pre></div>
+<p>Editar esse arquivo quebra o <code>checksum</code> e o Flyway recusa subir:</p>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">FlywayException: Validate failed: Migration checksum mismatch for migration version 3</code></pre></div>
+<p>A correção é <strong>sempre</strong> uma nova migration:</p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- V5__corrige_tipo_da_coluna.sql</span>
+<span class="hljs-keyword">alter table</span> pedido <span class="hljs-keyword">alter</span> <span class="hljs-keyword">column</span> total type <span class="hljs-type">numeric</span>(<span class="hljs-number">14</span>,<span class="hljs-number">2</span>);</code></pre></div>
+<h3 id="migration-de-esquema-e-de-dados">Migration de esquema e de dados<a class="anchor" href="#migration-de-esquema-e-de-dados" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- V6__cria_tabela_cupom.sql</span>
+<span class="hljs-keyword">create table</span> cupom (
+  id        <span class="hljs-type">bigint</span> generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  codigo    <span class="hljs-type">varchar</span>(<span class="hljs-number">30</span>)   <span class="hljs-keyword">not null</span>,
+  desconto  <span class="hljs-type">numeric</span>(<span class="hljs-number">5</span>,<span class="hljs-number">2</span>)  <span class="hljs-keyword">not null</span> <span class="hljs-keyword">check</span> (desconto <span class="hljs-operator">&gt;</span> <span class="hljs-number">0</span> <span class="hljs-keyword">and</span> desconto <span class="hljs-operator">&lt;=</span> <span class="hljs-number">100</span>),
+  validade  <span class="hljs-type">date</span>          <span class="hljs-keyword">not null</span>,
+  <span class="hljs-keyword">constraint</span> uk_cupom_codigo <span class="hljs-keyword">unique</span> (codigo)
+);
+
+<span class="hljs-keyword">create</span> index idx_cupom_validade <span class="hljs-keyword">on</span> cupom (validade) <span class="hljs-keyword">where</span> validade <span class="hljs-operator">&gt;=</span> <span class="hljs-built_in">current_date</span>;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- V7__popula_status_padrao.sql  (migration de DADOS, idempotente quando possível)</span>
+<span class="hljs-keyword">update</span> pedido <span class="hljs-keyword">set</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PENDENTE&#x27;</span> <span class="hljs-keyword">where</span> status <span class="hljs-keyword">is</span> <span class="hljs-keyword">null</span>;
+<span class="hljs-keyword">alter table</span> pedido <span class="hljs-keyword">alter</span> <span class="hljs-keyword">column</span> status <span class="hljs-keyword">set</span> <span class="hljs-keyword">not null</span>;
+
+<span class="hljs-keyword">insert into</span> papel (nome)
+<span class="hljs-keyword">select</span> <span class="hljs-string">&#x27;ADMIN&#x27;</span> <span class="hljs-keyword">where</span> <span class="hljs-keyword">not</span> <span class="hljs-keyword">exists</span> (<span class="hljs-keyword">select</span> <span class="hljs-number">1</span> <span class="hljs-keyword">from</span> papel <span class="hljs-keyword">where</span> nome <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;ADMIN&#x27;</span>);</code></pre></div>
+<h3 id="mudancas-sem-derrubar-a-aplicacao-expand-contract">Mudanças sem derrubar a aplicação (expand/contract)<a class="anchor" href="#mudancas-sem-derrubar-a-aplicacao-expand-contract" aria-label="Link para esta seção">#</a></h3>
+<p>Renomear uma coluna em um só passo quebra a versão da aplicação que ainda está no ar. O padrão em três fases:</p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- V10__expand.sql — adiciona o novo, mantendo o antigo</span>
+<span class="hljs-keyword">alter table</span> cliente <span class="hljs-keyword">add</span> <span class="hljs-keyword">column</span> nome_completo <span class="hljs-type">varchar</span>(<span class="hljs-number">160</span>);
+<span class="hljs-keyword">update</span> cliente <span class="hljs-keyword">set</span> nome_completo <span class="hljs-operator">=</span> nome <span class="hljs-keyword">where</span> nome_completo <span class="hljs-keyword">is</span> <span class="hljs-keyword">null</span>;</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// a aplicação passa a escrever nos DOIS campos e ler do novo</span></code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- V12__contract.sql — só depois que nenhuma instância usa mais o antigo</span>
+<span class="hljs-keyword">alter table</span> cliente <span class="hljs-keyword">drop</span> <span class="hljs-keyword">column</span> nome;</code></pre></div>
+<p>A mesma lógica vale para: tornar coluna <code>not null</code> (primeiro preencher, depois restringir), trocar tipo e quebrar tabela em duas.</p>
+<h3 id="migrations-grandes-sem-travar-a-tabela">Migrations grandes, sem travar a tabela<a class="anchor" href="#migrations-grandes-sem-travar-a-tabela" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- índice sem bloquear escrita (fora de transação: precisa desabilitar a transação do Flyway)</span>
+<span class="hljs-keyword">create</span> index concurrently idx_pedido_criado_em <span class="hljs-keyword">on</span> pedido (criado_em);</code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">-- V11__indice_concorrente.sql
+-- para o Flyway não abrir transação neste arquivo, use a configuração/convenção
+-- da sua versão (ex.: flyway.postgresql.transactional.lock=false ou script separado)</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- adicionar coluna com default em tabela gigante: no PostgreSQL 11+ é barato,</span>
+<span class="hljs-comment">-- mas em bancos antigos reescreve a tabela inteira. Alternativa em passos:</span>
+<span class="hljs-keyword">alter table</span> pedido <span class="hljs-keyword">add</span> <span class="hljs-keyword">column</span> origem <span class="hljs-type">varchar</span>(<span class="hljs-number">20</span>);            <span class="hljs-comment">-- rápido</span>
+<span class="hljs-keyword">update</span> pedido <span class="hljs-keyword">set</span> origem <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;WEB&#x27;</span> <span class="hljs-keyword">where</span> origem <span class="hljs-keyword">is</span> <span class="hljs-keyword">null</span>;       <span class="hljs-comment">-- em lotes, se for enorme</span>
+<span class="hljs-keyword">alter table</span> pedido <span class="hljs-keyword">alter</span> <span class="hljs-keyword">column</span> origem <span class="hljs-keyword">set</span> <span class="hljs-keyword">default</span> <span class="hljs-string">&#x27;WEB&#x27;</span>;
+<span class="hljs-keyword">alter table</span> pedido <span class="hljs-keyword">alter</span> <span class="hljs-keyword">column</span> origem <span class="hljs-keyword">set</span> <span class="hljs-keyword">not null</span>;</code></pre></div>
+<h3 id="comandos-e-inspecao">Comandos e inspeção<a class="anchor" href="#comandos-e-inspecao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">./mvnw flyway:info      <span class="hljs-attr">-Dflyway</span>.url=jdbc:postgresql://localhost:5432/loja <span class="hljs-attr">-Dflyway</span>.user=loja
+./mvnw flyway:validate  …
+./mvnw flyway:repair    …      <span class="hljs-comment"># conserta o histórico (checksum) sem reexecutar</span>
+./mvnw flyway:clean     …      <span class="hljs-comment"># APAGA TUDO: jamais em produção (desabilite com cleanDisabled)</span></code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">select</span> installed_rank, version, description, success, execution_time, installed_on
+<span class="hljs-keyword">from</span>   flyway_schema_history <span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> installed_rank;</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring.flyway.clean-disabled:</span> <span class="hljs-literal">true</span>     <span class="hljs-comment"># trave isso em qualquer ambiente real</span></code></pre></div>
+<h3 id="flyway-em-testes-com-testcontainers">Flyway em testes com Testcontainers<a class="anchor" href="#flyway-em-testes-com-testcontainers" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@SpringBootTest</span>
+<span class="hljs-meta">@Testcontainers</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoRepositoryIT</span> {
+
+    <span class="hljs-meta">@Container</span>
+    <span class="hljs-meta">@ServiceConnection</span>
+    <span class="hljs-keyword">static</span> <span class="hljs-type">PostgreSQLContainer</span>&lt;?&gt; <span class="hljs-variable">db</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">PostgreSQLContainer</span>&lt;&gt;(<span class="hljs-string">&quot;postgres:17-alpine&quot;</span>);
+
+    <span class="hljs-meta">@Autowired</span> PedidoRepository repo;
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">migrationsAplicamENaoQuebram</span><span class="hljs-params">()</span> {
+        assertThat(repo.count()).isZero();     <span class="hljs-comment">// o Flyway rodou no container antes do teste</span>
+    }
+}</code></pre></div>
+<p>Isso valida as migrations <strong>de verdade</strong>, no mesmo banco da produção. A Fase 7 aprofunda os testes.</p>
+<h3 id="liquibase-a-alternativa">Liquibase: a alternativa<a class="anchor" href="#liquibase-a-alternativa" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="xml"><div class="code-head"><span class="code-lang">xml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">dependency</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">groupId</span>&gt;</span>org.liquibase<span class="hljs-tag">&lt;/<span class="hljs-name">groupId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">artifactId</span>&gt;</span>liquibase-core<span class="hljs-tag">&lt;/<span class="hljs-name">artifactId</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">dependency</span>&gt;</span></code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">liquibase:</span>
+    <span class="hljs-attr">change-log:</span> <span class="hljs-string">classpath:db/changelog/db.changelog-master.yaml</span></code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-comment"># db/changelog/db.changelog-master.yaml</span>
+<span class="hljs-attr">databaseChangeLog:</span>
+  <span class="hljs-bullet">-</span> <span class="hljs-attr">include:</span> { <span class="hljs-attr">file:</span> <span class="hljs-string">db/changelog/001-cliente.yaml</span> }
+  <span class="hljs-bullet">-</span> <span class="hljs-attr">include:</span> { <span class="hljs-attr">file:</span> <span class="hljs-string">db/changelog/002-produto.yaml</span> }</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-comment"># 001-cliente.yaml</span>
+<span class="hljs-attr">databaseChangeLog:</span>
+  <span class="hljs-bullet">-</span> <span class="hljs-attr">changeSet:</span>
+      <span class="hljs-attr">id:</span> <span class="hljs-number">001</span><span class="hljs-string">-cria-cliente</span>
+      <span class="hljs-attr">author:</span> <span class="hljs-string">eduardo</span>
+      <span class="hljs-attr">changes:</span>
+        <span class="hljs-bullet">-</span> <span class="hljs-attr">createTable:</span>
+            <span class="hljs-attr">tableName:</span> <span class="hljs-string">cliente</span>
+            <span class="hljs-attr">columns:</span>
+              <span class="hljs-bullet">-</span> <span class="hljs-attr">column:</span> { <span class="hljs-attr">name:</span> <span class="hljs-string">id</span>,    <span class="hljs-attr">type:</span> <span class="hljs-string">bigint</span>, <span class="hljs-attr">autoIncrement:</span> <span class="hljs-literal">true</span>,
+                          <span class="hljs-attr">constraints:</span> { <span class="hljs-attr">primaryKey:</span> <span class="hljs-literal">true</span>, <span class="hljs-attr">nullable:</span> <span class="hljs-literal">false</span> } }
+              <span class="hljs-bullet">-</span> <span class="hljs-attr">column:</span> { <span class="hljs-attr">name:</span> <span class="hljs-string">nome</span>,  <span class="hljs-attr">type:</span> <span class="hljs-string">varchar(120)</span>, <span class="hljs-attr">constraints:</span> { <span class="hljs-attr">nullable:</span> <span class="hljs-literal">false</span> } }
+              <span class="hljs-bullet">-</span> <span class="hljs-attr">column:</span> { <span class="hljs-attr">name:</span> <span class="hljs-string">email</span>, <span class="hljs-attr">type:</span> <span class="hljs-string">varchar(180)</span>, <span class="hljs-attr">constraints:</span> { <span class="hljs-attr">nullable:</span> <span class="hljs-literal">false</span>, <span class="hljs-attr">unique:</span> <span class="hljs-literal">true</span> } }
+      <span class="hljs-attr">rollback:</span>
+        <span class="hljs-bullet">-</span> <span class="hljs-attr">dropTable:</span> { <span class="hljs-attr">tableName:</span> <span class="hljs-string">cliente</span> }</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Flyway</th>
+<th>Liquibase</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Formato</td>
+<td>SQL puro (e Java)</td>
+<td>XML, YAML, JSON, SQL</td>
+</tr>
+<tr>
+<td>Curva de aprendizado</td>
+<td><strong>Menor</strong></td>
+<td>Maior</td>
+</tr>
+<tr>
+<td>Rollback declarativo</td>
+<td>Limitado (pago)</td>
+<td><strong>Sim</strong></td>
+</tr>
+<tr>
+<td>Independência de banco</td>
+<td>Menor (SQL específico)</td>
+<td><strong>Maior</strong> (abstrai DDL)</td>
+</tr>
+<tr>
+<td>Adoção em projetos Spring</td>
+<td>Muito alta</td>
+<td>Alta</td>
+</tr>
+</tbody>
+</table></div>
+<p>Para a maioria dos projetos com um único banco, <strong>Flyway com SQL puro</strong> é mais simples e mais transparente.</p>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -229,7 +388,7 @@
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/12-jpql-e-criteria-api.html"><span>Anterior</span><strong>12. JPQL e Criteria API</strong></a><a class="next" href="../fase-5/14-redis-para-cache.html"><span>Próxima</span><strong>14. Redis para cache</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#como-funciona-o-mesmo-principio-nas-duas-ferramentas">Como funciona (o mesmo princípio nas duas ferramentas)</a></li><li class="l2"><a href="#flyway-o-mais-simples">Flyway (o mais simples)</a></li><li class="l2"><a href="#liquibase-mais-declarativo">Liquibase (mais declarativo)</a></li><li class="l2"><a href="#flyway-ou-liquibase">Flyway ou Liquibase?</a></li><li class="l2"><a href="#regras-de-ouro-das-migrations">Regras de ouro das migrations</a></li><li class="l2"><a href="#mudancas-destrutivas-e-deploy-sem-parada-expand-and-contract">Mudanças destrutivas e deploy sem parada: expand and contract</a></li><li class="l2"><a href="#migrations-e-o-ciclo-de-desenvolvimento">Migrations e o ciclo de desenvolvimento</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#como-funciona-o-mesmo-principio-nas-duas-ferramentas">Como funciona (o mesmo princípio nas duas ferramentas)</a></li><li class="l2"><a href="#flyway-o-mais-simples">Flyway (o mais simples)</a></li><li class="l2"><a href="#liquibase-mais-declarativo">Liquibase (mais declarativo)</a></li><li class="l2"><a href="#flyway-ou-liquibase">Flyway ou Liquibase?</a></li><li class="l2"><a href="#regras-de-ouro-das-migrations">Regras de ouro das migrations</a></li><li class="l2"><a href="#mudancas-destrutivas-e-deploy-sem-parada-expand-and-contract">Mudanças destrutivas e deploy sem parada: expand and contract</a></li><li class="l2"><a href="#migrations-e-o-ciclo-de-desenvolvimento">Migrations e o ciclo de desenvolvimento</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#estrutura-e-configuracao-do-flyway">Estrutura e configuração do Flyway</a></li><li class="l3"><a href="#regra-de-ouro-migration-aplicada-nunca-e-editada">Regra de ouro: migration aplicada nunca é editada</a></li><li class="l3"><a href="#migration-de-esquema-e-de-dados">Migration de esquema e de dados</a></li><li class="l3"><a href="#mudancas-sem-derrubar-a-aplicacao-expand-contract">Mudanças sem derrubar a aplicação (expand/contract)</a></li><li class="l3"><a href="#migrations-grandes-sem-travar-a-tabela">Migrations grandes, sem travar a tabela</a></li><li class="l3"><a href="#comandos-e-inspecao">Comandos e inspeção</a></li><li class="l3"><a href="#flyway-em-testes-com-testcontainers">Flyway em testes com Testcontainers</a></li><li class="l3"><a href="#liquibase-a-alternativa">Liquibase: a alternativa</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

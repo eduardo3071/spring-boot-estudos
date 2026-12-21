@@ -210,6 +210,163 @@ Planning Time: 0.1 ms   Execution Time: 0.05 ms</code></pre></div>
 <li>Em aplicações, <strong>reduza o número de idas ao banco</strong> (problema N+1, tópico 10): 1 consulta grande costuma vencer 1000 pequenas.</li>
 <li>Considere cache (tópicos 14 e 15) para dados lidos muito e alterados pouco.</li>
 </ol>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="criando-os-indices-que-faltam">Criando os índices que faltam<a class="anchor" href="#criando-os-indices-que-faltam" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- FK quase sempre merece índice: o banco NÃO cria sozinho (o PostgreSQL só indexa a PK)</span>
+<span class="hljs-keyword">create</span> index idx_pedido_cliente <span class="hljs-keyword">on</span> pedido (cliente_id);
+
+<span class="hljs-comment">-- filtro + ordenação na mesma consulta</span>
+<span class="hljs-keyword">create</span> index idx_pedido_status_data <span class="hljs-keyword">on</span> pedido (status, criado_em <span class="hljs-keyword">desc</span>);
+
+<span class="hljs-comment">-- unicidade de negócio (e índice de brinde)</span>
+<span class="hljs-keyword">create</span> <span class="hljs-keyword">unique</span> index uk_produto_sku <span class="hljs-keyword">on</span> produto (sku);
+
+<span class="hljs-comment">-- índice parcial: menor e mais rápido, só para o subconjunto consultado</span>
+<span class="hljs-keyword">create</span> index idx_pedido_abertos <span class="hljs-keyword">on</span> pedido (criado_em) <span class="hljs-keyword">where</span> status <span class="hljs-keyword">in</span> (<span class="hljs-string">&#x27;PENDENTE&#x27;</span>,<span class="hljs-string">&#x27;PAGO&#x27;</span>);
+
+<span class="hljs-comment">-- índice por expressão: necessário quando a consulta aplica função na coluna</span>
+<span class="hljs-keyword">create</span> index idx_cliente_email_lower <span class="hljs-keyword">on</span> cliente (<span class="hljs-built_in">lower</span>(email));
+
+<span class="hljs-comment">-- coberto (index only scan): inclui colunas lidas, sem ir à tabela</span>
+<span class="hljs-keyword">create</span> index idx_pedido_cobertura <span class="hljs-keyword">on</span> pedido (cliente_id) include (status, total);
+
+<span class="hljs-comment">-- em produção, sem travar escrita</span>
+<span class="hljs-keyword">create</span> index concurrently idx_pedido_criado_em <span class="hljs-keyword">on</span> pedido (criado_em);</code></pre></div>
+<h3 id="a-regra-da-ordem-em-indice-composto">A regra da ordem em índice composto<a class="anchor" href="#a-regra-da-ordem-em-indice-composto" aria-label="Link para esta seção">#</a></h3>
+<p>Um índice <code>(a, b, c)</code> serve para filtros em <code>a</code>, <code>(a, b)</code> e <code>(a, b, c)</code> — mas <strong>não</strong> para um filtro só em <code>b</code> ou <code>c</code>. Pense em lista telefônica: ordenada por sobrenome e depois nome, ela não ajuda a achar &quot;todos os João&quot;.</p>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create</span> index idx_abc <span class="hljs-keyword">on</span> pedido (status, cliente_id, criado_em);
+
+<span class="hljs-keyword">select</span> … <span class="hljs-keyword">where</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span>;                                   <span class="hljs-comment">-- usa</span>
+<span class="hljs-keyword">select</span> … <span class="hljs-keyword">where</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span> <span class="hljs-keyword">and</span> cliente_id <span class="hljs-operator">=</span> <span class="hljs-number">7</span>;                <span class="hljs-comment">-- usa</span>
+<span class="hljs-keyword">select</span> … <span class="hljs-keyword">where</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span> <span class="hljs-keyword">and</span> cliente_id <span class="hljs-operator">=</span> <span class="hljs-number">7</span> <span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> criado_em;  <span class="hljs-comment">-- usa (inclusive na ordenação)</span>
+<span class="hljs-keyword">select</span> … <span class="hljs-keyword">where</span> cliente_id <span class="hljs-operator">=</span> <span class="hljs-number">7</span>;                                    <span class="hljs-comment">-- NÃO usa bem</span></code></pre></div>
+<h3 id="o-que-impede-o-indice-de-ser-usado">O que impede o índice de ser usado<a class="anchor" href="#o-que-impede-o-indice-de-ser-usado" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- função sobre a coluna</span>
+<span class="hljs-keyword">where</span> <span class="hljs-built_in">lower</span>(email) <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;ana@x.com&#x27;</span>           <span class="hljs-comment">-- só com índice por expressão</span>
+<span class="hljs-keyword">where</span> <span class="hljs-type">date</span>(criado_em) <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;2026-12-01&#x27;</span>       <span class="hljs-comment">-- reescreva:</span>
+<span class="hljs-keyword">where</span> criado_em <span class="hljs-operator">&gt;=</span> <span class="hljs-string">&#x27;2026-12-01&#x27;</span> <span class="hljs-keyword">and</span> criado_em <span class="hljs-operator">&lt;</span> <span class="hljs-string">&#x27;2026-12-02&#x27;</span>
+
+<span class="hljs-comment">-- LIKE com curinga à esquerda</span>
+<span class="hljs-keyword">where</span> nome <span class="hljs-keyword">like</span> <span class="hljs-string">&#x27;%silva&#x27;</span>                   <span class="hljs-comment">-- não usa B-tree; considere trigramas (pg_trgm)</span>
+<span class="hljs-keyword">where</span> nome <span class="hljs-keyword">like</span> <span class="hljs-string">&#x27;silva%&#x27;</span>                   <span class="hljs-comment">-- usa</span>
+
+<span class="hljs-comment">-- tipos diferentes (cast implícito)</span>
+<span class="hljs-keyword">where</span> cpf <span class="hljs-operator">=</span> <span class="hljs-number">12345678901</span>                    <span class="hljs-comment">-- cpf é varchar → vira cast e ignora o índice</span>
+<span class="hljs-keyword">where</span> cpf <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;12345678901&#x27;</span>
+
+<span class="hljs-comment">-- negação e OR amplo</span>
+<span class="hljs-keyword">where</span> status <span class="hljs-operator">&lt;&gt;</span> <span class="hljs-string">&#x27;PAGO&#x27;</span>
+<span class="hljs-keyword">where</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span> <span class="hljs-keyword">or</span> total <span class="hljs-operator">&gt;</span> <span class="hljs-number">1000</span>      <span class="hljs-comment">-- às vezes compensa UNION ALL de duas consultas</span></code></pre></div>
+<h3 id="explain-analyze-o-que-olhar"><code>EXPLAIN ANALYZE</code>: o que olhar<a class="anchor" href="#explain-analyze-o-que-olhar" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql">explain (analyze, buffers, verbose)
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> pedido <span class="hljs-keyword">where</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAGO&#x27;</span> <span class="hljs-keyword">and</span> criado_em <span class="hljs-operator">&gt;</span> now() <span class="hljs-operator">-</span> <span class="hljs-type">interval</span> <span class="hljs-string">&#x27;30 days&#x27;</span>;</code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Bitmap Heap Scan on pedido  (cost=12.4..98.7 rows=420 width=64) (actual time=0.21..0.88 rows=438 loops=1)
+  Recheck Cond: ((status)::text = 'PAGO'::text)
+  Filter: (criado_em &gt; (now() - '30 days'::interval))
+  Buffers: shared hit=63
+  -&gt;  Bitmap Index Scan on idx_pedido_status_data  (actual time=0.09..0.09 rows=438 loops=1)
+Planning Time: 0.３ ms
+Execution Time: 1.１ ms</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Sinal no plano</th>
+<th>O que costuma significar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Seq Scan</code> em tabela grande</td>
+<td>Falta índice (ou o filtro pega quase tudo)</td>
+</tr>
+<tr>
+<td><code>rows</code> estimado ≫ ou ≪ <code>rows</code> real</td>
+<td>Estatísticas desatualizadas: rode <code>ANALYZE</code></td>
+</tr>
+<tr>
+<td><code>Nested Loop</code> com <code>loops=</code> alto</td>
+<td>Consulta N+1 do lado do banco</td>
+</tr>
+<tr>
+<td><code>Sort</code> com <code>external merge Disk</code></td>
+<td><code>work_mem</code> pequeno para essa ordenação</td>
+</tr>
+<tr>
+<td><code>Index Only Scan</code></td>
+<td>Ótimo: nem foi à tabela</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql">analyze pedido;                                   <span class="hljs-comment">-- atualiza estatísticas</span>
+vacuum (analyze, verbose) pedido;                 <span class="hljs-comment">-- limpa linhas mortas e atualiza</span></code></pre></div>
+<h3 id="achando-as-consultas-lentas">Achando as consultas lentas<a class="anchor" href="#achando-as-consultas-lentas" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create</span> extension if <span class="hljs-keyword">not</span> <span class="hljs-keyword">exists</span> pg_stat_statements;
+
+<span class="hljs-keyword">select</span>  round(mean_exec_time::<span class="hljs-type">numeric</span>, <span class="hljs-number">2</span>) <span class="hljs-keyword">as</span> media_ms,
+        calls,
+        round(total_exec_time::<span class="hljs-type">numeric</span>)   <span class="hljs-keyword">as</span> total_ms,
+        <span class="hljs-keyword">left</span>(query, <span class="hljs-number">90</span>)                   <span class="hljs-keyword">as</span> consulta
+<span class="hljs-keyword">from</span>    pg_stat_statements
+<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> total_exec_time <span class="hljs-keyword">desc</span>
+limit <span class="hljs-number">10</span>;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- índices que ninguém usa (ocupam espaço e deixam a escrita mais lenta)</span>
+<span class="hljs-keyword">select</span> relname <span class="hljs-keyword">as</span> tabela, indexrelname <span class="hljs-keyword">as</span> indice, idx_scan <span class="hljs-keyword">as</span> usos,
+       pg_size_pretty(pg_relation_size(indexrelid)) <span class="hljs-keyword">as</span> tamanho
+<span class="hljs-keyword">from</span>   pg_stat_user_indexes
+<span class="hljs-keyword">where</span>  idx_scan <span class="hljs-operator">=</span> <span class="hljs-number">0</span>
+<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> pg_relation_size(indexrelid) <span class="hljs-keyword">desc</span>;</code></pre></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- tabelas com mais leitura sequencial do que indexada</span>
+<span class="hljs-keyword">select</span> relname, seq_scan, idx_scan, n_live_tup
+<span class="hljs-keyword">from</span>   pg_stat_user_tables
+<span class="hljs-keyword">where</span>  seq_scan <span class="hljs-operator">&gt;</span> idx_scan <span class="hljs-keyword">and</span> n_live_tup <span class="hljs-operator">&gt;</span> <span class="hljs-number">10000</span>
+<span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> seq_scan <span class="hljs-keyword">desc</span>;</code></pre></div>
+<h3 id="paginacao-que-nao-degrada">Paginação que não degrada<a class="anchor" href="#paginacao-que-nao-degrada" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-comment">-- OFFSET grande é lento: o banco lê e descarta tudo que vem antes</span>
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> pedido <span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> id limit <span class="hljs-number">20</span> <span class="hljs-keyword">offset</span> <span class="hljs-number">100000</span>;     <span class="hljs-comment">-- lê 100.020 linhas</span>
+
+<span class="hljs-comment">-- keyset pagination (cursor): sempre rápido</span>
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> pedido <span class="hljs-keyword">where</span> id <span class="hljs-operator">&gt;</span> :ultimoIdVisto <span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> id limit <span class="hljs-number">20</span>;</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// no Spring Data (Fase 5, tópico 11)</span>
+<span class="hljs-keyword">interface</span> <span class="hljs-title class_">PedidoRepository</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">JpaRepository</span>&lt;Pedido, Long&gt; {
+    <span class="hljs-type">List</span>&lt;Pedido&gt; <span class="hljs-title function_">findTop20ByIdGreaterThanOrderByIdAsc</span><span class="hljs-params">(Long ultimoId)</span>;
+}</code></pre></div>
+<h3 id="tipos-de-indice-do-postgresql">Tipos de índice do PostgreSQL<a class="anchor" href="#tipos-de-indice-do-postgresql" aria-label="Link para esta seção">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tipo</th>
+<th>Para</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>B-tree</strong> (padrão)</td>
+<td>Igualdade, faixa, ordenação</td>
+</tr>
+<tr>
+<td><strong>GIN</strong></td>
+<td><code>jsonb</code>, arrays, busca textual</td>
+</tr>
+<tr>
+<td><strong>GiST</strong></td>
+<td>Geometria, intervalos</td>
+</tr>
+<tr>
+<td><strong>BRIN</strong></td>
+<td>Tabelas enormes com dados em ordem natural (data de inserção)</td>
+</tr>
+<tr>
+<td><strong>Hash</strong></td>
+<td>Só igualdade (raro usar)</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="sql"><div class="code-head"><span class="code-lang">sql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create</span> extension if <span class="hljs-keyword">not</span> <span class="hljs-keyword">exists</span> pg_trgm;
+<span class="hljs-keyword">create</span> index idx_produto_nome_trgm <span class="hljs-keyword">on</span> produto <span class="hljs-keyword">using</span> gin (nome gin_trgm_ops);
+<span class="hljs-keyword">select</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> produto <span class="hljs-keyword">where</span> nome ilike <span class="hljs-string">&#x27;%cane%&#x27;</span>;       <span class="hljs-comment">-- agora usa índice</span></code></pre></div>
+<h3 id="o-custo-de-indexar-demais">O custo de indexar demais<a class="anchor" href="#o-custo-de-indexar-demais" aria-label="Link para esta seção">#</a></h3>
+<p>Cada índice é atualizado em todo <code>INSERT</code>, <code>UPDATE</code> e <code>DELETE</code>. Uma tabela com 12 índices pode ter a escrita várias vezes mais lenta. Indexe <strong>o que as consultas reais pedem</strong> — e remova o que <code>pg_stat_user_indexes</code> mostra sem uso.</p>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -237,7 +394,7 @@ Planning Time: 0.1 ms   Execution Time: 0.05 ms</code></pre></div>
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/04-joins-e-subqueries.html"><span>Anterior</span><strong>4. Joins e Subqueries</strong></a><a class="next" href="../fase-5/06-transactions-e-acid.html"><span>Próxima</span><strong>6. Transactions e ACID</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-que-e-um-indice">O que é um índice</a></li><li class="l2"><a href="#lendo-o-plano-de-execucao-explain">Lendo o plano de execução: EXPLAIN</a></li><li class="l2"><a href="#tipos-de-indice">Tipos de índice</a></li><li class="l2"><a href="#indices-compostos-e-a-regra-do-prefixo-esquerdo">Índices compostos e a regra do prefixo esquerdo</a></li><li class="l2"><a href="#outras-tecnicas">Outras técnicas</a></li><li class="l2"><a href="#quando-o-indice-nao-e-usado">Quando o índice NÃO é usado</a></li><li class="l2"><a href="#o-custo-dos-indices">O custo dos índices</a></li><li class="l2"><a href="#otimizacao-de-consultas-checklist-de-diagnostico">Otimização de consultas: checklist de diagnóstico</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-que-e-um-indice">O que é um índice</a></li><li class="l2"><a href="#lendo-o-plano-de-execucao-explain">Lendo o plano de execução: EXPLAIN</a></li><li class="l2"><a href="#tipos-de-indice">Tipos de índice</a></li><li class="l2"><a href="#indices-compostos-e-a-regra-do-prefixo-esquerdo">Índices compostos e a regra do prefixo esquerdo</a></li><li class="l2"><a href="#outras-tecnicas">Outras técnicas</a></li><li class="l2"><a href="#quando-o-indice-nao-e-usado">Quando o índice NÃO é usado</a></li><li class="l2"><a href="#o-custo-dos-indices">O custo dos índices</a></li><li class="l2"><a href="#otimizacao-de-consultas-checklist-de-diagnostico">Otimização de consultas: checklist de diagnóstico</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#criando-os-indices-que-faltam">Criando os índices que faltam</a></li><li class="l3"><a href="#a-regra-da-ordem-em-indice-composto">A regra da ordem em índice composto</a></li><li class="l3"><a href="#o-que-impede-o-indice-de-ser-usado">O que impede o índice de ser usado</a></li><li class="l3"><a href="#explain-analyze-o-que-olhar">EXPLAIN ANALYZE: o que olhar</a></li><li class="l3"><a href="#achando-as-consultas-lentas">Achando as consultas lentas</a></li><li class="l3"><a href="#paginacao-que-nao-degrada">Paginação que não degrada</a></li><li class="l3"><a href="#tipos-de-indice-do-postgresql">Tipos de índice do PostgreSQL</a></li><li class="l3"><a href="#o-custo-de-indexar-demais">O custo de indexar demais</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

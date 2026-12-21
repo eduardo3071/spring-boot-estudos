@@ -336,6 +336,183 @@ openssl rsa <span class="hljs-attr">-pubout</span> <span class="hljs-attr">-in</
 </tr>
 </tbody>
 </table></div>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="decodificando-um-jwt-na-mao-prova-de-que-nao-e-segredo">Decodificando um JWT na mão (prova de que não é segredo)<a class="anchor" href="#decodificando-um-jwt-na-mao-prova-de-que-nao-e-segredo" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">TOKEN=<span class="hljs-string">&quot;eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMiIsInJvbGVzIjpbIkFETUlOIl19.abc&quot;</span>
+
+<span class="hljs-built_in">echo</span> <span class="hljs-variable">$TOKEN</span> | <span class="hljs-built_in">cut</span> <span class="hljs-attr">-d</span>. <span class="hljs-attr">-f1</span> | <span class="hljs-built_in">base64</span> <span class="hljs-attr">-d</span> 2&gt;/dev/null; <span class="hljs-built_in">echo</span>    <span class="hljs-comment"># {&quot;alg&quot;:&quot;HS256&quot;}</span>
+<span class="hljs-built_in">echo</span> <span class="hljs-variable">$TOKEN</span> | <span class="hljs-built_in">cut</span> <span class="hljs-attr">-d</span>. <span class="hljs-attr">-f2</span> | <span class="hljs-built_in">base64</span> <span class="hljs-attr">-d</span> 2&gt;/dev/null; <span class="hljs-built_in">echo</span>    <span class="hljs-comment"># {&quot;sub&quot;:&quot;12&quot;,&quot;roles&quot;:[&quot;ADMIN&quot;]}</span></code></pre></div>
+<p>Qualquer pessoa com o token lê o payload. A assinatura impede <strong>alterar</strong>, não <strong>ler</strong>.</p>
+<h3 id="servico-de-tokens-completo-access-refresh-com-rotacao">Serviço de tokens completo (access + refresh com rotação)<a class="anchor" href="#servico-de-tokens-completo-access-refresh-com-rotacao" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">TokenService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> JwtEncoder encoder;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> RefreshTokenRepository refreshRepo;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> JwtProperties props;
+
+    <span class="hljs-type">TokenRespostaDto</span> <span class="hljs-title function_">emitirPar</span><span class="hljs-params">(UsuarioAutenticado usuario, UUID familia)</span> {
+        <span class="hljs-type">Instant</span> <span class="hljs-variable">agora</span> <span class="hljs-operator">=</span> Instant.now();
+
+        <span class="hljs-type">JwtClaimsSet</span> <span class="hljs-variable">claims</span> <span class="hljs-operator">=</span> JwtClaimsSet.builder()
+            .issuer(props.issuer())
+            .audience(List.of(props.audience()))
+            .subject(usuario.getId().toString())
+            .issuedAt(agora)
+            .expiresAt(agora.plus(props.accessTtl()))
+            .id(UUID.randomUUID().toString())
+            .claim(<span class="hljs-string">&quot;email&quot;</span>, usuario.getUsername())
+            .claim(<span class="hljs-string">&quot;roles&quot;</span>, usuario.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(a -&gt; a.startsWith(<span class="hljs-string">&quot;ROLE_&quot;</span>)).map(a -&gt; a.substring(<span class="hljs-number">5</span>)).toList())
+            .claim(<span class="hljs-string">&quot;tv&quot;</span>, usuario.getTokenVersion())            <span class="hljs-comment">// versão: invalida tudo ao trocar a senha</span>
+            .build();
+
+        <span class="hljs-type">String</span> <span class="hljs-variable">access</span> <span class="hljs-operator">=</span> encoder.encode(JwtEncoderParameters.from(
+            JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+
+        <span class="hljs-type">String</span> <span class="hljs-variable">refresh</span> <span class="hljs-operator">=</span> gerarOpaco();
+        refreshRepo.save(<span class="hljs-keyword">new</span> <span class="hljs-title class_">RefreshToken</span>(
+            usuario.getId(), sha256(refresh),                  <span class="hljs-comment">// guarda só o HASH</span>
+            familia != <span class="hljs-literal">null</span> ? familia : UUID.randomUUID(),
+            agora.plus(props.refreshTtl())));
+
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">TokenRespostaDto</span>(access, refresh, <span class="hljs-string">&quot;Bearer&quot;</span>, props.accessTtl().toSeconds());
+    }
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">String</span> <span class="hljs-title function_">gerarOpaco</span><span class="hljs-params">()</span> {
+        <span class="hljs-type">byte</span>[] <span class="hljs-variable">b</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">byte</span>[<span class="hljs-number">32</span>];
+        <span class="hljs-keyword">new</span> <span class="hljs-title class_">SecureRandom</span>().nextBytes(b);
+        <span class="hljs-keyword">return</span> Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">String</span> <span class="hljs-title function_">sha256</span><span class="hljs-params">(String valor)</span> {
+        <span class="hljs-keyword">try</span> {
+            <span class="hljs-keyword">return</span> HexFormat.of().formatHex(MessageDigest.getInstance(<span class="hljs-string">&quot;SHA-256&quot;</span>)
+                .digest(valor.getBytes(StandardCharsets.UTF_8)));
+        } <span class="hljs-keyword">catch</span> (NoSuchAlgorithmException e) { <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">IllegalStateException</span>(e); }
+    }
+}</code></pre></div>
+<h3 id="renovacao-com-deteccao-de-reuso">Renovação com detecção de reuso<a class="anchor" href="#renovacao-com-deteccao-de-reuso" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">RefreshService</span> {
+
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">TokenRespostaDto</span> <span class="hljs-title function_">renovar</span><span class="hljs-params">(String refreshBruto)</span> {
+        <span class="hljs-type">String</span> <span class="hljs-variable">hash</span> <span class="hljs-operator">=</span> sha256(refreshBruto);
+        <span class="hljs-type">RefreshToken</span> <span class="hljs-variable">token</span> <span class="hljs-operator">=</span> repo.findByTokenHash(hash)
+            .orElseThrow(() -&gt; <span class="hljs-keyword">new</span> <span class="hljs-title class_">BadCredentialsException</span>(<span class="hljs-string">&quot;Refresh token inválido&quot;</span>));
+
+        <span class="hljs-keyword">if</span> (token.isUsado()) {
+            <span class="hljs-comment">// alguém está reusando um token já rotacionado: provável roubo</span>
+            repo.revogarFamilia(token.getFamilia());
+            log.warn(<span class="hljs-string">&quot;reuso de refresh token detectado usuario={} familia={}&quot;</span>,
+                     token.getUsuarioId(), token.getFamilia());
+            <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">BadCredentialsException</span>(<span class="hljs-string">&quot;Sessão encerrada por segurança&quot;</span>);
+        }
+        <span class="hljs-keyword">if</span> (token.getExpiraEm().isBefore(Instant.now())) {
+            <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">BadCredentialsException</span>(<span class="hljs-string">&quot;Refresh token expirado&quot;</span>);
+        }
+
+        token.marcarUsado();                                  <span class="hljs-comment">// rotação</span>
+        <span class="hljs-type">UsuarioAutenticado</span> <span class="hljs-variable">u</span> <span class="hljs-operator">=</span> carregar(token.getUsuarioId());
+        <span class="hljs-keyword">return</span> tokenService.emitirPar(u, token.getFamilia()); <span class="hljs-comment">// mesma família</span>
+    }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@PostMapping(&quot;/api/auth/logout&quot;)</span>
+<span class="hljs-meta">@ResponseStatus(HttpStatus.NO_CONTENT)</span>
+<span class="hljs-type">void</span> <span class="hljs-title function_">logout</span><span class="hljs-params">(<span class="hljs-meta">@RequestBody</span> RefreshRequest req)</span> { refreshService.revogar(req.refreshToken()); }</code></pre></div>
+<h3 id="chaves-assimetricas-rs256-e-jwks">Chaves assimétricas (RS256) e JWKS<a class="anchor" href="#chaves-assimetricas-rs256-e-jwks" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">openssl genpkey <span class="hljs-attr">-algorithm</span> RSA <span class="hljs-attr">-out</span> private.pem <span class="hljs-attr">-pkeyopt</span> rsa_keygen_bits:2048
+openssl rsa <span class="hljs-attr">-pubout</span> <span class="hljs-attr">-in</span> private.pem <span class="hljs-attr">-out</span> public.pem</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">JwtRsaConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">JWKSource</span>&lt;SecurityContext&gt; <span class="hljs-title function_">jwkSource</span><span class="hljs-params">(RSAPublicKey pub, RSAPrivateKey priv)</span> {
+        <span class="hljs-type">RSAKey</span> <span class="hljs-variable">chave</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">RSAKey</span>.Builder(pub).privateKey(priv).keyID(<span class="hljs-string">&quot;principal-2026&quot;</span>).build();
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ImmutableJWKSet</span>&lt;&gt;(<span class="hljs-keyword">new</span> <span class="hljs-title class_">JWKSet</span>(chave));
+    }
+
+    <span class="hljs-meta">@Bean</span> <span class="hljs-type">JwtEncoder</span> <span class="hljs-title function_">jwtEncoder</span><span class="hljs-params">(JWKSource&lt;SecurityContext&gt; jwks)</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">NimbusJwtEncoder</span>(jwks); }
+
+    <span class="hljs-meta">@Bean</span> <span class="hljs-type">JwtDecoder</span> <span class="hljs-title function_">jwtDecoder</span><span class="hljs-params">(RSAPublicKey pub)</span> {
+        <span class="hljs-keyword">return</span> NimbusJwtDecoder.withPublicKey(pub).signatureAlgorithm(SignatureAlgorithm.RS256).build();
+    }
+}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-comment"># os outros serviços só precisam disso: nenhuma chave privada sai do emissor</span>
+<span class="hljs-attr">spring.security.oauth2.resourceserver.jwt.jwk-set-uri:</span> <span class="hljs-string">https://auth.loja.com/.well-known/jwks.json</span></code></pre></div>
+<h3 id="validadores-extras-emissor-audiencia-e-versao-do-token">Validadores extras: emissor, audiência e versão do token<a class="anchor" href="#validadores-extras-emissor-audiencia-e-versao-do-token" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">JwtDecoder</span> <span class="hljs-title function_">jwtDecoder</span><span class="hljs-params">(JwtProperties props, UsuarioRepository repo)</span> {
+    <span class="hljs-type">NimbusJwtDecoder</span> <span class="hljs-variable">decoder</span> <span class="hljs-operator">=</span> NimbusJwtDecoder.withSecretKey(chave(props)).build();
+
+    <span class="hljs-type">OAuth2TokenValidator</span>&lt;Jwt&gt; <span class="hljs-variable">padrao</span> <span class="hljs-operator">=</span> JwtValidators.createDefaultWithIssuer(props.issuer());
+
+    <span class="hljs-type">OAuth2TokenValidator</span>&lt;Jwt&gt; <span class="hljs-variable">audiencia</span> <span class="hljs-operator">=</span> jwt -&gt; jwt.getAudience().contains(props.audience())
+        ? OAuth2TokenValidatorResult.success()
+        : OAuth2TokenValidatorResult.failure(<span class="hljs-keyword">new</span> <span class="hljs-title class_">OAuth2Error</span>(<span class="hljs-string">&quot;invalid_token&quot;</span>, <span class="hljs-string">&quot;audiência inválida&quot;</span>, <span class="hljs-literal">null</span>));
+
+    <span class="hljs-type">OAuth2TokenValidator</span>&lt;Jwt&gt; <span class="hljs-variable">versao</span> <span class="hljs-operator">=</span> jwt -&gt; {
+        <span class="hljs-type">Integer</span> <span class="hljs-variable">tv</span> <span class="hljs-operator">=</span> jwt.getClaim(<span class="hljs-string">&quot;tv&quot;</span>);
+        <span class="hljs-type">Integer</span> <span class="hljs-variable">atual</span> <span class="hljs-operator">=</span> repo.tokenVersionDe(Long.valueOf(jwt.getSubject()));
+        <span class="hljs-keyword">return</span> Objects.equals(tv, atual)
+            ? OAuth2TokenValidatorResult.success()
+            : OAuth2TokenValidatorResult.failure(<span class="hljs-keyword">new</span> <span class="hljs-title class_">OAuth2Error</span>(<span class="hljs-string">&quot;invalid_token&quot;</span>, <span class="hljs-string">&quot;token revogado&quot;</span>, <span class="hljs-literal">null</span>));
+    };
+
+    decoder.setJwtValidator(<span class="hljs-keyword">new</span> <span class="hljs-title class_">DelegatingOAuth2TokenValidator</span>&lt;&gt;(padrao, audiencia, versao));
+    <span class="hljs-keyword">return</span> decoder;
+}</code></pre></div>
+<blockquote>
+<p>O validador de versão consulta o banco a cada requisição. Em volume alto, guarde o <code>tokenVersion</code> em cache (Fase 5, tópico 14) com TTL curto.</p>
+</blockquote>
+<h3 id="lista-de-bloqueio-por-jti-no-redis">Lista de bloqueio por <code>jti</code> no Redis<a class="anchor" href="#lista-de-bloqueio-por-jti-no-redis" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">RevogacaoService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> StringRedisTemplate redis;
+
+    <span class="hljs-type">void</span> <span class="hljs-title function_">revogar</span><span class="hljs-params">(Jwt jwt)</span> {
+        <span class="hljs-type">Duration</span> <span class="hljs-variable">restante</span> <span class="hljs-operator">=</span> Duration.between(Instant.now(), jwt.getExpiresAt());
+        <span class="hljs-keyword">if</span> (!restante.isNegative()) {
+            redis.opsForValue().set(<span class="hljs-string">&quot;jwt:bloqueado:&quot;</span> + jwt.getId(), <span class="hljs-string">&quot;1&quot;</span>, restante);   <span class="hljs-comment">// TTL = vida restante</span>
+        }
+    }
+
+    <span class="hljs-type">boolean</span> <span class="hljs-title function_">estaRevogado</span><span class="hljs-params">(String jti)</span> {
+        <span class="hljs-keyword">return</span> Boolean.TRUE.equals(redis.hasKey(<span class="hljs-string">&quot;jwt:bloqueado:&quot;</span> + jti));
+    }
+}</code></pre></div>
+<h3 id="testando-o-fluxo-completo-com-curl">Testando o fluxo completo com <code>curl</code><a class="anchor" href="#testando-o-fluxo-completo-com-curl" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-comment"># 1) login</span>
+curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST localhost:8080/api/auth/login \
+  <span class="hljs-attr">-H</span> <span class="hljs-string">&#x27;Content-Type: application/json&#x27;</span> \
+  <span class="hljs-attr">-d</span> <span class="hljs-string">&#x27;{&quot;email&quot;:&quot;ana@x.com&quot;,&quot;senha&quot;:&quot;senha-de-teste-123&quot;}&#x27;</span> | <span class="hljs-built_in">tee</span> /tmp/t.json
+
+ACCESS=$(jq <span class="hljs-attr">-r</span> .accessToken /tmp/t.json)
+REFRESH=$(jq <span class="hljs-attr">-r</span> .refreshToken /tmp/t.json)
+
+<span class="hljs-comment"># 2) usando o access token</span>
+curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: Bearer <span class="hljs-variable">$ACCESS</span>&quot;</span> localhost:8080/api/eu
+
+<span class="hljs-comment"># 3) renovando</span>
+curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST localhost:8080/api/auth/refresh \
+  <span class="hljs-attr">-H</span> <span class="hljs-string">&#x27;Content-Type: application/json&#x27;</span> <span class="hljs-attr">-d</span> <span class="hljs-string">&quot;{\&quot;refreshToken\&quot;:\&quot;<span class="hljs-variable">$REFRESH</span>\&quot;}&quot;</span>
+
+<span class="hljs-comment"># 4) reusando o refresh antigo → deve falhar e derrubar a família inteira</span>
+curl <span class="hljs-attr">-i</span> <span class="hljs-attr">-X</span> POST localhost:8080/api/auth/refresh \
+  <span class="hljs-attr">-H</span> <span class="hljs-string">&#x27;Content-Type: application/json&#x27;</span> <span class="hljs-attr">-d</span> <span class="hljs-string">&quot;{\&quot;refreshToken\&quot;:\&quot;<span class="hljs-variable">$REFRESH</span>\&quot;}&quot;</span></code></pre></div>
+<h3 id="armazenamento-no-cliente-cookie-httponly-para-o-refresh">Armazenamento no cliente: cookie <code>HttpOnly</code> para o refresh<a class="anchor" href="#armazenamento-no-cliente-cookie-httponly-para-o-refresh" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">ResponseCookie</span> <span class="hljs-variable">cookie</span> <span class="hljs-operator">=</span> ResponseCookie.from(<span class="hljs-string">&quot;refresh&quot;</span>, refreshToken)
+    .httpOnly(<span class="hljs-literal">true</span>).secure(<span class="hljs-literal">true</span>).sameSite(<span class="hljs-string">&quot;Strict&quot;</span>)
+    .path(<span class="hljs-string">&quot;/api/auth/refresh&quot;</span>)                 <span class="hljs-comment">// só vai nessa rota</span>
+    .maxAge(Duration.ofDays(<span class="hljs-number">7</span>)).build();
+
+<span class="hljs-keyword">return</span> ResponseEntity.ok()
+    .header(HttpHeaders.SET_COOKIE, cookie.toString())
+    .body(<span class="hljs-keyword">new</span> <span class="hljs-title class_">TokenResposta</span>(accessToken, <span class="hljs-string">&quot;Bearer&quot;</span>, <span class="hljs-number">900</span>));   <span class="hljs-comment">// access fica só em memória no front</span></code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -362,7 +539,7 @@ openssl rsa <span class="hljs-attr">-pubout</span> <span class="hljs-attr">-in</
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/03-password-hashing-e-bcrypt.html"><span>Anterior</span><strong>3. Password hashing e BCrypt</strong></a><a class="next" href="../fase-6/05-oauth-2-0.html"><span>Próxima</span><strong>5. OAuth 2.0</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-que-e">O que é</a></li><li class="l2"><a href="#o-que-o-jwt-nao-e">O que o JWT NÃO é</a></li><li class="l2"><a href="#assinatura-simetrica-ou-assimetrica">Assinatura: simétrica ou assimétrica</a></li><li class="l2"><a href="#access-token-e-refresh-token">Access token e refresh token</a></li><li class="l2"><a href="#gerando-e-validando-jwt-com-o-spring-nimbus">Gerando e validando JWT com o Spring (Nimbus)</a></li><li class="l2"><a href="#protegendo-a-api-como-resource-server">Protegendo a API como Resource Server</a></li><li class="l2"><a href="#validacoes-extras">Validações extras</a></li><li class="l2"><a href="#onde-guardar-o-token-no-cliente">Onde guardar o token no cliente</a></li><li class="l2"><a href="#revogacao-e-logout">Revogação e logout</a></li><li class="l2"><a href="#ataques-classicos-a-jwt">Ataques clássicos a JWT</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-que-e">O que é</a></li><li class="l2"><a href="#o-que-o-jwt-nao-e">O que o JWT NÃO é</a></li><li class="l2"><a href="#assinatura-simetrica-ou-assimetrica">Assinatura: simétrica ou assimétrica</a></li><li class="l2"><a href="#access-token-e-refresh-token">Access token e refresh token</a></li><li class="l2"><a href="#gerando-e-validando-jwt-com-o-spring-nimbus">Gerando e validando JWT com o Spring (Nimbus)</a></li><li class="l2"><a href="#protegendo-a-api-como-resource-server">Protegendo a API como Resource Server</a></li><li class="l2"><a href="#validacoes-extras">Validações extras</a></li><li class="l2"><a href="#onde-guardar-o-token-no-cliente">Onde guardar o token no cliente</a></li><li class="l2"><a href="#revogacao-e-logout">Revogação e logout</a></li><li class="l2"><a href="#ataques-classicos-a-jwt">Ataques clássicos a JWT</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#decodificando-um-jwt-na-mao-prova-de-que-nao-e-segredo">Decodificando um JWT na mão (prova de que não é segredo)</a></li><li class="l3"><a href="#servico-de-tokens-completo-access-refresh-com-rotacao">Serviço de tokens completo (access + refresh com rotação)</a></li><li class="l3"><a href="#renovacao-com-deteccao-de-reuso">Renovação com detecção de reuso</a></li><li class="l3"><a href="#chaves-assimetricas-rs256-e-jwks">Chaves assimétricas (RS256) e JWKS</a></li><li class="l3"><a href="#validadores-extras-emissor-audiencia-e-versao-do-token">Validadores extras: emissor, audiência e versão do token</a></li><li class="l3"><a href="#lista-de-bloqueio-por-jti-no-redis">Lista de bloqueio por jti no Redis</a></li><li class="l3"><a href="#testando-o-fluxo-completo-com-curl">Testando o fluxo completo com curl</a></li><li class="l3"><a href="#armazenamento-no-cliente-cookie-httponly-para-o-refresh">Armazenamento no cliente: cookie HttpOnly para o refresh</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

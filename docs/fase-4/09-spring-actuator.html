@@ -233,6 +233,155 @@ GET /actuator/health/readiness  → {&quot;status&quot;:&quot;UP&quot;}</code></
 </tbody>
 </table></div>
 <p>Expor <code>env</code> e <code>heapdump</code> publicamente é uma das falhas mais comuns e graves em aplicações Spring.</p>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="exposicao-minima-e-segura">Exposição mínima e segura<a class="anchor" href="#exposicao-minima-e-segura" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">management:</span>
+  <span class="hljs-attr">endpoints:</span>
+    <span class="hljs-attr">web:</span>
+      <span class="hljs-attr">exposure:</span>
+        <span class="hljs-attr">include:</span> <span class="hljs-string">health,info,metrics,prometheus</span>     <span class="hljs-comment"># NUNCA &quot;*&quot; em produção</span>
+      <span class="hljs-attr">base-path:</span> <span class="hljs-string">/actuator</span>
+  <span class="hljs-attr">endpoint:</span>
+    <span class="hljs-attr">health:</span>
+      <span class="hljs-attr">show-details:</span> <span class="hljs-string">when-authorized</span>                 <span class="hljs-comment"># detalhes só para quem tem permissão</span>
+      <span class="hljs-attr">probes.enabled:</span> <span class="hljs-literal">true</span>                          <span class="hljs-comment"># /health/liveness e /health/readiness</span>
+    <span class="hljs-attr">env.show-values:</span> <span class="hljs-string">never</span>                          <span class="hljs-comment"># não vaza valores de configuração</span>
+  <span class="hljs-attr">server:</span>
+    <span class="hljs-attr">port:</span> <span class="hljs-number">9090</span>                                      <span class="hljs-comment"># porta separada, não exposta na internet</span>
+  <span class="hljs-attr">info:</span>
+    <span class="hljs-attr">env.enabled:</span> <span class="hljs-literal">true</span>
+    <span class="hljs-attr">git.mode:</span> <span class="hljs-string">full</span>
+  <span class="hljs-attr">metrics:</span>
+    <span class="hljs-attr">tags:</span>
+      <span class="hljs-attr">application:</span> <span class="hljs-string">${spring.application.name}</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// protegendo o Actuator com Spring Security (Fase 6)</span>
+http.authorizeHttpRequests(a -&gt; a
+    .requestMatchers(EndpointRequest.to(HealthEndpoint.class, InfoEndpoint.class)).permitAll()
+    .requestMatchers(EndpointRequest.toAnyEndpoint()).hasRole(<span class="hljs-string">&quot;ADMIN&quot;</span>));</code></pre></div>
+<h3 id="liveness-readiness">Liveness × readiness<a class="anchor" href="#liveness-readiness" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">/actuator/health/liveness   → a aplicação está viva? (se falha, o orquestrador REINICIA o pod)
+/actuator/health/readiness  → pode receber tráfego? (se falha, apenas SAI do balanceador)</code></pre></div>
+<blockquote>
+<p>Um banco fora do ar <strong>não</strong> deve derrubar a <em>liveness</em>: reiniciar o pod não conserta o banco e só piora o problema. Dependências externas pertencem à <em>readiness</em>.</p>
+</blockquote>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">management:</span>
+  <span class="hljs-attr">endpoint.health.group:</span>
+    <span class="hljs-attr">readiness:</span>
+      <span class="hljs-attr">include:</span> <span class="hljs-string">db,</span> <span class="hljs-string">redis,</span> <span class="hljs-string">diskSpace</span>
+    <span class="hljs-attr">liveness:</span>
+      <span class="hljs-attr">include:</span> <span class="hljs-string">livenessState</span></code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-comment"># Kubernetes</span>
+<span class="hljs-attr">livenessProbe:</span>
+  <span class="hljs-attr">httpGet:</span> { <span class="hljs-attr">path:</span> <span class="hljs-string">/actuator/health/liveness</span>, <span class="hljs-attr">port:</span> <span class="hljs-number">9090</span> }
+  <span class="hljs-attr">initialDelaySeconds:</span> <span class="hljs-number">20</span>
+<span class="hljs-attr">readinessProbe:</span>
+  <span class="hljs-attr">httpGet:</span> { <span class="hljs-attr">path:</span> <span class="hljs-string">/actuator/health/readiness</span>, <span class="hljs-attr">port:</span> <span class="hljs-number">9090</span> }
+  <span class="hljs-attr">periodSeconds:</span> <span class="hljs-number">5</span></code></pre></div>
+<h3 id="healthindicator-proprio"><code>HealthIndicator</code> próprio<a class="anchor" href="#healthindicator-proprio" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component(&quot;gatewayPagamento&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">GatewayPagamentoHealth</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">HealthIndicator</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> RestClient client;
+    GatewayPagamentoHealth(RestClient pagamentoClient) { <span class="hljs-built_in">this</span>.client = pagamentoClient; }
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Health</span> <span class="hljs-title function_">health</span><span class="hljs-params">()</span> {
+        <span class="hljs-type">long</span> <span class="hljs-variable">inicio</span> <span class="hljs-operator">=</span> System.nanoTime();
+        <span class="hljs-keyword">try</span> {
+            client.get().uri(<span class="hljs-string">&quot;/ping&quot;</span>).retrieve().toBodilessEntity();
+            <span class="hljs-keyword">return</span> Health.up()
+                .withDetail(<span class="hljs-string">&quot;latenciaMs&quot;</span>, (System.nanoTime() - inicio) / <span class="hljs-number">1_000_000</span>)
+                .build();
+        } <span class="hljs-keyword">catch</span> (Exception ex) {
+            <span class="hljs-keyword">return</span> Health.down(ex).withDetail(<span class="hljs-string">&quot;mensagem&quot;</span>, <span class="hljs-string">&quot;gateway inacessível&quot;</span>).build();
+        }
+    }
+}</code></pre></div>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">json</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-json">GET /actuator/health
+<span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;status&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;DOWN&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;components&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;db&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;status&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;UP&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;details&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;database&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;PostgreSQL&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;validationQuery&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;isValid()&quot;</span> <span class="hljs-punctuation">}</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;gatewayPagamento&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;status&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;DOWN&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;details&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;mensagem&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;gateway inacessível&quot;</span> <span class="hljs-punctuation">}</span> <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<h3 id="metricas-com-micrometer-2">Métricas com Micrometer<a class="anchor" href="#metricas-com-micrometer-2" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoMetrics</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Counter criados;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Counter rejeitados;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Timer tempoProcessamento;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> DistributionSummary valorPedido;
+
+    PedidoMetrics(MeterRegistry registry) {
+        <span class="hljs-built_in">this</span>.criados = Counter.builder(<span class="hljs-string">&quot;pedidos.criados&quot;</span>)
+            .description(<span class="hljs-string">&quot;Pedidos criados com sucesso&quot;</span>).tag(<span class="hljs-string">&quot;canal&quot;</span>, <span class="hljs-string">&quot;api&quot;</span>).register(registry);
+        <span class="hljs-built_in">this</span>.rejeitados = Counter.builder(<span class="hljs-string">&quot;pedidos.rejeitados&quot;</span>).register(registry);
+        <span class="hljs-built_in">this</span>.tempoProcessamento = Timer.builder(<span class="hljs-string">&quot;pedidos.processamento&quot;</span>)
+            .publishPercentiles(<span class="hljs-number">0.5</span>, <span class="hljs-number">0.95</span>, <span class="hljs-number">0.99</span>).register(registry);
+        <span class="hljs-built_in">this</span>.valorPedido = DistributionSummary.builder(<span class="hljs-string">&quot;pedidos.valor&quot;</span>)
+            .baseUnit(<span class="hljs-string">&quot;BRL&quot;</span>).register(registry);
+        Gauge.builder(<span class="hljs-string">&quot;pedidos.fila&quot;</span>, <span class="hljs-built_in">this</span>, m -&gt; filaAtual()).register(registry);
+    }
+
+    &lt;T&gt; <span class="hljs-type">T</span> <span class="hljs-title function_">medir</span><span class="hljs-params">(Supplier&lt;T&gt; acao)</span> { <span class="hljs-keyword">return</span> tempoProcessamento.record(acao); }
+    <span class="hljs-type">void</span> <span class="hljs-title function_">registrar</span><span class="hljs-params">(BigDecimal valor)</span> { criados.increment(); valorPedido.record(valor.doubleValue()); }
+    <span class="hljs-keyword">private</span> <span class="hljs-type">double</span> <span class="hljs-title function_">filaAtual</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>; }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Timed(value = &quot;relatorio.geracao&quot;, percentiles = {0.95, 0.99})</span>   <span class="hljs-comment">// precisa do bean TimedAspect</span>
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">RelatorioService</span> { }
+
+<span class="hljs-meta">@Bean</span>
+<span class="hljs-type">TimedAspect</span> <span class="hljs-title function_">timedAspect</span><span class="hljs-params">(MeterRegistry registry)</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">TimedAspect</span>(registry); }</code></pre></div>
+<blockquote>
+<p><strong>Cardinalidade alta mata o monitoramento.</strong> Nunca use id de pedido, e-mail ou CPF como <em>tag</em>; cada valor distinto vira uma série temporal nova. Use <code>status</code>, <code>canal</code>, <code>tipo</code>.</p>
+</blockquote>
+<h3 id="expondo-para-o-prometheus">Expondo para o Prometheus<a class="anchor" href="#expondo-para-o-prometheus" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="xml"><div class="code-head"><span class="code-lang">xml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">dependency</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">groupId</span>&gt;</span>io.micrometer<span class="hljs-tag">&lt;/<span class="hljs-name">groupId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">artifactId</span>&gt;</span>micrometer-registry-prometheus<span class="hljs-tag">&lt;/<span class="hljs-name">artifactId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">scope</span>&gt;</span>runtime<span class="hljs-tag">&lt;/<span class="hljs-name">scope</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">dependency</span>&gt;</span></code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">GET /actuator/prometheus
+
+# HELP pedidos_criados_total Pedidos criados com sucesso
+# TYPE pedidos_criados_total counter
+pedidos_criados_total{application=&quot;loja&quot;,canal=&quot;api&quot;} 128.0
+http_server_requests_seconds_count{method=&quot;GET&quot;,status=&quot;200&quot;,uri=&quot;/api/produtos&quot;} 4210.0</code></pre></div>
+<div class="code" data-lang="promql"><div class="code-head"><span class="code-lang">promql</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-promql"># consultas úteis no Prometheus/Grafana
+rate(http_server_requests_seconds_count{status=~&quot;5..&quot;}[5m])                 # taxa de erro
+histogram_quantile(0.95, rate(http_server_requests_seconds_bucket[5m]))     # p95 de latência
+sum by (uri) (rate(http_server_requests_seconds_count[5m]))                 # tráfego por rota</code></pre></div>
+<h3 id="infocontributor-e-dados-de-build"><code>InfoContributor</code> e dados de build<a class="anchor" href="#infocontributor-e-dados-de-build" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AmbienteInfo</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">InfoContributor</span> {
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">contribute</span><span class="hljs-params">(Info.Builder builder)</span> {
+        builder.withDetail(<span class="hljs-string">&quot;regiao&quot;</span>, System.getenv().getOrDefault(<span class="hljs-string">&quot;REGIAO&quot;</span>, <span class="hljs-string">&quot;local&quot;</span>))
+               .withDetail(<span class="hljs-string">&quot;iniciadoEm&quot;</span>, Instant.now().toString());
+    }
+}</code></pre></div>
+<div class="code" data-lang="xml"><div class="code-head"><span class="code-lang">xml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">plugin</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">groupId</span>&gt;</span>org.springframework.boot<span class="hljs-tag">&lt;/<span class="hljs-name">groupId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">artifactId</span>&gt;</span>spring-boot-maven-plugin<span class="hljs-tag">&lt;/<span class="hljs-name">artifactId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">executions</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">execution</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">goals</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">goal</span>&gt;</span>build-info<span class="hljs-tag">&lt;/<span class="hljs-name">goal</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">goals</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">execution</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">executions</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">plugin</span>&gt;</span></code></pre></div>
+<h3 id="endpoint-personalizado">Endpoint personalizado<a class="anchor" href="#endpoint-personalizado" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@Endpoint(id = &quot;filas&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">FilasEndpoint</span> {
+
+    <span class="hljs-meta">@ReadOperation</span>
+    <span class="hljs-type">Map</span>&lt;String, Integer&gt; <span class="hljs-title function_">todas</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> Map.of(<span class="hljs-string">&quot;pedidos&quot;</span>, <span class="hljs-number">12</span>, <span class="hljs-string">&quot;notas&quot;</span>, <span class="hljs-number">0</span>); }
+
+    <span class="hljs-meta">@ReadOperation</span>
+    <span class="hljs-type">Integer</span> <span class="hljs-title function_">uma</span><span class="hljs-params">(<span class="hljs-meta">@Selector</span> String nome)</span> { <span class="hljs-keyword">return</span> todas().getOrDefault(nome, <span class="hljs-number">0</span>); }
+
+    <span class="hljs-meta">@WriteOperation</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">limpar</span><span class="hljs-params">(String nome)</span> { <span class="hljs-comment">/* POST /actuator/filas com {&quot;nome&quot;:&quot;pedidos&quot;} */</span> }
+}</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -258,7 +407,7 @@ GET /actuator/health/readiness  → {&quot;status&quot;:&quot;UP&quot;}</code></
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/08-spring-configuration.html"><span>Anterior</span><strong>8. Spring Configuration</strong></a><a class="next" href="../fase-4/10-spring-events.html"><span>Próxima</span><strong>10. Spring Events</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#habilitando">Habilitando</a></li><li class="l2"><a href="#endpoints-principais">Endpoints principais</a></li><li class="l2"><a href="#health-liveness-e-readiness">Health: liveness e readiness</a></li><li class="l2"><a href="#health-indicators-personalizados">Health indicators personalizados</a></li><li class="l2"><a href="#info-personalizada">Info personalizada</a></li><li class="l2"><a href="#metricas-com-micrometer">Métricas com Micrometer</a></li><li class="l2"><a href="#mudando-o-nivel-de-log-em-runtime">Mudando o nível de log em runtime</a></li><li class="l2"><a href="#seguranca-do-actuator">Segurança do Actuator</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#habilitando">Habilitando</a></li><li class="l2"><a href="#endpoints-principais">Endpoints principais</a></li><li class="l2"><a href="#health-liveness-e-readiness">Health: liveness e readiness</a></li><li class="l2"><a href="#health-indicators-personalizados">Health indicators personalizados</a></li><li class="l2"><a href="#info-personalizada">Info personalizada</a></li><li class="l2"><a href="#metricas-com-micrometer">Métricas com Micrometer</a></li><li class="l2"><a href="#mudando-o-nivel-de-log-em-runtime">Mudando o nível de log em runtime</a></li><li class="l2"><a href="#seguranca-do-actuator">Segurança do Actuator</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#exposicao-minima-e-segura">Exposição mínima e segura</a></li><li class="l3"><a href="#liveness-readiness">Liveness × readiness</a></li><li class="l3"><a href="#healthindicator-proprio">HealthIndicator próprio</a></li><li class="l3"><a href="#metricas-com-micrometer-2">Métricas com Micrometer</a></li><li class="l3"><a href="#expondo-para-o-prometheus">Expondo para o Prometheus</a></li><li class="l3"><a href="#infocontributor-e-dados-de-build">InfoContributor e dados de build</a></li><li class="l3"><a href="#endpoint-personalizado">Endpoint personalizado</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">

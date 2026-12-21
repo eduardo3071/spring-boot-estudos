@@ -209,6 +209,148 @@ Serviço A ──GET /api/recurso  Authorization: Bearer &lt;access_token&gt;─
 <li>Guarde <strong>client secrets</strong> em cofre, nunca no front-end.</li>
 <li>Tokens de acesso curtos; refresh com rotação.</li>
 </ul>
+<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
+<h3 id="keycloak-local-para-estudar">Keycloak local para estudar<a class="anchor" href="#keycloak-local-para-estudar" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">services:</span>
+  <span class="hljs-attr">keycloak:</span>
+    <span class="hljs-attr">image:</span> <span class="hljs-string">quay.io/keycloak/keycloak:latest</span>
+    <span class="hljs-attr">command:</span> [<span class="hljs-string">&quot;start-dev&quot;</span>, <span class="hljs-string">&quot;--http-port=8081&quot;</span>]
+    <span class="hljs-attr">environment:</span>
+      <span class="hljs-attr">KC_BOOTSTRAP_ADMIN_USERNAME:</span> <span class="hljs-string">admin</span>
+      <span class="hljs-attr">KC_BOOTSTRAP_ADMIN_PASSWORD:</span> <span class="hljs-string">admin</span>
+    <span class="hljs-attr">ports:</span> [<span class="hljs-string">&quot;8081:8081&quot;</span>]</code></pre></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-comment"># 1) criar realm &quot;loja&quot;, 2) criar client &quot;loja-api&quot; (bearer-only) e &quot;loja-web&quot; (public, PKCE)</span>
+<span class="hljs-comment"># 3) criar usuário e senha, 4) conferir os endpoints:</span>
+curl <span class="hljs-attr">-s</span> http://localhost:8081/realms/loja/.well-known/openid-configuration | jq <span class="hljs-string">&#x27;.authorization_endpoint, .token_endpoint, .jwks_uri&#x27;</span></code></pre></div>
+<h3 id="client-credentials-ponta-a-ponta">Client credentials, ponta a ponta<a class="anchor" href="#client-credentials-ponta-a-ponta" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST http://localhost:8081/realms/loja/protocol/openid-connect/token \
+  <span class="hljs-attr">-d</span> grant_type=client_credentials \
+  <span class="hljs-attr">-d</span> client_id=servico-relatorios \
+  <span class="hljs-attr">-d</span> client_secret=<span class="hljs-variable">$SEGREDO</span> | jq <span class="hljs-attr">-r</span> .access_token</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// no Spring, o lado cliente faz isso sozinho</span>
+<span class="hljs-meta">@Bean</span>
+<span class="hljs-type">OAuth2AuthorizedClientManager</span> <span class="hljs-title function_">clientManager</span><span class="hljs-params">(ClientRegistrationRepository registros,
+                                            OAuth2AuthorizedClientService servico)</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">provider</span> <span class="hljs-operator">=</span> OAuth2AuthorizedClientProviderBuilder.builder()
+        .clientCredentials()
+        .refreshToken()
+        .build();
+    <span class="hljs-type">var</span> <span class="hljs-variable">manager</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">AuthorizedClientServiceOAuth2AuthorizedClientManager</span>(registros, servico);
+    manager.setAuthorizedClientProvider(provider);
+    <span class="hljs-keyword">return</span> manager;
+}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">security:</span>
+    <span class="hljs-attr">oauth2:</span>
+      <span class="hljs-attr">client:</span>
+        <span class="hljs-attr">registration:</span>
+          <span class="hljs-attr">relatorios:</span>
+            <span class="hljs-attr">client-id:</span> <span class="hljs-string">servico-relatorios</span>
+            <span class="hljs-attr">client-secret:</span> <span class="hljs-string">${RELATORIOS_SECRET}</span>
+            <span class="hljs-attr">authorization-grant-type:</span> <span class="hljs-string">client_credentials</span>
+            <span class="hljs-attr">scope:</span> <span class="hljs-string">relatorios:ler</span>
+        <span class="hljs-attr">provider:</span>
+          <span class="hljs-attr">relatorios:</span>
+            <span class="hljs-attr">token-uri:</span> <span class="hljs-string">http://localhost:8081/realms/loja/protocol/openid-connect/token</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">RestClient</span> <span class="hljs-title function_">relatoriosClient</span><span class="hljs-params">(RestClient.Builder builder, OAuth2AuthorizedClientManager manager)</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">interceptor</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">OAuth2ClientHttpRequestInterceptor</span>(manager);   <span class="hljs-comment">// nome varia por versão</span>
+    <span class="hljs-keyword">return</span> builder.baseUrl(<span class="hljs-string">&quot;https://relatorios.interno&quot;</span>).requestInterceptor(interceptor).build();
+}</code></pre></div>
+<h3 id="pkce-na-mao-para-entender-o-que-a-biblioteca-faz">PKCE na mão (para entender o que a biblioteca faz)<a class="anchor" href="#pkce-na-mao-para-entender-o-que-a-biblioteca-faz" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// 1) no início do fluxo, o cliente gera:</span>
+<span class="hljs-type">byte</span>[] <span class="hljs-variable">bytes</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">byte</span>[<span class="hljs-number">32</span>];
+<span class="hljs-keyword">new</span> <span class="hljs-title class_">SecureRandom</span>().nextBytes(bytes);
+<span class="hljs-type">String</span> <span class="hljs-variable">codeVerifier</span> <span class="hljs-operator">=</span> Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+
+<span class="hljs-type">String</span> <span class="hljs-variable">codeChallenge</span> <span class="hljs-operator">=</span> Base64.getUrlEncoder().withoutPadding().encodeToString(
+    MessageDigest.getInstance(<span class="hljs-string">&quot;SHA-256&quot;</span>).digest(codeVerifier.getBytes(StandardCharsets.US_ASCII)));</code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text"># 2) redirecionamento ao servidor de autorização
+GET /authorize
+  ?response_type=code
+  &amp;client_id=loja-web
+  &amp;redirect_uri=https://app.loja.com/callback      ← cadastrada, exata, sem curinga
+  &amp;scope=openid%20profile%20email
+  &amp;state=aG9qZS1lLXVtLWRpYS1ib20                   ← aleatório, conferido na volta
+  &amp;code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+  &amp;code_challenge_method=S256</code></pre></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-comment"># 3) troca do código pelo token (o code_verifier prova que é o mesmo cliente)</span>
+curl <span class="hljs-attr">-X</span> POST https://auth.loja.com/token \
+  <span class="hljs-attr">-d</span> grant_type=authorization_code \
+  <span class="hljs-attr">-d</span> code=<span class="hljs-variable">$CODE</span> \
+  <span class="hljs-attr">-d</span> redirect_uri=https://app.loja.com/callback \
+  <span class="hljs-attr">-d</span> client_id=loja-web \
+  <span class="hljs-attr">-d</span> code_verifier=<span class="hljs-variable">$CODE_VERIFIER</span></code></pre></div>
+<h3 id="resource-server-com-scopes">Resource Server com scopes<a class="anchor" href="#resource-server-com-scopes" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">security:</span>
+    <span class="hljs-attr">oauth2:</span>
+      <span class="hljs-attr">resourceserver:</span>
+        <span class="hljs-attr">jwt:</span>
+          <span class="hljs-attr">issuer-uri:</span> <span class="hljs-string">http://localhost:8081/realms/loja</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">http.authorizeHttpRequests(a -&gt; a
+    .requestMatchers(HttpMethod.GET,    <span class="hljs-string">&quot;/api/pedidos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;SCOPE_pedidos:ler&quot;</span>)
+    .requestMatchers(HttpMethod.POST,   <span class="hljs-string">&quot;/api/pedidos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;SCOPE_pedidos:escrever&quot;</span>)
+    .requestMatchers(HttpMethod.DELETE, <span class="hljs-string">&quot;/api/pedidos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;SCOPE_pedidos:admin&quot;</span>)
+    .anyRequest().authenticated())
+  .oauth2ResourceServer(o -&gt; o.jwt(Customizer.withDefaults()));</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// convertendo as roles do Keycloak (realm_access.roles) em authorities</span>
+<span class="hljs-meta">@Bean</span>
+<span class="hljs-type">JwtAuthenticationConverter</span> <span class="hljs-title function_">keycloakConverter</span><span class="hljs-params">()</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">conversor</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">JwtAuthenticationConverter</span>();
+    conversor.setJwtGrantedAuthoritiesConverter(jwt -&gt; {
+        <span class="hljs-type">var</span> <span class="hljs-variable">escopos</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">JwtGrantedAuthoritiesConverter</span>().convert(jwt);           <span class="hljs-comment">// SCOPE_*</span>
+        <span class="hljs-type">Map</span>&lt;String, Object&gt; <span class="hljs-variable">realm</span> <span class="hljs-operator">=</span> jwt.getClaim(<span class="hljs-string">&quot;realm_access&quot;</span>);
+        <span class="hljs-type">List</span>&lt;String&gt; <span class="hljs-variable">roles</span> <span class="hljs-operator">=</span> realm == <span class="hljs-literal">null</span> ? List.of() : (List&lt;String&gt;) realm.getOrDefault(<span class="hljs-string">&quot;roles&quot;</span>, List.of());
+        <span class="hljs-type">var</span> <span class="hljs-variable">todas</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;GrantedAuthority&gt;(escopos);
+        roles.forEach(r -&gt; todas.add(<span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleGrantedAuthority</span>(<span class="hljs-string">&quot;ROLE_&quot;</span> + r.toUpperCase())));
+        <span class="hljs-keyword">return</span> todas;
+    });
+    <span class="hljs-keyword">return</span> conversor;
+}</code></pre></div>
+<h3 id="login-social-como-client">Login social como <em>client</em><a class="anchor" href="#login-social-como-client" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">security:</span>
+    <span class="hljs-attr">oauth2:</span>
+      <span class="hljs-attr">client:</span>
+        <span class="hljs-attr">registration:</span>
+          <span class="hljs-attr">github:</span>
+            <span class="hljs-attr">client-id:</span> <span class="hljs-string">${GITHUB_CLIENT_ID}</span>
+            <span class="hljs-attr">client-secret:</span> <span class="hljs-string">${GITHUB_CLIENT_SECRET}</span>
+            <span class="hljs-attr">scope:</span> <span class="hljs-string">read:user,</span> <span class="hljs-string">user:email</span>
+            <span class="hljs-attr">redirect-uri:</span> <span class="hljs-string">&quot;{baseUrl}/login/oauth2/code/{registrationId}&quot;</span></code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">web</span><span class="hljs-params">(HttpSecurity http)</span> <span class="hljs-keyword">throws</span> Exception {
+    http.authorizeHttpRequests(a -&gt; a.requestMatchers(<span class="hljs-string">&quot;/&quot;</span>, <span class="hljs-string">&quot;/erro&quot;</span>).permitAll().anyRequest().authenticated())
+        .oauth2Login(o -&gt; o
+            .loginPage(<span class="hljs-string">&quot;/login&quot;</span>)
+            .defaultSuccessUrl(<span class="hljs-string">&quot;/painel&quot;</span>, <span class="hljs-literal">true</span>)
+            .failureUrl(<span class="hljs-string">&quot;/login?erro&quot;</span>));
+    <span class="hljs-keyword">return</span> http.build();
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping(&quot;/api/eu&quot;)</span>
+<span class="hljs-type">Map</span>&lt;String, Object&gt; <span class="hljs-title function_">eu</span><span class="hljs-params">(<span class="hljs-meta">@AuthenticationPrincipal</span> OAuth2User user)</span> {
+    <span class="hljs-keyword">return</span> Map.of(<span class="hljs-string">&quot;login&quot;</span>, user.getAttribute(<span class="hljs-string">&quot;login&quot;</span>), <span class="hljs-string">&quot;nome&quot;</span>, user.getAttribute(<span class="hljs-string">&quot;name&quot;</span>));
+}</code></pre></div>
+<h3 id="chamando-outra-api-em-nome-do-usuario">Chamando outra API em nome do usuário<a class="anchor" href="#chamando-outra-api-em-nome-do-usuario" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping(&quot;/api/meus-repos&quot;)</span>
+<span class="hljs-type">List</span>&lt;Map&lt;String, Object&gt;&gt; <span class="hljs-title function_">repos</span><span class="hljs-params">(<span class="hljs-meta">@RegisteredOAuth2AuthorizedClient(&quot;github&quot;)</span> OAuth2AuthorizedClient cliente)</span> {
+    <span class="hljs-keyword">return</span> RestClient.create()
+        .get().uri(<span class="hljs-string">&quot;https://api.github.com/user/repos&quot;</span>)
+        .header(HttpHeaders.AUTHORIZATION, <span class="hljs-string">&quot;Bearer &quot;</span> + cliente.getAccessToken().getTokenValue())
+        .retrieve()
+        .body(<span class="hljs-keyword">new</span> <span class="hljs-title class_">ParameterizedTypeReference</span>&lt;&gt;() {});
+}</code></pre></div>
+<h3 id="checklist-de-revisao-de-um-fluxo-oauth-2-0">Checklist de revisão de um fluxo OAuth 2.0<a class="anchor" href="#checklist-de-revisao-de-um-fluxo-oauth-2-0" aria-label="Link para esta seção">#</a></h3>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">[ ] Fluxo é Authorization Code + PKCE (nunca Implicit nem Password)
+[ ] redirect_uri cadastrada, exata, https, sem curinga
+[ ] state gerado por requisição e conferido na volta
+[ ] client_secret só em cliente confidencial (servidor), nunca em SPA/mobile
+[ ] scopes mínimos e específicos por operação
+[ ] a API valida iss, aud, exp e o scope exigido
+[ ] access token curto; refresh com rotação
+[ ] token nunca aparece em URL, log ou mensagem de erro</code></pre></div>
+<hr>
 <section class="box pitfall">
 <h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
 <ul>
@@ -242,7 +384,7 @@ Serviço A ──GET /api/recurso  Authorization: Bearer &lt;access_token&gt;─
 <nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/04-jwt.html"><span>Anterior</span><strong>4. JWT</strong></a><a class="next" href="../fase-6/06-openid-connect-oidc.html"><span>Próxima</span><strong>6. OpenID Connect (OIDC)</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#os-papeis">Os papéis</a></li><li class="l2"><a href="#conceitos">Conceitos</a></li><li class="l2"><a href="#fluxos-grant-types">Fluxos (grant types)</a></li><li class="l2"><a href="#authorization-code-pkce-passo-a-passo">Authorization Code + PKCE, passo a passo</a></li><li class="l2"><a href="#client-credentials-servico-a-servico">Client Credentials (serviço a serviço)</a></li><li class="l2"><a href="#spring-sua-api-como-resource-server">Spring: sua API como Resource Server</a></li><li class="l2"><a href="#spring-sua-aplicacao-como-client-login-social">Spring: sua aplicação como Client (login social)</a></li><li class="l2"><a href="#emitindo-tokens-voce-mesmo">Emitindo tokens você mesmo?</a></li><li class="l2"><a href="#boas-praticas">Boas práticas</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#os-papeis">Os papéis</a></li><li class="l2"><a href="#conceitos">Conceitos</a></li><li class="l2"><a href="#fluxos-grant-types">Fluxos (grant types)</a></li><li class="l2"><a href="#authorization-code-pkce-passo-a-passo">Authorization Code + PKCE, passo a passo</a></li><li class="l2"><a href="#client-credentials-servico-a-servico">Client Credentials (serviço a serviço)</a></li><li class="l2"><a href="#spring-sua-api-como-resource-server">Spring: sua API como Resource Server</a></li><li class="l2"><a href="#spring-sua-aplicacao-como-client-login-social">Spring: sua aplicação como Client (login social)</a></li><li class="l2"><a href="#emitindo-tokens-voce-mesmo">Emitindo tokens você mesmo?</a></li><li class="l2"><a href="#boas-praticas">Boas práticas</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#keycloak-local-para-estudar">Keycloak local para estudar</a></li><li class="l3"><a href="#client-credentials-ponta-a-ponta">Client credentials, ponta a ponta</a></li><li class="l3"><a href="#pkce-na-mao-para-entender-o-que-a-biblioteca-faz">PKCE na mão (para entender o que a biblioteca faz)</a></li><li class="l3"><a href="#resource-server-com-scopes">Resource Server com scopes</a></li><li class="l3"><a href="#login-social-como-client">Login social como client</a></li><li class="l3"><a href="#chamando-outra-api-em-nome-do-usuario">Chamando outra API em nome do usuário</a></li><li class="l3"><a href="#checklist-de-revisao-de-um-fluxo-oauth-2-0">Checklist de revisão de um fluxo OAuth 2.0</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">
