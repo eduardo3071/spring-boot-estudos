@@ -3940,6 +3940,945 @@ Todas seguem a mesma mecânica: anotação → proxy → *advice*. Entender AOP 
 4. Imprima `bean.getClass()` de um serviço com aspecto e observe o sufixo `$$SpringCGLIB$$`.
 5. Crie dois aspectos no mesmo método e prove o efeito de `@Order` pela ordem dos logs.
 
+## Prática guiada: do primeiro controller ao aspecto
+
+Doze exercícios **resolvidos**, em ordem crescente de dificuldade. Cada um tem objetivo, código pronto para colar, como verificar o resultado e uma variação para ir além. Faça na ordem: cada nível assume o anterior.
+
+| Nível | O que você pratica | Exercícios | Tempo |
+| --- | --- | --- | --- |
+| 1 — Primeiros passos | Subir, expor uma rota, injetar um bean | 1.1 a 1.3 | ~1 h |
+| 2 — Fundamentos aplicados | CRUD, DTO, validação, configuração tipada | 2.1 a 2.3 | ~3 h |
+| 3 — Intermediário | Strategy com beans, cliente HTTP, filtros | 3.1 a 3.3 | ~4 h |
+| 4 — Avançado | Eventos e AOP | 4.1 a 4.2 | ~3 h |
+| 5 — Desafio | Observabilidade, sem solução pronta | 5.1 | ~3 h |
+
+**Projeto base.** Crie uma única vez e reaproveite em todos os exercícios:
+
+```bash
+curl -s https://start.spring.io/starter.zip \
+  -d dependencies=web,validation,actuator \
+  -d type=maven-project -d javaVersion=25 \
+  -d groupId=br.com.loja -d artifactId=pratica-fase4 -d name=pratica-fase4 \
+  -d packageName=br.com.loja.pratica -o pratica-fase4.zip
+unzip pratica-fase4.zip -d pratica-fase4 && cd pratica-fase4
+./mvnw spring-boot:run
+```
+
+---
+
+### Nível 1 — Primeiros passos
+
+#### 1.1 A primeira rota
+
+**Objetivo:** provar que você entende o caminho requisição → controller → JSON.
+**Usa:** tópicos 3 e 4.
+
+Crie `GET /api/saudacao?nome=Eduardo` que devolve um JSON com a saudação, o horário e o nome da aplicação.
+
+```java
+package br.com.loja.pratica.saudacao;
+
+import java.time.LocalTime;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.*;
+
+public record Saudacao(String mensagem, String aplicacao, String horario) {}
+
+@RestController
+@RequestMapping("/api/saudacao")
+class SaudacaoController {
+
+    private final String aplicacao;
+
+    SaudacaoController(@Value("${spring.application.name:pratica-fase4}") String aplicacao) {
+        this.aplicacao = aplicacao;
+    }
+
+    @GetMapping
+    Saudacao saudar(@RequestParam(defaultValue = "mundo") String nome) {
+        LocalTime agora = LocalTime.now();
+        String periodo = agora.getHour() < 12 ? "Bom dia"
+                       : agora.getHour() < 18 ? "Boa tarde" : "Boa noite";
+        return new Saudacao("%s, %s!".formatted(periodo, nome), aplicacao, agora.withNano(0).toString());
+    }
+}
+```
+
+**Verifique:**
+
+```bash
+curl -s "localhost:8080/api/saudacao?nome=Eduardo" | jq
+# { "mensagem": "Boa tarde, Eduardo!", "aplicacao": "pratica-fase4", "horario": "14:32:10" }
+
+curl -s "localhost:8080/api/saudacao" | jq .mensagem      # usa o padrão "mundo"
+```
+
+**Vá além:** devolva `400` quando `nome` tiver menos de 2 caracteres (você resolve isso de verdade no 2.2).
+
+---
+
+#### 1.2 Três beans conversando
+
+**Objetivo:** ver injeção por construtor e entender que o Spring monta o grafo sozinho.
+**Usa:** tópicos 1 e 2.
+
+```java
+package br.com.loja.pratica.estoque;
+
+import java.util.*;
+import org.springframework.stereotype.*;
+
+@Repository
+class EstoqueRepository {
+    private final Map<String, Integer> dados = new HashMap<>(Map.of("CANECA", 10, "CAMISETA", 3));
+    Optional<Integer> quantidade(String sku) { return Optional.ofNullable(dados.get(sku)); }
+    void baixar(String sku, int qtd) { dados.computeIfPresent(sku, (k, v) -> v - qtd); }
+}
+
+@Service
+class EstoqueService {
+
+    private final EstoqueRepository repo;
+
+    EstoqueService(EstoqueRepository repo) { this.repo = repo; }      // sem @Autowired: construtor único
+
+    boolean temDisponivel(String sku, int qtd) {
+        return repo.quantidade(sku).filter(q -> q >= qtd).isPresent();
+    }
+}
+
+@Component
+class VerificacaoInicial implements org.springframework.boot.CommandLineRunner {
+
+    private final EstoqueService service;
+
+    VerificacaoInicial(EstoqueService service) { this.service = service; }
+
+    @Override public void run(String... args) {
+        System.out.println("CANECA x5  -> " + service.temDisponivel("CANECA", 5));    // true
+        System.out.println("CAMISETA x5 -> " + service.temDisponivel("CAMISETA", 5)); // false
+        System.out.println("INEXISTENTE -> " + service.temDisponivel("XPTO", 1));     // false
+    }
+}
+```
+
+**Verifique:** as três linhas aparecem no log da subida, nessa ordem. Agora **remova** o construtor de `EstoqueService` e crie o bean com `new EstoqueRepository()` dentro da classe: funciona, mas você perdeu a possibilidade de trocar a implementação em teste. É esse o ponto da inversão de controle.
+
+---
+
+#### 1.3 O mesmo código, dois ambientes
+
+**Objetivo:** trocar o comportamento sem mexer no código que usa o bean.
+**Usa:** tópico 7.
+
+```java
+package br.com.loja.pratica.pagamento;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.*;
+
+interface PagamentoGateway { String cobrar(BigDecimal valor); }
+
+@Component @Profile("!prod")
+class GatewaySimulado implements PagamentoGateway {
+    public String cobrar(BigDecimal valor) { return "SIMULADO-" + UUID.randomUUID(); }
+}
+
+@Component @Profile("prod")
+class GatewayReal implements PagamentoGateway {
+    public String cobrar(BigDecimal valor) { throw new IllegalStateException("integração ainda não feita"); }
+}
+
+@RestController
+class PagamentoController {
+    private final PagamentoGateway gateway;
+    PagamentoController(PagamentoGateway gateway) { this.gateway = gateway; }
+
+    @PostMapping("/api/pagamentos")
+    String pagar(@RequestParam BigDecimal valor) { return gateway.cobrar(valor); }
+}
+```
+
+**Verifique:**
+
+```bash
+./mvnw spring-boot:run                                                  # perfil padrão
+curl -s -X POST "localhost:8080/api/pagamentos?valor=10"                # SIMULADO-...
+
+SPRING_PROFILES_ACTIVE=prod ./mvnw spring-boot:run
+curl -s -X POST "localhost:8080/api/pagamentos?valor=10"                # erro 500 (gateway real)
+```
+
+**Vá além:** adicione um terceiro perfil `homolog` que simule, mas com 2 segundos de atraso.
+
+---
+
+### Nível 2 — Fundamentos aplicados
+
+#### 2.1 CRUD completo, com os códigos HTTP certos
+
+**Objetivo:** um recurso REST inteiro, com DTOs de entrada e saída separados.
+**Usa:** tópicos 4 e 5.
+
+```java
+package br.com.loja.pratica.produto;
+
+import java.math.BigDecimal;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+public record ProdutoRequest(String nome, BigDecimal preco) {}
+public record ProdutoResposta(Long id, String nome, BigDecimal preco) {}
+
+class ProdutoNaoEncontrado extends RuntimeException {
+    ProdutoNaoEncontrado(Long id) { super("Produto %d não encontrado".formatted(id)); }
+}
+
+@Service
+class ProdutoService {
+
+    private final Map<Long, ProdutoResposta> banco = new ConcurrentHashMap<>();
+    private final AtomicLong sequencia = new AtomicLong();
+
+    List<ProdutoResposta> listar() {
+        return banco.values().stream().sorted(Comparator.comparing(ProdutoResposta::id)).toList();
+    }
+
+    ProdutoResposta porId(Long id) {
+        return Optional.ofNullable(banco.get(id)).orElseThrow(() -> new ProdutoNaoEncontrado(id));
+    }
+
+    ProdutoResposta criar(ProdutoRequest req) {
+        long id = sequencia.incrementAndGet();
+        ProdutoResposta novo = new ProdutoResposta(id, req.nome(), req.preco());
+        banco.put(id, novo);
+        return novo;
+    }
+
+    ProdutoResposta substituir(Long id, ProdutoRequest req) {
+        porId(id);                                        // 404 se não existir
+        ProdutoResposta atualizado = new ProdutoResposta(id, req.nome(), req.preco());
+        banco.put(id, atualizado);
+        return atualizado;
+    }
+
+    void excluir(Long id) { if (banco.remove(id) == null) throw new ProdutoNaoEncontrado(id); }
+}
+
+@RestController
+@RequestMapping("/api/produtos")
+class ProdutoController {
+
+    private final ProdutoService service;
+    ProdutoController(ProdutoService service) { this.service = service; }
+
+    @GetMapping
+    List<ProdutoResposta> listar() { return service.listar(); }
+
+    @GetMapping("/{id}")
+    ProdutoResposta porId(@PathVariable Long id) { return service.porId(id); }
+
+    @PostMapping
+    ResponseEntity<ProdutoResposta> criar(@RequestBody ProdutoRequest req) {
+        ProdutoResposta criado = service.criar(req);
+        return ResponseEntity
+            .created(ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
+                .buildAndExpand(criado.id()).toUri())
+            .body(criado);
+    }
+
+    @PutMapping("/{id}")
+    ProdutoResposta substituir(@PathVariable Long id, @RequestBody ProdutoRequest req) {
+        return service.substituir(id, req);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void excluir(@PathVariable Long id) { service.excluir(id); }
+}
+```
+
+**Verifique (observe os códigos, não só o corpo):**
+
+```bash
+curl -i -X POST localhost:8080/api/produtos -H 'Content-Type: application/json' \
+     -d '{"nome":"Caneca","preco":19.90}'
+# HTTP/1.1 201   Location: http://localhost:8080/api/produtos/1
+
+curl -s localhost:8080/api/produtos/1 | jq
+curl -i -X DELETE localhost:8080/api/produtos/1      # HTTP/1.1 204, sem corpo
+curl -i localhost:8080/api/produtos/1                # HTTP/1.1 500 (ainda!) → corrigido em 2.2
+```
+
+---
+
+#### 2.2 Validação e erros no padrão RFC 9457
+
+**Objetivo:** recusar entrada inválida com 400 e transformar o 500 do exercício anterior em 404.
+**Usa:** tópicos 4 e 6.
+
+```java
+package br.com.loja.pratica.produto;
+
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+
+public record ProdutoRequest(
+    @NotBlank(message = "o nome é obrigatório")
+    @Size(min = 2, max = 120, message = "use de 2 a 120 caracteres")
+    String nome,
+
+    @NotNull(message = "informe o preço")
+    @DecimalMin(value = "0.01", message = "o preço deve ser maior que zero")
+    @Digits(integer = 10, fraction = 2)
+    BigDecimal preco) {}
+```
+
+```java
+// no controller: acrescente @Valid em POST e PUT
+@PostMapping
+ResponseEntity<ProdutoResposta> criar(@Valid @RequestBody ProdutoRequest req) { /* … */ }
+```
+
+```java
+package br.com.loja.pratica.erro;
+
+import java.net.URI;
+import java.util.*;
+import java.util.stream.Collectors;
+import org.springframework.http.*;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.*;
+
+@RestControllerAdvice
+class ApiExceptionHandler {
+
+    @ExceptionHandler(ProdutoNaoEncontrado.class)
+    ProblemDetail naoEncontrado(ProdutoNaoEncontrado ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle("Recurso não encontrado");
+        pd.setType(URI.create("https://loja.exemplo/erros/nao-encontrado"));
+        return pd;
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ProblemDetail invalido(MethodArgumentNotValidException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dados inválidos");
+        pd.setTitle("Falha de validação");
+        pd.setProperty("campos", ex.getFieldErrors().stream().collect(Collectors.toMap(
+            FieldError::getField,
+            f -> Objects.requireNonNullElse(f.getDefaultMessage(), "inválido"),
+            (a, b) -> a)));
+        return pd;
+    }
+}
+```
+
+**Verifique:**
+
+```bash
+curl -s -X POST localhost:8080/api/produtos -H 'Content-Type: application/json' \
+     -d '{"nome":"","preco":-5}' | jq
+```
+
+```json
+{
+  "type": "about:blank",
+  "title": "Falha de validação",
+  "status": 400,
+  "detail": "Dados inválidos",
+  "campos": { "nome": "o nome é obrigatório", "preco": "o preço deve ser maior que zero" }
+}
+```
+
+```bash
+curl -s localhost:8080/api/produtos/999 | jq .status     # 404
+```
+
+**Vá além:** escreva uma restrição `@PrecoPromocional` que recuse preços terminados em `,99` (treino de `ConstraintValidator`).
+
+---
+
+#### 2.3 Configuração tipada que falha cedo
+
+**Objetivo:** erro de configuração deve impedir a subida, não aparecer em produção.
+**Usa:** tópico 8.
+
+```java
+package br.com.loja.pratica.config;
+
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.List;
+import org.springframework.boot.context.properties.*;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.validation.annotation.Validated;
+
+@Validated
+@ConfigurationProperties(prefix = "loja")
+public record LojaProperties(
+
+    @NotBlank String nome,
+
+    @DefaultValue("20") @Min(1) @Max(100) int itensPorPagina,
+
+    @DefaultValue("PT10S") Duration timeoutPadrao,
+
+    @NotNull @DecimalMin("0.00") @DecimalMax("50.00") BigDecimal descontoMaximo,
+
+    @NotEmpty List<@NotBlank String> estadosAtendidos) {}
+```
+
+```yaml
+# application.yml
+loja:
+  nome: Loja de Prática
+  itens-por-pagina: 25
+  desconto-maximo: 15.00
+  estados-atendidos: [SP, RJ, MG]
+```
+
+```java
+@SpringBootApplication
+@ConfigurationPropertiesScan
+public class PraticaFase4Application { /* … */ }
+```
+
+```java
+@RestController
+class ConfigController {
+    private final LojaProperties props;
+    ConfigController(LojaProperties props) { this.props = props; }
+
+    @GetMapping("/api/config")
+    LojaProperties mostrar() { return props; }
+}
+```
+
+**Verifique:**
+
+```bash
+curl -s localhost:8080/api/config | jq
+
+# agora quebre de propósito:
+LOJA_DESCONTOMAXIMO=90 ./mvnw spring-boot:run
+```
+
+```text
+***************************
+APPLICATION FAILED TO START
+***************************
+Binding to target LojaProperties failed:
+    Property: loja.descontoMaximo
+    Value: "90"
+    Reason: deve ser menor ou igual a 50.00
+```
+
+Falhar na subida é o comportamento desejado: o problema aparece no *deploy*, não no cliente.
+
+---
+
+### Nível 3 — Intermediário
+
+#### 3.1 Strategy sem um único `if`
+
+**Objetivo:** adicionar uma modalidade nova sem tocar em código existente.
+**Usa:** tópico 1.
+
+```java
+package br.com.loja.pratica.frete;
+
+import java.math.BigDecimal;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.*;
+import org.springframework.web.bind.annotation.*;
+
+public interface CalculadoraFrete {
+    String modalidade();
+    BigDecimal calcular(BigDecimal pesoKg, String uf);
+}
+
+@Component
+class FreteSedex implements CalculadoraFrete {
+    public String modalidade() { return "SEDEX"; }
+    public BigDecimal calcular(BigDecimal peso, String uf) {
+        return new BigDecimal("25.00").add(peso.multiply(new BigDecimal("4.50")));
+    }
+}
+
+@Component
+class FretePac implements CalculadoraFrete {
+    public String modalidade() { return "PAC"; }
+    public BigDecimal calcular(BigDecimal peso, String uf) {
+        return new BigDecimal("12.00").add(peso.multiply(new BigDecimal("2.10")));
+    }
+}
+
+@Component
+class FreteRetirada implements CalculadoraFrete {
+    public String modalidade() { return "RETIRADA"; }
+    public BigDecimal calcular(BigDecimal peso, String uf) { return BigDecimal.ZERO; }
+}
+
+@Service
+class FreteService {
+
+    private final Map<String, CalculadoraFrete> porModalidade;
+
+    FreteService(List<CalculadoraFrete> calculadoras) {        // o Spring injeta TODAS
+        this.porModalidade = calculadoras.stream()
+            .collect(Collectors.toMap(CalculadoraFrete::modalidade, Function.identity()));
+    }
+
+    Set<String> modalidades() { return new TreeSet<>(porModalidade.keySet()); }
+
+    BigDecimal calcular(String modalidade, BigDecimal peso, String uf) {
+        CalculadoraFrete c = porModalidade.get(modalidade.toUpperCase());
+        if (c == null) throw new IllegalArgumentException("modalidade desconhecida: " + modalidade);
+        return c.calcular(peso, uf);
+    }
+}
+
+@RestController
+@RequestMapping("/api/frete")
+class FreteController {
+    private final FreteService service;
+    FreteController(FreteService service) { this.service = service; }
+
+    @GetMapping("/modalidades") Set<String> modalidades() { return service.modalidades(); }
+
+    @GetMapping
+    Map<String, Object> calcular(@RequestParam String modalidade,
+                                 @RequestParam BigDecimal peso,
+                                 @RequestParam String uf) {
+        return Map.of("modalidade", modalidade, "valor", service.calcular(modalidade, peso, uf));
+    }
+}
+```
+
+**Verifique:**
+
+```bash
+curl -s localhost:8080/api/frete/modalidades | jq          # ["PAC","RETIRADA","SEDEX"]
+curl -s "localhost:8080/api/frete?modalidade=sedex&peso=2&uf=SP" | jq .valor   # 34.00
+```
+
+**O teste real do exercício:** crie `FreteDrone implements CalculadoraFrete`, suba de novo e confirme que ele aparece em `/modalidades` **sem** você ter alterado `FreteService` nem o controller.
+
+---
+
+#### 3.2 Cliente HTTP que não derruba a sua API
+
+**Objetivo:** consumir um serviço externo com timeout e degradação.
+**Usa:** tópico 5.
+
+```java
+package br.com.loja.pratica.cep;
+
+import java.time.Duration;
+import org.slf4j.*;
+import org.springframework.context.annotation.*;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.*;
+
+public record Endereco(String cep, String logradouro, String bairro, String localidade, String uf) {
+    static Endereco indisponivel(String cep) { return new Endereco(cep, null, null, null, null); }
+}
+
+@Configuration
+class CepClientConfig {
+    @Bean
+    RestClient viaCepClient(RestClient.Builder builder) {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(2));
+        factory.setReadTimeout(Duration.ofSeconds(3));            // sem isto, você espera para sempre
+        return builder.baseUrl("https://viacep.com.br/ws").requestFactory(factory).build();
+    }
+}
+
+@Service
+class CepService {
+
+    private static final Logger log = LoggerFactory.getLogger(CepService.class);
+    private final RestClient client;
+
+    CepService(RestClient viaCepClient) { this.client = viaCepClient; }
+
+    Endereco buscar(String cep) {
+        String limpo = cep.replaceAll("\\D", "");
+        if (limpo.length() != 8) throw new IllegalArgumentException("CEP deve ter 8 dígitos");
+        try {
+            return client.get()
+                .uri("/{cep}/json", limpo)
+                .retrieve()
+                .onStatus(HttpStatusCode::is4xxClientError,
+                    (req, res) -> { throw new IllegalArgumentException("CEP inválido: " + limpo); })
+                .body(Endereco.class);
+        } catch (ResourceAccessException e) {                     // timeout ou rede fora
+            log.warn("ViaCEP indisponível ({}); seguindo sem endereço", e.getMessage());
+            return Endereco.indisponivel(limpo);                  // degrada em vez de quebrar
+        }
+    }
+}
+
+@RestController
+class CepController {
+    private final CepService service;
+    CepController(CepService service) { this.service = service; }
+
+    @GetMapping("/api/cep/{cep}")
+    Endereco buscar(@PathVariable String cep) { return service.buscar(cep); }
+}
+```
+
+**Verifique:**
+
+```bash
+curl -s localhost:8080/api/cep/01310100 | jq
+curl -s localhost:8080/api/cep/123 | jq            # 400 (mensagem do IllegalArgumentException)
+```
+
+**Simule a queda do serviço externo** apontando a `baseUrl` para uma porta morta (`http://localhost:9/ws`) e confirme que a sua API responde em ~2 s com o endereço vazio, em vez de travar.
+
+---
+
+#### 3.3 Rastreando cada requisição
+
+**Objetivo:** todo log de uma requisição carregar o mesmo identificador, e medir o tempo.
+**Usa:** tópico 4.
+
+```java
+package br.com.loja.pratica.observabilidade;
+
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import java.util.*;
+import org.slf4j.*;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.config.annotation.*;
+
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
+class CorrelationIdFilter extends OncePerRequestFilter {
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
+        String id = Optional.ofNullable(req.getHeader("X-Correlation-Id"))
+                            .filter(s -> !s.isBlank())
+                            .orElse(UUID.randomUUID().toString().substring(0, 8));
+        MDC.put("correlationId", id);
+        res.setHeader("X-Correlation-Id", id);
+        try { chain.doFilter(req, res); } finally { MDC.clear(); }
+    }
+}
+
+@Component
+class TempoInterceptor implements HandlerInterceptor {
+
+    private static final Logger log = LoggerFactory.getLogger(TempoInterceptor.class);
+
+    @Override public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) {
+        req.setAttribute("inicio", System.nanoTime());
+        return true;
+    }
+
+    @Override public void afterCompletion(HttpServletRequest req, HttpServletResponse res,
+                                          Object handler, Exception ex) {
+        long ms = (System.nanoTime() - (long) req.getAttribute("inicio")) / 1_000_000;
+        log.info("{} {} -> {} em {} ms", req.getMethod(), req.getRequestURI(), res.getStatus(), ms);
+    }
+}
+
+@org.springframework.context.annotation.Configuration
+class WebConfig implements WebMvcConfigurer {
+    private final TempoInterceptor interceptor;
+    WebConfig(TempoInterceptor interceptor) { this.interceptor = interceptor; }
+
+    @Override public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(interceptor).addPathPatterns("/api/**");
+    }
+}
+```
+
+```yaml
+logging:
+  pattern:
+    console: "%d{HH:mm:ss} %-5level [%X{correlationId}] %logger{20} - %msg%n"
+```
+
+**Verifique:**
+
+```bash
+curl -i -H "X-Correlation-Id: teste-123" localhost:8080/api/produtos
+```
+
+```text
+14:51:02 INFO  [teste-123] b.c.l.p.o.TempoInterceptor - GET /api/produtos -> 200 em 4 ms
+```
+
+O cabeçalho volta na resposta, e o mesmo id aparece em **todas** as linhas de log daquela requisição.
+
+---
+
+### Nível 4 — Avançado
+
+#### 4.1 Desacoplando com eventos
+
+**Objetivo:** adicionar efeitos a uma operação sem alterar quem a executa.
+**Usa:** tópico 10.
+
+```java
+package br.com.loja.pratica.pedido;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.concurrent.Executor;
+import org.slf4j.*;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.context.annotation.*;
+import org.springframework.scheduling.annotation.*;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.stereotype.*;
+import org.springframework.web.bind.annotation.*;
+
+public record PedidoConfirmado(Long pedidoId, String email, BigDecimal total, Instant em) {}
+
+@Service
+class PedidoService {
+
+    private final ApplicationEventPublisher eventos;
+    PedidoService(ApplicationEventPublisher eventos) { this.eventos = eventos; }
+
+    Long confirmar(String email, BigDecimal total) {
+        Long id = System.currentTimeMillis() % 100000;
+        // … grava o pedido …
+        eventos.publishEvent(new PedidoConfirmado(id, email, total, Instant.now()));
+        return id;                       // não conhece e-mail, estoque nem relatório
+    }
+}
+
+@Component
+class EnviaEmail {
+    private static final Logger log = LoggerFactory.getLogger(EnviaEmail.class);
+
+    @Async("eventosExecutor")
+    @EventListener
+    void ao(PedidoConfirmado e) throws InterruptedException {
+        Thread.sleep(1500);                                   // simula um envio lento
+        log.info("e-mail enviado para {} (pedido {})", e.email(), e.pedidoId());
+    }
+}
+
+@Component
+class BaixaEstoque {
+    private static final Logger log = LoggerFactory.getLogger(BaixaEstoque.class);
+
+    @EventListener(condition = "#e.total > 100")               // só pedidos acima de 100
+    void ao(PedidoConfirmado e) { log.info("reservando itens do pedido {}", e.pedidoId()); }
+}
+
+@Configuration
+@EnableAsync
+class AsyncConfig {
+    @Bean("eventosExecutor")
+    Executor eventosExecutor() {
+        var ex = new ThreadPoolTaskExecutor();
+        ex.setCorePoolSize(2); ex.setMaxPoolSize(4); ex.setQueueCapacity(100);
+        ex.setThreadNamePrefix("evt-");
+        ex.initialize();
+        return ex;
+    }
+}
+
+@RestController
+class PedidoController {
+    private final PedidoService service;
+    PedidoController(PedidoService service) { this.service = service; }
+
+    @PostMapping("/api/pedidos/confirmar")
+    Long confirmar(@RequestParam String email, @RequestParam BigDecimal total) {
+        return service.confirmar(email, total);
+    }
+}
+```
+
+**Verifique:**
+
+```bash
+time curl -s -X POST "localhost:8080/api/pedidos/confirmar?email=ana@x.com&total=250"
+# responde em milissegundos, mesmo com o e-mail levando 1,5 s
+```
+
+```text
+14:58:01 INFO  [a1b2c3d4] BaixaEstoque - reservando itens do pedido 12345     ← síncrono
+14:58:02 INFO  [        ] EnviaEmail   - e-mail enviado para ana@x.com         ← thread evt-1
+```
+
+Repare em duas coisas: com `total=50`, o `BaixaEstoque` **não** roda (condição SpEL); e o listener assíncrono perde o `correlationId` do MDC — propagar esse contexto entre threads é um problema real, que a Fase 12 trata.
+
+**Vá além:** troque `@EventListener` por `@TransactionalEventListener(phase = AFTER_COMMIT)` quando chegar à Fase 5, e veja por que isso importa.
+
+---
+
+#### 4.2 Um aspecto de auditoria (e a armadilha do proxy)
+
+**Objetivo:** escrever o seu próprio `@Transactional`, em miniatura.
+**Usa:** tópico 11.
+
+```java
+package br.com.loja.pratica.auditoria;
+
+import java.lang.annotation.*;
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.*;
+import org.slf4j.*;
+import org.springframework.stereotype.*;
+import org.springframework.web.bind.annotation.*;
+
+@Documented
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+public @interface Auditar { String acao(); }
+
+@Aspect
+@Component
+class AuditoriaAspect {
+
+    private static final Logger log = LoggerFactory.getLogger("AUDITORIA");
+
+    @Around("@annotation(auditar)")
+    Object registrar(ProceedingJoinPoint jp, Auditar auditar) throws Throwable {
+        long inicio = System.nanoTime();
+        try {
+            Object resultado = jp.proceed();
+            log.info("acao={} metodo={} status=OK ms={}",
+                auditar.acao(), jp.getSignature().toShortString(), (System.nanoTime() - inicio) / 1_000_000);
+            return resultado;
+        } catch (Throwable ex) {
+            log.warn("acao={} metodo={} status=ERRO causa={}",
+                auditar.acao(), jp.getSignature().toShortString(), ex.toString());
+            throw ex;                                        // nunca engula a exceção
+        }
+    }
+}
+
+@Service
+class CupomService {
+
+    @Auditar(acao = "CUPOM_APLICADO")
+    public String aplicar(String codigo) {
+        if ("INVALIDO".equals(codigo)) throw new IllegalArgumentException("cupom inválido");
+        return "cupom " + codigo + " aplicado";
+    }
+
+    public String aplicarDuas(String codigo) {
+        aplicar(codigo);                 // auto-invocação: NÃO passa pelo proxy, não é auditado
+        return this.aplicar(codigo);     // idem
+    }
+}
+
+@RestController
+class CupomController {
+    private final CupomService service;
+    CupomController(CupomService service) { this.service = service; }
+
+    @PostMapping("/api/cupons/{codigo}")        String uma(@PathVariable String codigo) { return service.aplicar(codigo); }
+    @PostMapping("/api/cupons/{codigo}/duplo")  String duas(@PathVariable String codigo) { return service.aplicarDuas(codigo); }
+}
+```
+
+**Verifique:**
+
+```bash
+curl -s -X POST localhost:8080/api/cupons/NATAL10        # log: acao=CUPOM_APLICADO status=OK
+curl -s -X POST localhost:8080/api/cupons/INVALIDO       # log: status=ERRO
+curl -s -X POST localhost:8080/api/cupons/NATAL10/duplo  # UMA linha de log, não três!
+```
+
+A última chamada é o exercício de verdade: o método externo não está anotado, e as duas chamadas internas não passam pelo proxy. **Conserte** movendo `aplicar` para outro bean e injetando-o. Depois confirme com:
+
+```java
+System.out.println(service.getClass().getName());   // ...CupomService$$SpringCGLIB$$0
+```
+
+---
+
+### Nível 5 — Desafio
+
+#### 5.1 Deixe a aplicação observável
+
+**Objetivo:** juntar tudo, sem solução pronta. Aqui você só recebe os critérios e os pontos de partida.
+**Usa:** tópicos 9, 10 e 11.
+
+**O que construir:**
+
+1. Um `HealthIndicator` chamado `viaCep` que consulte o serviço do exercício 3.2 e apareça em `/actuator/health` com a latência em milissegundos.
+2. Um contador `pedidos.confirmados` e um `Timer` `pedidos.confirmacao` registrados via `MeterRegistry`, alimentados pelo `PedidoService` do 4.1.
+3. Um `@Endpoint(id = "cupons")` que devolva quantos cupons foram aplicados e quantos falharam, alimentado pelo aspecto do 4.2.
+4. A configuração do Actuator expondo apenas `health`, `info`, `metrics` e `prometheus`, em uma **porta separada**.
+
+**Critérios de aceite:**
+
+```text
+[ ] GET :9090/actuator/health mostra o componente viaCep com status e latenciaMs
+[ ] Derrubar o serviço externo deixa o health DOWN, e a aplicação continua respondendo
+[ ] GET :9090/actuator/metrics/pedidos.confirmados cresce a cada POST de confirmação
+[ ] GET :9090/actuator/prometheus traz pedidos_confirmados_total
+[ ] GET :9090/actuator/cupons devolve {"aplicados":N,"falhas":M}
+[ ] GET :8080/actuator/health retorna 404 (o Actuator não está na porta da aplicação)
+[ ] Nenhuma métrica usa id de pedido ou e-mail como tag (cardinalidade)
+```
+
+**Pontos de partida:**
+
+```java
+@Component("viaCep")
+class ViaCepHealth implements HealthIndicator {
+    @Override public Health health() { /* Health.up().withDetail("latenciaMs", …).build() */ }
+}
+```
+
+```java
+@Component
+@Endpoint(id = "cupons")
+class CuponsEndpoint {
+    @ReadOperation Map<String, Long> contagem() { /* … */ }
+}
+```
+
+```yaml
+management:
+  server.port: 9090
+  endpoints.web.exposure.include: health,info,metrics,prometheus,cupons
+  endpoint.health.show-details: always
+```
+
+Quando os sete critérios passarem, você fechou a Fase 4 na prática: injeção, configuração, web, validação, perfis, eventos, AOP e Actuator em um só projeto.
+
+---
+
 ## Projeto integrador: API de gestão empresarial
 
 Evolua a API da Fase 3 para uma **API completa de gestão empresarial** que use, de forma integrada, os 11 tópicos. O objetivo não é volume de telas, e sim **cada conceito aparecer num lugar com motivo real**.

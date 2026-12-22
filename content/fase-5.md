@@ -5209,6 +5209,819 @@ Se a taxa de acerto é baixa, ou a chave está errada, ou o TTL é curto demais,
 6. Use `sync = true` e simule 100 requisições simultâneas a uma chave expirada: o banco deve ser consultado uma vez.
 7. Exponha `cache.gets` no Actuator e calcule a taxa de acerto.
 
+## Prática guiada: do primeiro SELECT ao cache distribuído
+
+Doze exercícios **resolvidos**, em dificuldade crescente, todos sobre o mesmo domínio de loja. Cada um traz objetivo, código pronto, como verificar e uma variação. Faça na ordem.
+
+| Nível | O que você pratica | Exercícios | Tempo |
+| --- | --- | --- | --- |
+| 1 — Primeiros passos | Subir o Postgres, consultar, mapear a primeira entidade | 1.1 a 1.3 | ~2 h |
+| 2 — Fundamentos aplicados | Spring Data, relacionamentos, Flyway | 2.1 a 2.3 | ~4 h |
+| 3 — Intermediário | N+1, projeções, índices e `EXPLAIN` | 3.1 a 3.3 | ~5 h |
+| 4 — Avançado | Transações, concorrência, filtros dinâmicos | 4.1 a 4.2 | ~4 h |
+| 5 — Desafio | Cache com Redis, sem solução pronta | 5.1 | ~3 h |
+
+**Ambiente base** (use em todos):
+
+```yaml
+# docker-compose.yml
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_DB: loja, POSTGRES_USER: loja, POSTGRES_PASSWORD: loja }
+    ports: ["5432:5432"]
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+```
+
+```yaml
+# application.yml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/loja
+    username: loja
+    password: loja
+  jpa:
+    hibernate.ddl-auto: validate
+    open-in-view: false
+    properties.hibernate.format_sql: true
+logging.level.org.hibernate.SQL: DEBUG
+```
+
+---
+
+### Nível 1 — Primeiros passos
+
+#### 1.1 Criar e consultar, no SQL puro
+
+**Objetivo:** ter dados reais antes de falar de ORM.
+**Usa:** tópicos 1, 2 e 7.
+
+```bash
+docker compose up -d
+docker compose exec db psql -U loja -d loja
+```
+
+```sql
+create table categoria (
+  id   bigint generated always as identity primary key,
+  nome varchar(80) not null unique
+);
+
+create table produto (
+  id           bigint generated always as identity primary key,
+  sku          varchar(40)   not null unique,
+  nome         varchar(160)  not null,
+  preco        numeric(12,2) not null check (preco > 0),
+  categoria_id bigint        not null references categoria(id),
+  ativo        boolean       not null default true,
+  criado_em    timestamptz   not null default now()
+);
+
+insert into categoria (nome) values ('Canecas'), ('Camisetas'), ('Livros');
+
+insert into produto (sku, nome, preco, categoria_id) values
+ ('CAN-01','Caneca branca',   19.90, 1), ('CAN-02','Caneca térmica',  59.90, 1),
+ ('CAM-01','Camiseta preta',  49.90, 2), ('CAM-02','Camiseta branca', 44.90, 2),
+ ('LIV-01','Java moderno',    89.90, 3), ('LIV-02','SQL na prática',  74.50, 3);
+```
+
+```sql
+-- consultas de aquecimento
+select nome, preco from produto order by preco desc limit 3;
+
+select c.nome as categoria, count(*) as itens, round(avg(p.preco), 2) as preco_medio
+from   produto p join categoria c on c.id = p.categoria_id
+group  by c.nome
+having count(*) > 1
+order  by preco_medio desc;
+```
+
+**Verifique:** `\dt` lista as duas tabelas, e a segunda consulta devolve três linhas (Livros, Camisetas, Canecas). Rode `\d produto` e confirme que o `check` e a chave estrangeira estão lá — **as regras moram no banco**, não só no Java.
+
+---
+
+#### 1.2 Filtros, nulos e datas
+
+**Objetivo:** treinar o SQL que você vai ler em todo log do Hibernate.
+**Usa:** tópicos 1 e 4.
+
+```sql
+-- 1) produtos de uma categoria, mais caros que a média geral
+select p.nome, p.preco
+from   produto p
+where  p.preco > (select avg(preco) from produto)
+order  by p.preco desc;
+
+-- 2) categorias SEM produto (anti-join) — crie uma categoria vazia antes
+insert into categoria (nome) values ('Adesivos');
+
+select c.nome
+from   categoria c
+left join produto p on p.categoria_id = c.id
+where  p.id is null;
+
+-- 3) a armadilha do NOT IN com NULL
+update produto set categoria_id = null where false;        -- não muda nada (a coluna é not null)
+select c.nome from categoria c
+where  not exists (select 1 from produto p where p.categoria_id = c.id);   -- forma segura
+
+-- 4) faixa de preço com CASE e contagem condicional
+select
+  count(*) filter (where preco < 50)                as ate_50,
+  count(*) filter (where preco between 50 and 80)   as de_50_a_80,
+  count(*) filter (where preco > 80)                as acima_80
+from produto;
+
+-- 5) cadastrados nos últimos 7 dias
+select nome, criado_em from produto
+where  criado_em >= now() - interval '7 days'
+order  by criado_em desc;
+```
+
+**Verifique:** a consulta 2 devolve `Adesivos`. A 4 devolve `3 | 2 | 1`. Se não bater, confira se você inseriu os seis produtos do 1.1.
+
+---
+
+#### 1.3 A primeira entidade
+
+**Objetivo:** mapear a tabela existente e ler do Java, sem o Hibernate criar nada.
+**Usa:** tópicos 9 e 11.
+
+```java
+package br.com.loja.pratica.catalogo;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.Instant;
+
+@Entity
+@Table(name = "categoria")
+public class Categoria {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+    @Column(nullable = false, unique = true) private String nome;
+
+    protected Categoria() {}
+    public Long getId() { return id; }
+    public String getNome() { return nome; }
+}
+
+@Entity
+@Table(name = "produto")
+public class Produto {
+
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+    @Column(nullable = false, unique = true) private String sku;
+    @Column(nullable = false) private String nome;
+    @Column(nullable = false, precision = 12, scale = 2) private BigDecimal preco;
+    @Column(nullable = false) private boolean ativo = true;
+    @Column(name = "criado_em", nullable = false, updatable = false) private Instant criadoEm;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)      // LAZY sempre
+    @JoinColumn(name = "categoria_id")
+    private Categoria categoria;
+
+    protected Produto() {}
+    @PrePersist void aoCriar() { if (criadoEm == null) criadoEm = Instant.now(); }
+
+    public Long getId() { return id; }
+    public String getNome() { return nome; }
+    public BigDecimal getPreco() { return preco; }
+    public Categoria getCategoria() { return categoria; }
+}
+```
+
+```java
+public interface ProdutoRepository extends org.springframework.data.jpa.repository.JpaRepository<Produto, Long> {}
+```
+
+```java
+@Component
+class PrimeiraLeitura implements CommandLineRunner {
+    private final ProdutoRepository repo;
+    PrimeiraLeitura(ProdutoRepository repo) { this.repo = repo; }
+
+    @Override public void run(String... args) {
+        System.out.println("total no banco: " + repo.count());
+        repo.findAll().forEach(p -> System.out.println(p.getNome() + " = " + p.getPreco()));
+    }
+}
+```
+
+**Verifique:** suba a aplicação. Com `ddl-auto: validate`, se você errar um nome de coluna, ela **não sobe** — e a mensagem diz exatamente qual. Teste isso de propósito: renomeie `preco` para `valor` na entidade e leia o erro.
+
+---
+
+### Nível 2 — Fundamentos aplicados
+
+#### 2.1 Repositório, paginação e consultas derivadas
+
+**Objetivo:** cobrir 90% das consultas do dia a dia sem escrever SQL.
+**Usa:** tópico 11.
+
+```java
+public interface ProdutoRepository extends JpaRepository<Produto, Long> {
+
+    Optional<Produto> findBySku(String sku);
+    List<Produto> findByNomeContainingIgnoreCase(String termo);
+    List<Produto> findByPrecoBetweenOrderByPrecoAsc(BigDecimal min, BigDecimal max);
+    Page<Produto> findByAtivoTrue(Pageable pageable);
+    List<Produto> findTop3ByOrderByPrecoDesc();
+    long countByCategoriaId(Long categoriaId);
+    boolean existsBySku(String sku);
+}
+```
+
+```java
+@RestController
+@RequestMapping("/api/produtos")
+class ProdutoController {
+
+    private final ProdutoRepository repo;
+    ProdutoController(ProdutoRepository repo) { this.repo = repo; }
+
+    @GetMapping
+    Page<ProdutoDto> listar(@RequestParam(required = false) String termo,
+                            @PageableDefault(size = 5, sort = "nome") Pageable pageable) {
+        Page<Produto> pagina = (termo == null || termo.isBlank())
+            ? repo.findByAtivoTrue(pageable)
+            : new PageImpl<>(repo.findByNomeContainingIgnoreCase(termo));
+        return pagina.map(ProdutoDto::de);
+    }
+
+    @GetMapping("/mais-caros")
+    List<ProdutoDto> maisCaros() { return repo.findTop3ByOrderByPrecoDesc().stream().map(ProdutoDto::de).toList(); }
+}
+
+record ProdutoDto(Long id, String nome, BigDecimal preco) {
+    static ProdutoDto de(Produto p) { return new ProdutoDto(p.getId(), p.getNome(), p.getPreco()); }
+}
+```
+
+```yaml
+spring.data.web.pageable.max-page-size: 100     # teto: ninguém pede ?size=999999
+```
+
+**Verifique:**
+
+```bash
+curl -s "localhost:8080/api/produtos?page=0&size=2&sort=preco,desc" | jq '.content, .totalElements'
+curl -s "localhost:8080/api/produtos?termo=caneca" | jq '.content | length'    # 2
+curl -s "localhost:8080/api/produtos/mais-caros" | jq '.[].nome'
+```
+
+Abra o log e leia o SQL que o Spring Data gerou para `findTop3ByOrderByPrecoDesc`. Confirme que há um `limit ?`.
+
+---
+
+#### 2.2 Relacionamento 1:N com cascata
+
+**Objetivo:** pedido com itens, salvos em uma transação, com o preço congelado.
+**Usa:** tópicos 2, 6 e 9.
+
+```sql
+create table pedido (
+  id         bigint generated always as identity primary key,
+  cliente    varchar(120) not null,
+  status     varchar(20)  not null default 'PENDENTE',
+  criado_em  timestamptz  not null default now()
+);
+
+create table item_pedido (
+  id             bigint generated always as identity primary key,
+  pedido_id      bigint        not null references pedido(id) on delete cascade,
+  produto_id     bigint        not null references produto(id),
+  quantidade     integer       not null check (quantidade > 0),
+  preco_unitario numeric(12,2) not null,
+  constraint uk_item unique (pedido_id, produto_id)
+);
+```
+
+```java
+@Entity
+@Table(name = "pedido")
+public class Pedido {
+
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+    @Column(nullable = false) private String cliente;
+    @Enumerated(EnumType.STRING) @Column(nullable = false) private StatusPedido status = StatusPedido.PENDENTE;
+    @Column(name = "criado_em", nullable = false, updatable = false) private Instant criadoEm;
+
+    @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ItemPedido> itens = new ArrayList<>();
+
+    protected Pedido() {}
+    public Pedido(String cliente) { this.cliente = cliente; this.criadoEm = Instant.now(); }
+
+    public void adicionar(Produto produto, int quantidade) {        // mantém os DOIS lados
+        ItemPedido item = new ItemPedido(this, produto, quantidade, produto.getPreco());
+        itens.add(item);
+    }
+
+    public BigDecimal total() {
+        return itens.stream().map(ItemPedido::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public List<ItemPedido> getItens() { return List.copyOf(itens); }
+    public Long getId() { return id; }
+}
+```
+
+```java
+@Entity
+@Table(name = "item_pedido")
+public class ItemPedido {
+
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "pedido_id")
+    private Pedido pedido;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "produto_id")
+    private Produto produto;
+
+    private int quantidade;
+
+    @Column(name = "preco_unitario", nullable = false, precision = 12, scale = 2)
+    private BigDecimal precoUnitario;                 // congelado: o pedido de ontem não muda hoje
+
+    protected ItemPedido() {}
+    ItemPedido(Pedido pedido, Produto produto, int quantidade, BigDecimal preco) {
+        this.pedido = pedido; this.produto = produto; this.quantidade = quantidade; this.precoUnitario = preco;
+    }
+
+    public BigDecimal subtotal() { return precoUnitario.multiply(BigDecimal.valueOf(quantidade)); }
+}
+```
+
+```java
+@Service
+class PedidoService {
+
+    private final PedidoRepository pedidos;
+    private final ProdutoRepository produtos;
+
+    @Transactional
+    public Long criar(String cliente, Map<String, Integer> skusEQuantidades) {
+        Pedido pedido = new Pedido(cliente);
+        skusEQuantidades.forEach((sku, qtd) -> {
+            Produto p = produtos.findBySku(sku).orElseThrow(() -> new IllegalArgumentException("SKU " + sku));
+            pedido.adicionar(p, qtd);
+        });
+        return pedidos.save(pedido).getId();          // cascade ALL salva os itens junto
+    }
+}
+```
+
+**Verifique:**
+
+```bash
+curl -s -X POST localhost:8080/api/pedidos -H 'Content-Type: application/json' \
+     -d '{"cliente":"Ana","itens":{"CAN-01":2,"LIV-01":1}}' | jq
+```
+
+```sql
+select p.id, p.cliente, count(i.id) as itens, sum(i.quantidade * i.preco_unitario) as total
+from pedido p join item_pedido i on i.pedido_id = p.id group by p.id, p.cliente;
+```
+
+**O exercício de verdade:** mude o preço de `CAN-01` para `99.90` e confirme que o total do pedido antigo **não mudou**. É isso que `preco_unitario` protege.
+
+---
+
+#### 2.3 Colocando o esquema sob controle de versão
+
+**Objetivo:** parar de rodar DDL na mão.
+**Usa:** tópico 13.
+
+```xml
+<dependency>
+    <groupId>org.flywaydb</groupId>
+    <artifactId>flyway-core</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.flywaydb</groupId>
+    <artifactId>flyway-database-postgresql</artifactId>
+</dependency>
+```
+
+```text
+src/main/resources/db/migration/
+├── V1__esquema_inicial.sql      (categoria, produto)
+├── V2__pedidos.sql              (pedido, item_pedido)
+└── V3__indices.sql
+```
+
+```sql
+-- V3__indices.sql
+create index idx_produto_categoria on produto (categoria_id);
+create index idx_produto_nome_lower on produto (lower(nome));
+create index idx_pedido_criado_em on pedido (criado_em desc);
+create index idx_item_pedido on item_pedido (pedido_id);
+```
+
+```yaml
+spring:
+  flyway:
+    enabled: true
+    baseline-on-migrate: true      # o banco do 1.1 já tem tabelas
+    clean-disabled: true
+  jpa.hibernate.ddl-auto: validate
+```
+
+**Verifique:**
+
+```sql
+select version, description, success, installed_on from flyway_schema_history order by installed_rank;
+```
+
+**Agora o exercício central.** Edite `V3__indices.sql` (acrescente um espaço) e suba de novo:
+
+```text
+FlywayException: Validate failed: Migration checksum mismatch for migration version 3
+```
+
+Desfaça a edição e crie `V4__indice_sku.sql` com o índice novo. **Migration aplicada nunca se edita** — essa regra, aprendida assim, não se esquece.
+
+---
+
+### Nível 3 — Intermediário
+
+#### 3.1 Caçando o N+1
+
+**Objetivo:** ver o problema, medir, corrigir e provar a correção.
+**Usa:** tópico 10.
+
+```java
+// passo 1: reproduza
+@GetMapping("/api/produtos/com-categoria")
+List<Map<String, String>> comCategoria() {
+    return repo.findAll().stream()                                   // 1 consulta
+        .map(p -> Map.of("produto", p.getNome(),
+                         "categoria", p.getCategoria().getNome()))   // + N consultas
+        .toList();
+}
+```
+
+```yaml
+spring.jpa.properties.hibernate.generate_statistics: true
+logging.level.org.hibernate.stat: DEBUG
+```
+
+```text
+Session Metrics { 7 JDBC statements }      ← 1 + 6 produtos
+select p1_0.id, ... from produto p1_0
+select c1_0.id, c1_0.nome from categoria c1_0 where c1_0.id=?
+select c1_0.id, c1_0.nome from categoria c1_0 where c1_0.id=?
+...
+```
+
+```java
+// passo 2: três correções, do mais simples ao mais eficiente
+public interface ProdutoRepository extends JpaRepository<Produto, Long> {
+
+    @Query("select p from Produto p join fetch p.categoria")
+    List<Produto> todosComCategoria();                                  // 1 consulta
+
+    @EntityGraph(attributePaths = "categoria")
+    List<Produto> findByAtivoTrue();                                    // 1 consulta, declarativo
+
+    @Query("select new br.com.loja.pratica.catalogo.ProdutoCategoriaDto(p.nome, c.nome) "
+         + "from Produto p join p.categoria c")
+    List<ProdutoCategoriaDto> resumo();                                 // 1 consulta, sem entidade
+}
+
+public record ProdutoCategoriaDto(String produto, String categoria) {}
+```
+
+```yaml
+# passo 3: rede de segurança para o resto do projeto
+spring.jpa.properties.hibernate.default_batch_fetch_size: 32
+```
+
+**Verifique:** com qualquer das três correções, o contador cai de 7 para **1**:
+
+```text
+Session Metrics { 1 JDBC statements }
+```
+
+**Vá além:** tente `join fetch` em **duas** coleções ao mesmo tempo (`itens` e `cupons` de um pedido) e observe o produto cartesiano. Depois resolva com uma consulta por coleção.
+
+---
+
+#### 3.2 Projeções: traga só o que precisa
+
+**Objetivo:** comparar o custo de carregar entidade inteira e de projetar.
+**Usa:** tópicos 11 e 12.
+
+```java
+// 1) interface fechada
+public interface ProdutoResumo {
+    Long getId();
+    String getNome();
+    BigDecimal getPreco();
+}
+
+// 2) record com construtor no JPQL
+public record ProdutoComCategoria(Long id, String nome, BigDecimal preco, String categoria) {}
+
+// 3) dinâmica: o mesmo método serve a vários formatos
+public interface ProdutoRepository extends JpaRepository<Produto, Long> {
+
+    List<ProdutoResumo> findByAtivoTrue();
+
+    @Query("""
+           select new br.com.loja.pratica.catalogo.ProdutoComCategoria(p.id, p.nome, p.preco, c.nome)
+           from Produto p join p.categoria c
+           where p.preco <= :teto
+           order by p.preco
+           """)
+    List<ProdutoComCategoria> ate(@Param("teto") BigDecimal teto);
+
+    <T> List<T> findByCategoriaId(Long categoriaId, Class<T> tipo);
+}
+```
+
+```java
+List<ProdutoResumo> leves = repo.findByCategoriaId(1L, ProdutoResumo.class);
+List<Produto>      cheios = repo.findByCategoriaId(1L, Produto.class);
+```
+
+**Verifique no log** o SQL de cada um:
+
+```sql
+-- projeção: só três colunas
+select p1_0.id, p1_0.nome, p1_0.preco from produto p1_0 where p1_0.categoria_id=?
+
+-- entidade: todas as colunas, e o objeto fica gerenciado (dirty checking, memória)
+select p1_0.id, p1_0.ativo, p1_0.categoria_id, p1_0.criado_em, p1_0.nome, p1_0.preco, p1_0.sku from produto p1_0 where p1_0.categoria_id=?
+```
+
+**Vá além:** acrescente uma coluna `descricao text` grande ao produto e repita. A diferença de tráfego fica evidente.
+
+---
+
+#### 3.3 Índice, `EXPLAIN` e a prova do ganho
+
+**Objetivo:** medir antes e depois, em vez de "achar" que ficou mais rápido.
+**Usa:** tópico 5.
+
+```sql
+-- 1) volume suficiente para o planejador levar a sério
+insert into produto (sku, nome, preco, categoria_id)
+select 'GEN-' || g, 'Produto ' || g, (random() * 500 + 10)::numeric(12,2), 1 + (g % 3)
+from generate_series(1, 200000) g;
+
+analyze produto;
+```
+
+```sql
+-- 2) ANTES
+explain (analyze, buffers)
+select * from produto where lower(nome) = 'produto 150000';
+```
+
+```text
+Seq Scan on produto  (cost=0.00..5281.00 rows=1000 width=72) (actual time=28.1..52.4 rows=1 loops=1)
+  Filter: (lower((nome)::text) = 'produto 150000'::text)
+  Rows Removed by Filter: 200005
+Execution Time: 52.6 ms
+```
+
+```sql
+-- 3) o índice certo para ESTA consulta (expressão, porque há função na coluna)
+create index idx_produto_nome_lower on produto (lower(nome));
+analyze produto;
+
+explain (analyze, buffers)
+select * from produto where lower(nome) = 'produto 150000';
+```
+
+```text
+Index Scan using idx_produto_nome_lower on produto  (actual time=0.05..0.06 rows=1 loops=1)
+  Index Cond: (lower((nome)::text) = 'produto 150000'::text)
+Execution Time: 0.09 ms
+```
+
+```sql
+-- 4) índice composto: filtro + ordenação na mesma consulta
+create index idx_produto_cat_preco on produto (categoria_id, preco desc);
+
+explain analyze
+select * from produto where categoria_id = 2 order by preco desc limit 20;
+```
+
+```sql
+-- 5) paginação: OFFSET grande versus keyset
+explain analyze select * from produto order by id limit 20 offset 150000;   -- lê 150.020 linhas
+explain analyze select * from produto where id > 150000 order by id limit 20;  -- lê 20
+```
+
+**Verifique:** anote os `Execution Time` dos cinco passos. O 3 deve ser centenas de vezes mais rápido que o 2, e o keyset do 5 praticamente constante.
+
+**Vá além:** veja o preço do índice. Meça `insert` de 10.000 linhas antes e depois de criar cinco índices na tabela.
+
+---
+
+### Nível 4 — Avançado
+
+#### 4.1 Concorrência: a venda que some
+
+**Objetivo:** reproduzir uma condição de corrida real e corrigir de três formas.
+**Usa:** tópico 6.
+
+```sql
+alter table produto add column estoque integer not null default 100;
+alter table produto add column versao integer not null default 0;
+```
+
+```java
+// VERSÃO INGÊNUA (quebra)
+@Transactional
+public void baixarIngenuo(Long id, int qtd) {
+    Produto p = repo.findById(id).orElseThrow();
+    p.setEstoque(p.getEstoque() - qtd);          // lê 100, lê 100, grava 99, grava 99
+}
+```
+
+```java
+@SpringBootTest
+class ConcorrenciaTest {
+
+    @Autowired EstoqueService service;
+    @Autowired ProdutoRepository repo;
+
+    @Test void cemThreadsBaixandoUmaUnidade() throws Exception {
+        Long id = repo.findBySku("CAN-01").orElseThrow().getId();
+        repo.definirEstoque(id, 100);
+
+        var pool = Executors.newFixedThreadPool(20);
+        var latch = new CountDownLatch(100);
+        for (int i = 0; i < 100; i++) {
+            pool.submit(() -> { try { service.baixar(id, 1); } catch (Exception ignored) {} finally { latch.countDown(); } });
+        }
+        latch.await(30, TimeUnit.SECONDS);
+        pool.shutdown();
+
+        assertThat(repo.findById(id).orElseThrow().getEstoque()).isZero();   // falha na versão ingênua
+    }
+}
+```
+
+```java
+// CORREÇÃO 1 — UPDATE atômico (mais simples e mais rápida)
+public interface ProdutoRepository extends JpaRepository<Produto, Long> {
+    @Modifying(clearAutomatically = true)
+    @Query("update Produto p set p.estoque = p.estoque - :qtd where p.id = :id and p.estoque >= :qtd")
+    int baixarEstoque(@Param("id") Long id, @Param("qtd") int qtd);
+}
+
+@Transactional
+public void baixar(Long id, int qtd) {
+    if (repo.baixarEstoque(id, qtd) == 0) throw new EstoqueInsuficiente(id);
+}
+```
+
+```java
+// CORREÇÃO 2 — bloqueio pessimista (quando a regra não cabe em um UPDATE)
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select p from Produto p where p.id = :id")
+Optional<Produto> bloquear(@Param("id") Long id);
+```
+
+```java
+// CORREÇÃO 3 — bloqueio otimista (conflito raro)
+@Entity class Produto { @Version private Integer versao; }
+
+@Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 5,
+           backoff = @Backoff(delay = 50))
+@Transactional
+public void baixarOtimista(Long id, int qtd) { /* findById + setEstoque */ }
+```
+
+**Verifique:** o teste passa com qualquer das três correções e falha com a ingênua. Com a correção 3, ligue o log do SQL e veja o `and versao=?` no `update`, mais as tentativas repetidas.
+
+---
+
+#### 4.2 Busca com filtros opcionais
+
+**Objetivo:** um endpoint de busca com seis filtros, sem `if` concatenando SQL.
+**Usa:** tópicos 11 e 12.
+
+```java
+public record FiltroProduto(String termo, Long categoriaId, BigDecimal precoMin,
+                            BigDecimal precoMax, Boolean ativo, Integer estoqueMinimo) {}
+```
+
+```java
+public final class ProdutoSpecs {
+
+    private ProdutoSpecs() {}
+
+    public static Specification<Produto> nomeOuSkuContem(String termo) {
+        return (root, q, cb) -> (termo == null || termo.isBlank()) ? null : cb.or(
+            cb.like(cb.lower(root.get("nome")), "%" + termo.toLowerCase() + "%"),
+            cb.like(cb.lower(root.get("sku")),  "%" + termo.toLowerCase() + "%"));
+    }
+
+    public static Specification<Produto> daCategoria(Long id) {
+        return (root, q, cb) -> id == null ? null : cb.equal(root.get("categoria").get("id"), id);
+    }
+
+    public static Specification<Produto> precoEntre(BigDecimal min, BigDecimal max) {
+        return (root, q, cb) -> {
+            if (min == null && max == null) return null;
+            if (min == null) return cb.lessThanOrEqualTo(root.get("preco"), max);
+            if (max == null) return cb.greaterThanOrEqualTo(root.get("preco"), min);
+            return cb.between(root.get("preco"), min, max);
+        };
+    }
+
+    public static Specification<Produto> ativo(Boolean ativo) {
+        return (root, q, cb) -> ativo == null ? null : cb.equal(root.get("ativo"), ativo);
+    }
+
+    public static Specification<Produto> estoqueAcimaDe(Integer minimo) {
+        return (root, q, cb) -> minimo == null ? null : cb.ge(root.get("estoque"), minimo);
+    }
+}
+```
+
+```java
+public interface ProdutoRepository extends JpaRepository<Produto, Long>,
+                                           JpaSpecificationExecutor<Produto> {}
+```
+
+```java
+@GetMapping("/api/produtos/busca")
+Page<ProdutoDto> buscar(FiltroProduto f, @PageableDefault(size = 20) Pageable pageable) {
+    Specification<Produto> spec = ProdutoSpecs.nomeOuSkuContem(f.termo())
+        .and(ProdutoSpecs.daCategoria(f.categoriaId()))
+        .and(ProdutoSpecs.precoEntre(f.precoMin(), f.precoMax()))
+        .and(ProdutoSpecs.ativo(f.ativo()))
+        .and(ProdutoSpecs.estoqueAcimaDe(f.estoqueMinimo()));
+    return repo.findAll(spec, pageable).map(ProdutoDto::de);
+}
+```
+
+**Verifique** que cada combinação gera um `where` diferente, e que nenhum filtro ausente aparece na consulta:
+
+```bash
+curl -s "localhost:8080/api/produtos/busca?termo=caneca" | jq .totalElements
+curl -s "localhost:8080/api/produtos/busca?categoriaId=1&precoMin=20&precoMax=80" | jq .totalElements
+curl -s "localhost:8080/api/produtos/busca?ativo=true&estoqueMinimo=50&sort=preco,desc" | jq '.content[0]'
+curl -s "localhost:8080/api/produtos/busca" | jq .totalElements          # sem filtro: tudo
+```
+
+---
+
+### Nível 5 — Desafio
+
+#### 5.1 Cache que você consegue justificar
+
+**Objetivo:** juntar persistência, cache e medição. Sem solução pronta: só critérios.
+**Usa:** tópicos 14 e 15.
+
+**O que construir:**
+
+1. `@Cacheable` no catálogo por categoria (TTL 10 minutos) e nos detalhes do produto (TTL 1 hora), usando Redis.
+2. Invalidação correta: alterar ou excluir um produto derruba a entrada dele **e** a listagem da categoria.
+3. TTL com variação aleatória de até 2 minutos, para evitar avalanche.
+4. Um contador no Redis de visualizações por produto, incrementado a cada `GET`, e um endpoint com o *ranking* dos dez mais vistos (`ZSet`).
+5. Métricas de acerto e erro do cache expostas no Actuator.
+
+**Critérios de aceite:**
+
+```text
+[ ] O segundo GET do mesmo produto NÃO gera SQL no log
+[ ] PUT no produto invalida a entrada: o próximo GET volta a gerar SQL
+[ ] redis-cli KEYS 'loja:*' mostra as chaves com prefixo e TTL (TTL != -1)
+[ ] Dois produtos cacheados no mesmo segundo têm TTLs diferentes (jitter)
+[ ] GET /actuator/metrics/cache.gets mostra hit e miss separados
+[ ] A taxa de acerto passa de 80% depois de 20 requisições repetidas
+[ ] Derrubar o Redis (docker compose stop redis) NÃO derruba a API: ela volta a consultar o banco
+```
+
+O último critério é o mais difícil e o mais importante: **cache é otimização, não dependência**. Procure por `RedisCacheManager` com tratamento de erro (`CacheErrorHandler`).
+
+**Ponto de partida:**
+
+```java
+@Bean
+CacheErrorHandler cacheErrorHandler() {
+    return new SimpleCacheErrorHandler() {
+        @Override public void handleCacheGetError(RuntimeException ex, Cache cache, Object key) {
+            LoggerFactory.getLogger("CACHE").warn("cache indisponível ({}); seguindo para o banco", ex.toString());
+        }
+    };
+}
+```
+
+Quando os sete critérios passarem, você fechou a Fase 5 na prática.
+
+---
+
 ## Projeto integrador: sistema de pedidos
 
 Construa um **sistema de pedidos** com clientes, produtos, pagamentos e histórico de transações, usando PostgreSQL de verdade. Ele troca os repositórios em memória da Fase 4 por persistência real, com esquema versionado, consultas eficientes e cache. A meta é que **cada tópico da fase tenha um lugar com motivo concreto**.

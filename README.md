@@ -8,7 +8,7 @@ Site de estudos em português sobre **Spring Boot**, cobrindo as **Fases 4 a 6**
 | 5 | Banco de dados e persistência | 15 |
 | 6 | Segurança de aplicações | 11 |
 
-Cada tópico traz conceito, código, tabelas, um bloco **Mais exemplos na prática** (vários exemplos aplicados e comentados), erros comuns e exercícios. Cada fase termina com um **projeto integrador** e um **checklist de domínio** (as marcações ficam salvas no navegador).
+Cada tópico traz conceito, código, tabelas, um bloco **Mais exemplos na prática** (vários exemplos aplicados e comentados), erros comuns e exercícios. Cada fase tem ainda uma **Prática guiada** com 12 exercícios resolvidos em cinco níveis de dificuldade, e termina com um **projeto integrador** e um **checklist de domínio** (as marcações ficam salvas no navegador).
 
 O layout segue o padrão de documentações técnicas: menu lateral por fase, índice "Nesta página", blocos de código com botão de copiar, busca (`Ctrl K` ou `/`), tema claro/escuro, trilha de navegação (breadcrumbs) e navegação anterior/próxima. O ícone de paleta no topo alterna o **estilo visual**: Híbrido (padrão: React + NestJS + Next.js), React (ciano), NestJS (vermelho) ou Next.js (monocromático). A escolha fica salva no navegador.
 

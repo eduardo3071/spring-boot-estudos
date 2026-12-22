@@ -184,6 +184,7 @@ function parsePhase(cfg) {
   const sectionsRaw = blocks.slice(1);
   const topics = [];
   let intro = null;
+  let pratica = null;
   let projeto = null;
   let checklist = null;
   for (const b of sectionsRaw) {
@@ -194,6 +195,8 @@ function parsePhase(cfg) {
       const short = full.split(':')[0].trim();
       const num = parseInt(m[1], 10);
       topics.push({ kind: 'topic', num, title: full, short, slug: `${String(num).padStart(2, '0')}-${slugify(short)}`, body });
+    } else if (/^Prática guiada/i.test(b.title)) {
+      pratica = { kind: 'practice', title: b.title, short: 'Prática guiada', slug: 'pratica', body };
     } else if (/^Projeto integrador/i.test(b.title)) {
       projeto = { kind: 'project', title: b.title, short: 'Projeto integrador', slug: 'projeto-integrador', body };
     } else if (/^Checklist/i.test(b.title)) {
@@ -202,7 +205,7 @@ function parsePhase(cfg) {
       intro = { title: b.title, body };
     }
   }
-  return { cfg, h1, lead, intro, topics, projeto, checklist };
+  return { cfg, h1, lead, intro, topics, pratica, projeto, checklist };
 }
 
 /* ---------------------------------------------------------------- template */
@@ -217,6 +220,7 @@ function sidebarHtml(phases, root, currentUrl) {
     const items = [
       { url: `${base}index.html`, label: 'Visão geral' },
       ...p.topics.map((t) => ({ url: `${base}${t.slug}.html`, label: `${t.num}. ${t.short}` })),
+      ...(p.pratica ? [{ url: `${base}${p.pratica.slug}.html`, label: p.pratica.short }] : []),
       ...(p.projeto ? [{ url: `${base}${p.projeto.slug}.html`, label: p.projeto.short }] : []),
       ...(p.checklist ? [{ url: `${base}${p.checklist.slug}.html`, label: p.checklist.short }] : [])
     ];
@@ -316,6 +320,7 @@ function main() {
   for (const p of phases) {
     seq.push({ url: `${p.cfg.slug}/index.html`, label: `Fase ${p.cfg.n}: visão geral` });
     for (const t of p.topics) seq.push({ url: `${p.cfg.slug}/${t.slug}.html`, label: `${t.num}. ${t.short}` });
+    if (p.pratica) seq.push({ url: `${p.cfg.slug}/${p.pratica.slug}.html`, label: p.pratica.short });
     if (p.projeto) seq.push({ url: `${p.cfg.slug}/${p.projeto.slug}.html`, label: p.projeto.short });
     if (p.checklist) seq.push({ url: `${p.cfg.slug}/${p.checklist.slug}.html`, label: `Fase ${p.cfg.n}: ${p.checklist.short}` });
   }
@@ -345,6 +350,7 @@ function main() {
       const leadPara = ph.lead.trim();
       const body = renderBody(md, ph.intro ? `## ${ph.intro.title}\n\n${ph.intro.body}` : '', 0);
       const cards = ph.topics.map((t) => `<a class="card" href="${t.slug}.html"><span class="card-n">${t.num}</span><span class="card-t">${esc(t.short)}</span><span class="card-d">${esc(t.title.includes(':') ? t.title.split(':').slice(1).join(':').trim() : '')}</span></a>`).join('')
+        + (ph.pratica ? `<a class="card proj" href="${ph.pratica.slug}.html"><span class="card-n">▶</span><span class="card-t">Prática guiada</span><span class="card-d">Exercícios resolvidos, do nível 1 ao 5</span></a>` : '')
         + (ph.projeto ? `<a class="card proj" href="${ph.projeto.slug}.html"><span class="card-n">★</span><span class="card-t">Projeto integrador</span><span class="card-d">${esc(ph.projeto.title.split(':').slice(1).join(':').trim())}</span></a>` : '')
         + (ph.checklist ? `<a class="card proj" href="${ph.checklist.slug}.html"><span class="card-n">✓</span><span class="card-t">Checklist de domínio</span><span class="card-d">Confirme que você domina a fase</span></a>` : '');
       const mainHtml = `<div class="lead-box">${md.renderInline(leadPara)}</div>\n<h2 id="topicos">Tópicos desta fase<a class="anchor" href="#topicos">#</a></h2>\n<div class="cards">${cards}</div>\n${body.html}`;
@@ -361,12 +367,12 @@ function main() {
     }
 
     // --- tópicos, projeto, checklist
-    const pageList = [...ph.topics, ...(ph.projeto ? [ph.projeto] : []), ...(ph.checklist ? [ph.checklist] : [])];
+    const pageList = [...ph.topics, ...(ph.pratica ? [ph.pratica] : []), ...(ph.projeto ? [ph.projeto] : []), ...(ph.checklist ? [ph.checklist] : [])];
     for (const pg of pageList) {
       const url = `${cfg.slug}/${pg.slug}.html`;
       const r = renderBody(md, pg.body, -1);
       const { prev, next } = around(url);
-      const eyebrow = pg.kind === 'topic' ? `Fase ${cfg.n} · Tópico ${pg.num} de ${ph.topics.length}` : `Fase ${cfg.n} · ${pg.kind === 'project' ? 'Projeto' : 'Revisão'}`;
+      const eyebrow = pg.kind === 'topic' ? `Fase ${cfg.n} · Tópico ${pg.num} de ${ph.topics.length}` : `Fase ${cfg.n} · ${pg.kind === 'project' ? 'Projeto' : pg.kind === 'practice' ? 'Prática' : 'Revisão'}`;
       const desc = (r.firstPara || pg.title).replace(/[*_`]/g, '').slice(0, 180);
       const learn = r.toc.filter((x) => x.level === 2 && !/^(erros comuns|exerc[ií]cios|refer[eê]ncias|pr[oó]ximo passo)/i.test(x.text));
       const learnHtml = pg.kind === 'topic' && learn.length > 2
@@ -425,6 +431,7 @@ function main() {
   <li><strong>Leia a visão geral</strong> da fase: tempo estimado, mapa de tópicos e ferramentas.</li>
   <li><strong>Digite o código você mesmo</strong> em vez de copiar. Use o botão <em>Copiar</em> só para conferir.</li>
   <li><strong>Faça os exercícios</strong> ao fim de cada tópico antes de seguir adiante.</li>
+  <li><strong>Faça a prática guiada</strong> da fase: doze exercícios resolvidos, do nível 1 ao 5, com código pronto e como verificar.</li>
   <li><strong>Construa o projeto integrador</strong> da fase, que reúne todos os tópicos.</li>
   <li><strong>Feche com o checklist</strong>: marque apenas o que você explica de memória (as marcações ficam salvas neste navegador).</li>
 </ol>

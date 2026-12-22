@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prática guiada: do primeiro controller ao aspecto · Spring Boot Estudos</title>
+<meta name="description" content="Doze exercícios resolvidos, em ordem crescente de dificuldade. Cada um tem objetivo, código pronto para colar, como verificar o resultado e uma variação para ir além. Faça na ordem">
+<meta property="og:title" content="Prática guiada: do primeiro controller ao aspecto · Spring Boot Estudos">
+<meta property="og:description" content="Doze exercícios resolvidos, em ordem crescente de dificuldade. Cada um tem objetivo, código pronto para colar, como verificar o resultado e uma variação para ir além. Faça na ordem">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" class="lg-bg"/><ellipse cx="16" cy="16" rx="11" ry="4.6" fill="none" class="lg-orbit" stroke-width="1.6" transform="rotate(-30 16 16)"/><path d="M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6" fill="none" class="lg-leaf" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <div class="style-pick"><button class="icon-btn style-btn" type="button" aria-label="Escolher estilo visual" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4c.6.7.2 3.1-2.6 3.1z"/></svg></button>
+    <ul class="style-menu" hidden role="menu"><li class="sm-title">Estilo visual</li>
+      <li><button type="button" data-style="hibrido" role="menuitemradio"><b>Híbrido</b><small>React + NestJS + Next.js</small></button></li>
+      <li><button type="button" data-style="react" role="menuitemradio"><b>React</b><small>react.dev: ciano</small></button></li>
+      <li><button type="button" data-style="nest" role="menuitemradio"><b>NestJS</b><small>docs.nestjs.com: vermelho</small></button></li>
+      <li><button type="button" data-style="next" role="menuitemradio"><b>Next.js</b><small>nextjs.org/docs: monocromático</small></button></li>
+    </ul></div>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group" open><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-spring-core.html">1. Spring Core</a></li><li><a class="side-link" href="../fase-4/02-spring-beans.html">2. Spring Beans</a></li><li><a class="side-link" href="../fase-4/03-spring-boot.html">3. Spring Boot</a></li><li><a class="side-link" href="../fase-4/04-spring-mvc.html">4. Spring MVC</a></li><li><a class="side-link" href="../fase-4/05-spring-web.html">5. Spring Web</a></li><li><a class="side-link" href="../fase-4/06-spring-validation.html">6. Spring Validation</a></li><li><a class="side-link" href="../fase-4/07-spring-profiles.html">7. Spring Profiles</a></li><li><a class="side-link" href="../fase-4/08-spring-configuration.html">8. Spring Configuration</a></li><li><a class="side-link" href="../fase-4/09-spring-actuator.html">9. Spring Actuator</a></li><li><a class="side-link" href="../fase-4/10-spring-events.html">10. Spring Events</a></li><li><a class="side-link" href="../fase-4/11-spring-aop.html">11. Spring AOP</a></li><li><a class="side-link active" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-sql-avancado.html">1. SQL avançado</a></li><li><a class="side-link" href="../fase-5/02-modelagem-relacional.html">2. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/03-normalizacao.html">3. Normalização</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subqueries.html">4. Joins e Subqueries</a></li><li><a class="side-link" href="../fase-5/05-indices-e-otimizacao-de-consultas.html">5. Índices e otimização de consultas</a></li><li><a class="side-link" href="../fase-5/06-transactions-e-acid.html">6. Transactions e ACID</a></li><li><a class="side-link" href="../fase-5/07-postgresql.html">7. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/08-jdbc.html">8. JDBC</a></li><li><a class="side-link" href="../fase-5/09-jpa.html">9. JPA</a></li><li><a class="side-link" href="../fase-5/10-hibernate.html">10. Hibernate</a></li><li><a class="side-link" href="../fase-5/11-spring-data-jpa.html">11. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/12-jpql-e-criteria-api.html">12. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/13-migrations-com-flyway-ou-liquibase.html">13. Migrations com Flyway ou Liquibase</a></li><li><a class="side-link" href="../fase-5/14-redis-para-cache.html">14. Redis para cache</a></li><li><a class="side-link" href="../fase-5/15-spring-cache-abstraction.html">15. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc">
+<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 4</a><i>/</i><span>Prática guiada</span></nav><p class="eyebrow">Fase 4 · Prática</p><h1>Prática guiada: do primeiro controller ao aspecto</h1></header>
+<p>Doze exercícios <strong>resolvidos</strong>, em ordem crescente de dificuldade. Cada um tem objetivo, código pronto para colar, como verificar o resultado e uma variação para ir além. Faça na ordem: cada nível assume o anterior.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Nível</th>
+<th>O que você pratica</th>
+<th>Exercícios</th>
+<th>Tempo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 — Primeiros passos</td>
+<td>Subir, expor uma rota, injetar um bean</td>
+<td>1.1 a 1.3</td>
+<td>~1 h</td>
+</tr>
+<tr>
+<td>2 — Fundamentos aplicados</td>
+<td>CRUD, DTO, validação, configuração tipada</td>
+<td>2.1 a 2.3</td>
+<td>~3 h</td>
+</tr>
+<tr>
+<td>3 — Intermediário</td>
+<td>Strategy com beans, cliente HTTP, filtros</td>
+<td>3.1 a 3.3</td>
+<td>~4 h</td>
+</tr>
+<tr>
+<td>4 — Avançado</td>
+<td>Eventos e AOP</td>
+<td>4.1 a 4.2</td>
+<td>~3 h</td>
+</tr>
+<tr>
+<td>5 — Desafio</td>
+<td>Observabilidade, sem solução pronta</td>
+<td>5.1</td>
+<td>~3 h</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Projeto base.</strong> Crie uma única vez e reaproveite em todos os exercícios:</p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> https://start.spring.io/starter.zip \
+  <span class="hljs-attr">-d</span> dependencies=web,validation,actuator \
+  <span class="hljs-attr">-d</span> <span class="hljs-built_in">type</span>=maven-project <span class="hljs-attr">-d</span> javaVersion=25 \
+  <span class="hljs-attr">-d</span> groupId=br.com.loja <span class="hljs-attr">-d</span> artifactId=pratica-fase4 <span class="hljs-attr">-d</span> name=pratica-fase4 \
+  <span class="hljs-attr">-d</span> packageName=br.com.loja.pratica <span class="hljs-attr">-o</span> pratica-fase4.zip
+unzip pratica-fase4.zip <span class="hljs-attr">-d</span> pratica-fase4 &amp;&amp; <span class="hljs-built_in">cd</span> pratica-fase4
+./mvnw spring-boot:run</code></pre></div>
+<hr>
+<h2 id="nivel-1-primeiros-passos">Nível 1 — Primeiros passos<a class="anchor" href="#nivel-1-primeiros-passos" aria-label="Link para esta seção">#</a></h2>
+<h3 id="1-1-a-primeira-rota">1.1 A primeira rota<a class="anchor" href="#1-1-a-primeira-rota" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> provar que você entende o caminho requisição → controller → JSON.
+<strong>Usa:</strong> tópicos 3 e 4.</p>
+<p>Crie <code>GET /api/saudacao?nome=Eduardo</code> que devolve um JSON com a saudação, o horário e o nome da aplicação.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.saudacao;
+
+<span class="hljs-keyword">import</span> java.time.LocalTime;
+<span class="hljs-keyword">import</span> org.springframework.beans.factory.annotation.Value;
+<span class="hljs-keyword">import</span> org.springframework.web.bind.annotation.*;
+
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">Saudacao</span><span class="hljs-params">(String mensagem, String aplicacao, String horario)</span> {}
+
+<span class="hljs-meta">@RestController</span>
+<span class="hljs-meta">@RequestMapping(&quot;/api/saudacao&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">SaudacaoController</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> String aplicacao;
+
+    SaudacaoController(<span class="hljs-meta">@Value(&quot;${spring.application.name:pratica-fase4}&quot;)</span> String aplicacao) {
+        <span class="hljs-built_in">this</span>.aplicacao = aplicacao;
+    }
+
+    <span class="hljs-meta">@GetMapping</span>
+    <span class="hljs-type">Saudacao</span> <span class="hljs-title function_">saudar</span><span class="hljs-params">(<span class="hljs-meta">@RequestParam(defaultValue = &quot;mundo&quot;)</span> String nome)</span> {
+        <span class="hljs-type">LocalTime</span> <span class="hljs-variable">agora</span> <span class="hljs-operator">=</span> LocalTime.now();
+        <span class="hljs-type">String</span> <span class="hljs-variable">periodo</span> <span class="hljs-operator">=</span> agora.getHour() &lt; <span class="hljs-number">12</span> ? <span class="hljs-string">&quot;Bom dia&quot;</span>
+                       : agora.getHour() &lt; <span class="hljs-number">18</span> ? <span class="hljs-string">&quot;Boa tarde&quot;</span> : <span class="hljs-string">&quot;Boa noite&quot;</span>;
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Saudacao</span>(<span class="hljs-string">&quot;%s, %s!&quot;</span>.formatted(periodo, nome), aplicacao, agora.withNano(<span class="hljs-number">0</span>).toString());
+    }
+}</code></pre></div>
+<p><strong>Verifique:</strong></p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> <span class="hljs-string">&quot;localhost:8080/api/saudacao?nome=Eduardo&quot;</span> | jq
+<span class="hljs-comment"># { &quot;mensagem&quot;: &quot;Boa tarde, Eduardo!&quot;, &quot;aplicacao&quot;: &quot;pratica-fase4&quot;, &quot;horario&quot;: &quot;14:32:10&quot; }</span>
+
+curl <span class="hljs-attr">-s</span> <span class="hljs-string">&quot;localhost:8080/api/saudacao&quot;</span> | jq .mensagem      <span class="hljs-comment"># usa o padrão &quot;mundo&quot;</span></code></pre></div>
+<p><strong>Vá além:</strong> devolva <code>400</code> quando <code>nome</code> tiver menos de 2 caracteres (você resolve isso de verdade no 2.2).</p>
+<hr>
+<h3 id="1-2-tres-beans-conversando">1.2 Três beans conversando<a class="anchor" href="#1-2-tres-beans-conversando" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> ver injeção por construtor e entender que o Spring monta o grafo sozinho.
+<strong>Usa:</strong> tópicos 1 e 2.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.estoque;
+
+<span class="hljs-keyword">import</span> java.util.*;
+<span class="hljs-keyword">import</span> org.springframework.stereotype.*;
+
+<span class="hljs-meta">@Repository</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">EstoqueRepository</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> <span class="hljs-type">Map</span>&lt;String, Integer&gt; <span class="hljs-variable">dados</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">HashMap</span>&lt;&gt;(Map.of(<span class="hljs-string">&quot;CANECA&quot;</span>, <span class="hljs-number">10</span>, <span class="hljs-string">&quot;CAMISETA&quot;</span>, <span class="hljs-number">3</span>));
+    <span class="hljs-type">Optional</span>&lt;Integer&gt; <span class="hljs-title function_">quantidade</span><span class="hljs-params">(String sku)</span> { <span class="hljs-keyword">return</span> Optional.ofNullable(dados.get(sku)); }
+    <span class="hljs-type">void</span> <span class="hljs-title function_">baixar</span><span class="hljs-params">(String sku, <span class="hljs-type">int</span> qtd)</span> { dados.computeIfPresent(sku, (k, v) -&gt; v - qtd); }
+}
+
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">EstoqueService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> EstoqueRepository repo;
+
+    EstoqueService(EstoqueRepository repo) { <span class="hljs-built_in">this</span>.repo = repo; }      <span class="hljs-comment">// sem @Autowired: construtor único</span>
+
+    <span class="hljs-type">boolean</span> <span class="hljs-title function_">temDisponivel</span><span class="hljs-params">(String sku, <span class="hljs-type">int</span> qtd)</span> {
+        <span class="hljs-keyword">return</span> repo.quantidade(sku).filter(q -&gt; q &gt;= qtd).isPresent();
+    }
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">VerificacaoInicial</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">org</span>.springframework.boot.CommandLineRunner {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> EstoqueService service;
+
+    VerificacaoInicial(EstoqueService service) { <span class="hljs-built_in">this</span>.service = service; }
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">run</span><span class="hljs-params">(String... args)</span> {
+        System.out.println(<span class="hljs-string">&quot;CANECA x5  -&gt; &quot;</span> + service.temDisponivel(<span class="hljs-string">&quot;CANECA&quot;</span>, <span class="hljs-number">5</span>));    <span class="hljs-comment">// true</span>
+        System.out.println(<span class="hljs-string">&quot;CAMISETA x5 -&gt; &quot;</span> + service.temDisponivel(<span class="hljs-string">&quot;CAMISETA&quot;</span>, <span class="hljs-number">5</span>)); <span class="hljs-comment">// false</span>
+        System.out.println(<span class="hljs-string">&quot;INEXISTENTE -&gt; &quot;</span> + service.temDisponivel(<span class="hljs-string">&quot;XPTO&quot;</span>, <span class="hljs-number">1</span>));     <span class="hljs-comment">// false</span>
+    }
+}</code></pre></div>
+<p><strong>Verifique:</strong> as três linhas aparecem no log da subida, nessa ordem. Agora <strong>remova</strong> o construtor de <code>EstoqueService</code> e crie o bean com <code>new EstoqueRepository()</code> dentro da classe: funciona, mas você perdeu a possibilidade de trocar a implementação em teste. É esse o ponto da inversão de controle.</p>
+<hr>
+<h3 id="1-3-o-mesmo-codigo-dois-ambientes">1.3 O mesmo código, dois ambientes<a class="anchor" href="#1-3-o-mesmo-codigo-dois-ambientes" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> trocar o comportamento sem mexer no código que usa o bean.
+<strong>Usa:</strong> tópico 7.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.pagamento;
+
+<span class="hljs-keyword">import</span> java.math.BigDecimal;
+<span class="hljs-keyword">import</span> java.util.UUID;
+<span class="hljs-keyword">import</span> org.springframework.context.annotation.Profile;
+<span class="hljs-keyword">import</span> org.springframework.stereotype.Component;
+<span class="hljs-keyword">import</span> org.springframework.web.bind.annotation.*;
+
+<span class="hljs-keyword">interface</span> <span class="hljs-title class_">PagamentoGateway</span> { <span class="hljs-type">String</span> <span class="hljs-title function_">cobrar</span><span class="hljs-params">(BigDecimal valor)</span>; }
+
+<span class="hljs-meta">@Component</span> <span class="hljs-meta">@Profile(&quot;!prod&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">GatewaySimulado</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">PagamentoGateway</span> {
+    <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">cobrar</span><span class="hljs-params">(BigDecimal valor)</span> { <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;SIMULADO-&quot;</span> + UUID.randomUUID(); }
+}
+
+<span class="hljs-meta">@Component</span> <span class="hljs-meta">@Profile(&quot;prod&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">GatewayReal</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">PagamentoGateway</span> {
+    <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">cobrar</span><span class="hljs-params">(BigDecimal valor)</span> { <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">IllegalStateException</span>(<span class="hljs-string">&quot;integração ainda não feita&quot;</span>); }
+}
+
+<span class="hljs-meta">@RestController</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PagamentoController</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PagamentoGateway gateway;
+    PagamentoController(PagamentoGateway gateway) { <span class="hljs-built_in">this</span>.gateway = gateway; }
+
+    <span class="hljs-meta">@PostMapping(&quot;/api/pagamentos&quot;)</span>
+    <span class="hljs-type">String</span> <span class="hljs-title function_">pagar</span><span class="hljs-params">(<span class="hljs-meta">@RequestParam</span> BigDecimal valor)</span> { <span class="hljs-keyword">return</span> gateway.cobrar(valor); }
+}</code></pre></div>
+<p><strong>Verifique:</strong></p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">./mvnw spring-boot:run                                                  <span class="hljs-comment"># perfil padrão</span>
+curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST <span class="hljs-string">&quot;localhost:8080/api/pagamentos?valor=10&quot;</span>                <span class="hljs-comment"># SIMULADO-...</span>
+
+SPRING_PROFILES_ACTIVE=prod ./mvnw spring-boot:run
+curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST <span class="hljs-string">&quot;localhost:8080/api/pagamentos?valor=10&quot;</span>                <span class="hljs-comment"># erro 500 (gateway real)</span></code></pre></div>
+<p><strong>Vá além:</strong> adicione um terceiro perfil <code>homolog</code> que simule, mas com 2 segundos de atraso.</p>
+<hr>
+<h2 id="nivel-2-fundamentos-aplicados">Nível 2 — Fundamentos aplicados<a class="anchor" href="#nivel-2-fundamentos-aplicados" aria-label="Link para esta seção">#</a></h2>
+<h3 id="2-1-crud-completo-com-os-codigos-http-certos">2.1 CRUD completo, com os códigos HTTP certos<a class="anchor" href="#2-1-crud-completo-com-os-codigos-http-certos" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> um recurso REST inteiro, com DTOs de entrada e saída separados.
+<strong>Usa:</strong> tópicos 4 e 5.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.produto;
+
+<span class="hljs-keyword">import</span> java.math.BigDecimal;
+<span class="hljs-keyword">import</span> java.util.*;
+<span class="hljs-keyword">import</span> java.util.concurrent.ConcurrentHashMap;
+<span class="hljs-keyword">import</span> java.util.concurrent.atomic.AtomicLong;
+<span class="hljs-keyword">import</span> org.springframework.http.*;
+<span class="hljs-keyword">import</span> org.springframework.stereotype.Service;
+<span class="hljs-keyword">import</span> org.springframework.web.bind.annotation.*;
+<span class="hljs-keyword">import</span> org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ProdutoRequest</span><span class="hljs-params">(String nome, BigDecimal preco)</span> {}
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ProdutoResposta</span><span class="hljs-params">(Long id, String nome, BigDecimal preco)</span> {}
+
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoNaoEncontrado</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">RuntimeException</span> {
+    ProdutoNaoEncontrado(Long id) { <span class="hljs-built_in">super</span>(<span class="hljs-string">&quot;Produto %d não encontrado&quot;</span>.formatted(id)); }
+}
+
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> <span class="hljs-type">Map</span>&lt;Long, ProdutoResposta&gt; <span class="hljs-variable">banco</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ConcurrentHashMap</span>&lt;&gt;();
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> <span class="hljs-type">AtomicLong</span> <span class="hljs-variable">sequencia</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">AtomicLong</span>();
+
+    <span class="hljs-type">List</span>&lt;ProdutoResposta&gt; <span class="hljs-title function_">listar</span><span class="hljs-params">()</span> {
+        <span class="hljs-keyword">return</span> banco.values().stream().sorted(Comparator.comparing(ProdutoResposta::id)).toList();
+    }
+
+    <span class="hljs-type">ProdutoResposta</span> <span class="hljs-title function_">porId</span><span class="hljs-params">(Long id)</span> {
+        <span class="hljs-keyword">return</span> Optional.ofNullable(banco.get(id)).orElseThrow(() -&gt; <span class="hljs-keyword">new</span> <span class="hljs-title class_">ProdutoNaoEncontrado</span>(id));
+    }
+
+    <span class="hljs-type">ProdutoResposta</span> <span class="hljs-title function_">criar</span><span class="hljs-params">(ProdutoRequest req)</span> {
+        <span class="hljs-type">long</span> <span class="hljs-variable">id</span> <span class="hljs-operator">=</span> sequencia.incrementAndGet();
+        <span class="hljs-type">ProdutoResposta</span> <span class="hljs-variable">novo</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ProdutoResposta</span>(id, req.nome(), req.preco());
+        banco.put(id, novo);
+        <span class="hljs-keyword">return</span> novo;
+    }
+
+    <span class="hljs-type">ProdutoResposta</span> <span class="hljs-title function_">substituir</span><span class="hljs-params">(Long id, ProdutoRequest req)</span> {
+        porId(id);                                        <span class="hljs-comment">// 404 se não existir</span>
+        <span class="hljs-type">ProdutoResposta</span> <span class="hljs-variable">atualizado</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ProdutoResposta</span>(id, req.nome(), req.preco());
+        banco.put(id, atualizado);
+        <span class="hljs-keyword">return</span> atualizado;
+    }
+
+    <span class="hljs-type">void</span> <span class="hljs-title function_">excluir</span><span class="hljs-params">(Long id)</span> { <span class="hljs-keyword">if</span> (banco.remove(id) == <span class="hljs-literal">null</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ProdutoNaoEncontrado</span>(id); }
+}
+
+<span class="hljs-meta">@RestController</span>
+<span class="hljs-meta">@RequestMapping(&quot;/api/produtos&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoController</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ProdutoService service;
+    ProdutoController(ProdutoService service) { <span class="hljs-built_in">this</span>.service = service; }
+
+    <span class="hljs-meta">@GetMapping</span>
+    <span class="hljs-type">List</span>&lt;ProdutoResposta&gt; <span class="hljs-title function_">listar</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> service.listar(); }
+
+    <span class="hljs-meta">@GetMapping(&quot;/{id}&quot;)</span>
+    <span class="hljs-type">ProdutoResposta</span> <span class="hljs-title function_">porId</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id)</span> { <span class="hljs-keyword">return</span> service.porId(id); }
+
+    <span class="hljs-meta">@PostMapping</span>
+    <span class="hljs-type">ResponseEntity</span>&lt;ProdutoResposta&gt; <span class="hljs-title function_">criar</span><span class="hljs-params">(<span class="hljs-meta">@RequestBody</span> ProdutoRequest req)</span> {
+        <span class="hljs-type">ProdutoResposta</span> <span class="hljs-variable">criado</span> <span class="hljs-operator">=</span> service.criar(req);
+        <span class="hljs-keyword">return</span> ResponseEntity
+            .created(ServletUriComponentsBuilder.fromCurrentRequest().path(<span class="hljs-string">&quot;/{id}&quot;</span>)
+                .buildAndExpand(criado.id()).toUri())
+            .body(criado);
+    }
+
+    <span class="hljs-meta">@PutMapping(&quot;/{id}&quot;)</span>
+    <span class="hljs-type">ProdutoResposta</span> <span class="hljs-title function_">substituir</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id, <span class="hljs-meta">@RequestBody</span> ProdutoRequest req)</span> {
+        <span class="hljs-keyword">return</span> service.substituir(id, req);
+    }
+
+    <span class="hljs-meta">@DeleteMapping(&quot;/{id}&quot;)</span>
+    <span class="hljs-meta">@ResponseStatus(HttpStatus.NO_CONTENT)</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">excluir</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id)</span> { service.excluir(id); }
+}</code></pre></div>
+<p><strong>Verifique (observe os códigos, não só o corpo):</strong></p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-i</span> <span class="hljs-attr">-X</span> POST localhost:8080/api/produtos <span class="hljs-attr">-H</span> <span class="hljs-string">&#x27;Content-Type: application/json&#x27;</span> \
+     <span class="hljs-attr">-d</span> <span class="hljs-string">&#x27;{&quot;nome&quot;:&quot;Caneca&quot;,&quot;preco&quot;:19.90}&#x27;</span>
+<span class="hljs-comment"># HTTP/1.1 201   Location: http://localhost:8080/api/produtos/1</span>
+
+curl <span class="hljs-attr">-s</span> localhost:8080/api/produtos/1 | jq
+curl <span class="hljs-attr">-i</span> <span class="hljs-attr">-X</span> DELETE localhost:8080/api/produtos/1      <span class="hljs-comment"># HTTP/1.1 204, sem corpo</span>
+curl <span class="hljs-attr">-i</span> localhost:8080/api/produtos/1                <span class="hljs-comment"># HTTP/1.1 500 (ainda!) → corrigido em 2.2</span></code></pre></div>
+<hr>
+<h3 id="2-2-validacao-e-erros-no-padrao-rfc-9457">2.2 Validação e erros no padrão RFC 9457<a class="anchor" href="#2-2-validacao-e-erros-no-padrao-rfc-9457" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> recusar entrada inválida com 400 e transformar o 500 do exercício anterior em 404.
+<strong>Usa:</strong> tópicos 4 e 6.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.produto;
+
+<span class="hljs-keyword">import</span> jakarta.validation.constraints.*;
+<span class="hljs-keyword">import</span> java.math.BigDecimal;
+
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">ProdutoRequest</span><span class="hljs-params">(
+    @NotBlank(message = &quot;o nome é obrigatório&quot;)</span>
+    <span class="hljs-meta">@Size(min = 2, max = 120, message = &quot;use de 2 a 120 caracteres&quot;)</span>
+    String nome,
+
+    <span class="hljs-meta">@NotNull(message = &quot;informe o preço&quot;)</span>
+    <span class="hljs-meta">@DecimalMin(value = &quot;0.01&quot;, message = &quot;o preço deve ser maior que zero&quot;)</span>
+    <span class="hljs-meta">@Digits(integer = 10, fraction = 2)</span>
+    BigDecimal preco) {}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// no controller: acrescente @Valid em POST e PUT</span>
+<span class="hljs-meta">@PostMapping</span>
+<span class="hljs-type">ResponseEntity</span>&lt;ProdutoResposta&gt; <span class="hljs-title function_">criar</span><span class="hljs-params">(<span class="hljs-meta">@Valid</span> <span class="hljs-meta">@RequestBody</span> ProdutoRequest req)</span> { <span class="hljs-comment">/* … */</span> }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.erro;
+
+<span class="hljs-keyword">import</span> java.net.URI;
+<span class="hljs-keyword">import</span> java.util.*;
+<span class="hljs-keyword">import</span> java.util.stream.Collectors;
+<span class="hljs-keyword">import</span> org.springframework.http.*;
+<span class="hljs-keyword">import</span> org.springframework.validation.FieldError;
+<span class="hljs-keyword">import</span> org.springframework.web.bind.MethodArgumentNotValidException;
+<span class="hljs-keyword">import</span> org.springframework.web.bind.annotation.*;
+
+<span class="hljs-meta">@RestControllerAdvice</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ApiExceptionHandler</span> {
+
+    <span class="hljs-meta">@ExceptionHandler(ProdutoNaoEncontrado.class)</span>
+    <span class="hljs-type">ProblemDetail</span> <span class="hljs-title function_">naoEncontrado</span><span class="hljs-params">(ProdutoNaoEncontrado ex)</span> {
+        <span class="hljs-type">ProblemDetail</span> <span class="hljs-variable">pd</span> <span class="hljs-operator">=</span> ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle(<span class="hljs-string">&quot;Recurso não encontrado&quot;</span>);
+        pd.setType(URI.create(<span class="hljs-string">&quot;https://loja.exemplo/erros/nao-encontrado&quot;</span>));
+        <span class="hljs-keyword">return</span> pd;
+    }
+
+    <span class="hljs-meta">@ExceptionHandler(MethodArgumentNotValidException.class)</span>
+    <span class="hljs-type">ProblemDetail</span> <span class="hljs-title function_">invalido</span><span class="hljs-params">(MethodArgumentNotValidException ex)</span> {
+        <span class="hljs-type">ProblemDetail</span> <span class="hljs-variable">pd</span> <span class="hljs-operator">=</span> ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, <span class="hljs-string">&quot;Dados inválidos&quot;</span>);
+        pd.setTitle(<span class="hljs-string">&quot;Falha de validação&quot;</span>);
+        pd.setProperty(<span class="hljs-string">&quot;campos&quot;</span>, ex.getFieldErrors().stream().collect(Collectors.toMap(
+            FieldError::getField,
+            f -&gt; Objects.requireNonNullElse(f.getDefaultMessage(), <span class="hljs-string">&quot;inválido&quot;</span>),
+            (a, b) -&gt; a)));
+        <span class="hljs-keyword">return</span> pd;
+    }
+}</code></pre></div>
+<p><strong>Verifique:</strong></p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST localhost:8080/api/produtos <span class="hljs-attr">-H</span> <span class="hljs-string">&#x27;Content-Type: application/json&#x27;</span> \
+     <span class="hljs-attr">-d</span> <span class="hljs-string">&#x27;{&quot;nome&quot;:&quot;&quot;,&quot;preco&quot;:-5}&#x27;</span> | jq</code></pre></div>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">json</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;about:blank&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Falha de validação&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;status&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">400</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;detail&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Dados inválidos&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;campos&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;nome&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;o nome é obrigatório&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;preco&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;o preço deve ser maior que zero&quot;</span> <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> localhost:8080/api/produtos/999 | jq .status     <span class="hljs-comment"># 404</span></code></pre></div>
+<p><strong>Vá além:</strong> escreva uma restrição <code>@PrecoPromocional</code> que recuse preços terminados em <code>,99</code> (treino de <code>ConstraintValidator</code>).</p>
+<hr>
+<h3 id="2-3-configuracao-tipada-que-falha-cedo">2.3 Configuração tipada que falha cedo<a class="anchor" href="#2-3-configuracao-tipada-que-falha-cedo" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> erro de configuração deve impedir a subida, não aparecer em produção.
+<strong>Usa:</strong> tópico 8.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.config;
+
+<span class="hljs-keyword">import</span> jakarta.validation.constraints.*;
+<span class="hljs-keyword">import</span> java.math.BigDecimal;
+<span class="hljs-keyword">import</span> java.time.Duration;
+<span class="hljs-keyword">import</span> java.util.List;
+<span class="hljs-keyword">import</span> org.springframework.boot.context.properties.*;
+<span class="hljs-keyword">import</span> org.springframework.boot.context.properties.bind.DefaultValue;
+<span class="hljs-keyword">import</span> org.springframework.validation.annotation.Validated;
+
+<span class="hljs-meta">@Validated</span>
+<span class="hljs-meta">@ConfigurationProperties(prefix = &quot;loja&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">LojaProperties</span><span class="hljs-params">(
+
+    @NotBlank String nome,
+
+    @DefaultValue(&quot;20&quot;)</span> <span class="hljs-meta">@Min(1)</span> <span class="hljs-meta">@Max(100)</span> <span class="hljs-type">int</span> itensPorPagina,
+
+    <span class="hljs-meta">@DefaultValue(&quot;PT10S&quot;)</span> Duration timeoutPadrao,
+
+    <span class="hljs-meta">@NotNull</span> <span class="hljs-meta">@DecimalMin(&quot;0.00&quot;)</span> <span class="hljs-meta">@DecimalMax(&quot;50.00&quot;)</span> BigDecimal descontoMaximo,
+
+    <span class="hljs-meta">@NotEmpty</span> List&lt;<span class="hljs-meta">@NotBlank</span> String&gt; estadosAtendidos) {}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-comment"># application.yml</span>
+<span class="hljs-attr">loja:</span>
+  <span class="hljs-attr">nome:</span> <span class="hljs-string">Loja</span> <span class="hljs-string">de</span> <span class="hljs-string">Prática</span>
+  <span class="hljs-attr">itens-por-pagina:</span> <span class="hljs-number">25</span>
+  <span class="hljs-attr">desconto-maximo:</span> <span class="hljs-number">15.00</span>
+  <span class="hljs-attr">estados-atendidos:</span> [<span class="hljs-string">SP</span>, <span class="hljs-string">RJ</span>, <span class="hljs-string">MG</span>]</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@SpringBootApplication</span>
+<span class="hljs-meta">@ConfigurationPropertiesScan</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">PraticaFase4Application</span> { <span class="hljs-comment">/* … */</span> }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@RestController</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ConfigController</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> LojaProperties props;
+    ConfigController(LojaProperties props) { <span class="hljs-built_in">this</span>.props = props; }
+
+    <span class="hljs-meta">@GetMapping(&quot;/api/config&quot;)</span>
+    <span class="hljs-type">LojaProperties</span> <span class="hljs-title function_">mostrar</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> props; }
+}</code></pre></div>
+<p><strong>Verifique:</strong></p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> localhost:8080/api/config | jq
+
+<span class="hljs-comment"># agora quebre de propósito:</span>
+LOJA_DESCONTOMAXIMO=90 ./mvnw spring-boot:run</code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">***************************
+APPLICATION FAILED TO START
+***************************
+Binding to target LojaProperties failed:
+    Property: loja.descontoMaximo
+    Value: &quot;90&quot;
+    Reason: deve ser menor ou igual a 50.00</code></pre></div>
+<p>Falhar na subida é o comportamento desejado: o problema aparece no <em>deploy</em>, não no cliente.</p>
+<hr>
+<h2 id="nivel-3-intermediario">Nível 3 — Intermediário<a class="anchor" href="#nivel-3-intermediario" aria-label="Link para esta seção">#</a></h2>
+<h3 id="3-1-strategy-sem-um-unico-if">3.1 Strategy sem um único <code>if</code><a class="anchor" href="#3-1-strategy-sem-um-unico-if" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> adicionar uma modalidade nova sem tocar em código existente.
+<strong>Usa:</strong> tópico 1.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.frete;
+
+<span class="hljs-keyword">import</span> java.math.BigDecimal;
+<span class="hljs-keyword">import</span> java.util.*;
+<span class="hljs-keyword">import</span> java.util.function.Function;
+<span class="hljs-keyword">import</span> java.util.stream.Collectors;
+<span class="hljs-keyword">import</span> org.springframework.stereotype.*;
+<span class="hljs-keyword">import</span> org.springframework.web.bind.annotation.*;
+
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">CalculadoraFrete</span> {
+    <span class="hljs-type">String</span> <span class="hljs-title function_">modalidade</span><span class="hljs-params">()</span>;
+    <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">calcular</span><span class="hljs-params">(BigDecimal pesoKg, String uf)</span>;
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">FreteSedex</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">CalculadoraFrete</span> {
+    <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">modalidade</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;SEDEX&quot;</span>; }
+    <span class="hljs-keyword">public</span> <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">calcular</span><span class="hljs-params">(BigDecimal peso, String uf)</span> {
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">BigDecimal</span>(<span class="hljs-string">&quot;25.00&quot;</span>).add(peso.multiply(<span class="hljs-keyword">new</span> <span class="hljs-title class_">BigDecimal</span>(<span class="hljs-string">&quot;4.50&quot;</span>)));
+    }
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">FretePac</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">CalculadoraFrete</span> {
+    <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">modalidade</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;PAC&quot;</span>; }
+    <span class="hljs-keyword">public</span> <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">calcular</span><span class="hljs-params">(BigDecimal peso, String uf)</span> {
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">BigDecimal</span>(<span class="hljs-string">&quot;12.00&quot;</span>).add(peso.multiply(<span class="hljs-keyword">new</span> <span class="hljs-title class_">BigDecimal</span>(<span class="hljs-string">&quot;2.10&quot;</span>)));
+    }
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">FreteRetirada</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">CalculadoraFrete</span> {
+    <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">modalidade</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;RETIRADA&quot;</span>; }
+    <span class="hljs-keyword">public</span> <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">calcular</span><span class="hljs-params">(BigDecimal peso, String uf)</span> { <span class="hljs-keyword">return</span> BigDecimal.ZERO; }
+}
+
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">FreteService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Map&lt;String, CalculadoraFrete&gt; porModalidade;
+
+    FreteService(List&lt;CalculadoraFrete&gt; calculadoras) {        <span class="hljs-comment">// o Spring injeta TODAS</span>
+        <span class="hljs-built_in">this</span>.porModalidade = calculadoras.stream()
+            .collect(Collectors.toMap(CalculadoraFrete::modalidade, Function.identity()));
+    }
+
+    <span class="hljs-type">Set</span>&lt;String&gt; <span class="hljs-title function_">modalidades</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">TreeSet</span>&lt;&gt;(porModalidade.keySet()); }
+
+    <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">calcular</span><span class="hljs-params">(String modalidade, BigDecimal peso, String uf)</span> {
+        <span class="hljs-type">CalculadoraFrete</span> <span class="hljs-variable">c</span> <span class="hljs-operator">=</span> porModalidade.get(modalidade.toUpperCase());
+        <span class="hljs-keyword">if</span> (c == <span class="hljs-literal">null</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">IllegalArgumentException</span>(<span class="hljs-string">&quot;modalidade desconhecida: &quot;</span> + modalidade);
+        <span class="hljs-keyword">return</span> c.calcular(peso, uf);
+    }
+}
+
+<span class="hljs-meta">@RestController</span>
+<span class="hljs-meta">@RequestMapping(&quot;/api/frete&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">FreteController</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> FreteService service;
+    FreteController(FreteService service) { <span class="hljs-built_in">this</span>.service = service; }
+
+    <span class="hljs-meta">@GetMapping(&quot;/modalidades&quot;)</span> <span class="hljs-type">Set</span>&lt;String&gt; <span class="hljs-title function_">modalidades</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> service.modalidades(); }
+
+    <span class="hljs-meta">@GetMapping</span>
+    <span class="hljs-type">Map</span>&lt;String, Object&gt; <span class="hljs-title function_">calcular</span><span class="hljs-params">(<span class="hljs-meta">@RequestParam</span> String modalidade,
+                                 <span class="hljs-meta">@RequestParam</span> BigDecimal peso,
+                                 <span class="hljs-meta">@RequestParam</span> String uf)</span> {
+        <span class="hljs-keyword">return</span> Map.of(<span class="hljs-string">&quot;modalidade&quot;</span>, modalidade, <span class="hljs-string">&quot;valor&quot;</span>, service.calcular(modalidade, peso, uf));
+    }
+}</code></pre></div>
+<p><strong>Verifique:</strong></p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> localhost:8080/api/frete/modalidades | jq          <span class="hljs-comment"># [&quot;PAC&quot;,&quot;RETIRADA&quot;,&quot;SEDEX&quot;]</span>
+curl <span class="hljs-attr">-s</span> <span class="hljs-string">&quot;localhost:8080/api/frete?modalidade=sedex&amp;peso=2&amp;uf=SP&quot;</span> | jq .valor   <span class="hljs-comment"># 34.00</span></code></pre></div>
+<p><strong>O teste real do exercício:</strong> crie <code>FreteDrone implements CalculadoraFrete</code>, suba de novo e confirme que ele aparece em <code>/modalidades</code> <strong>sem</strong> você ter alterado <code>FreteService</code> nem o controller.</p>
+<hr>
+<h3 id="3-2-cliente-http-que-nao-derruba-a-sua-api">3.2 Cliente HTTP que não derruba a sua API<a class="anchor" href="#3-2-cliente-http-que-nao-derruba-a-sua-api" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> consumir um serviço externo com timeout e degradação.
+<strong>Usa:</strong> tópico 5.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.cep;
+
+<span class="hljs-keyword">import</span> java.time.Duration;
+<span class="hljs-keyword">import</span> org.slf4j.*;
+<span class="hljs-keyword">import</span> org.springframework.context.annotation.*;
+<span class="hljs-keyword">import</span> org.springframework.http.HttpStatusCode;
+<span class="hljs-keyword">import</span> org.springframework.http.client.SimpleClientHttpRequestFactory;
+<span class="hljs-keyword">import</span> org.springframework.stereotype.Service;
+<span class="hljs-keyword">import</span> org.springframework.web.bind.annotation.*;
+<span class="hljs-keyword">import</span> org.springframework.web.client.*;
+
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">Endereco</span><span class="hljs-params">(String cep, String logradouro, String bairro, String localidade, String uf)</span> {
+    <span class="hljs-keyword">static</span> <span class="hljs-type">Endereco</span> <span class="hljs-title function_">indisponivel</span><span class="hljs-params">(String cep)</span> { <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Endereco</span>(cep, <span class="hljs-literal">null</span>, <span class="hljs-literal">null</span>, <span class="hljs-literal">null</span>, <span class="hljs-literal">null</span>); }
+}
+
+<span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CepClientConfig</span> {
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">RestClient</span> <span class="hljs-title function_">viaCepClient</span><span class="hljs-params">(RestClient.Builder builder)</span> {
+        <span class="hljs-type">var</span> <span class="hljs-variable">factory</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleClientHttpRequestFactory</span>();
+        factory.setConnectTimeout(Duration.ofSeconds(<span class="hljs-number">2</span>));
+        factory.setReadTimeout(Duration.ofSeconds(<span class="hljs-number">3</span>));            <span class="hljs-comment">// sem isto, você espera para sempre</span>
+        <span class="hljs-keyword">return</span> builder.baseUrl(<span class="hljs-string">&quot;https://viacep.com.br/ws&quot;</span>).requestFactory(factory).build();
+    }
+}
+
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CepService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">final</span> <span class="hljs-type">Logger</span> <span class="hljs-variable">log</span> <span class="hljs-operator">=</span> LoggerFactory.getLogger(CepService.class);
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> RestClient client;
+
+    CepService(RestClient viaCepClient) { <span class="hljs-built_in">this</span>.client = viaCepClient; }
+
+    <span class="hljs-type">Endereco</span> <span class="hljs-title function_">buscar</span><span class="hljs-params">(String cep)</span> {
+        <span class="hljs-type">String</span> <span class="hljs-variable">limpo</span> <span class="hljs-operator">=</span> cep.replaceAll(<span class="hljs-string">&quot;\\D&quot;</span>, <span class="hljs-string">&quot;&quot;</span>);
+        <span class="hljs-keyword">if</span> (limpo.length() != <span class="hljs-number">8</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">IllegalArgumentException</span>(<span class="hljs-string">&quot;CEP deve ter 8 dígitos&quot;</span>);
+        <span class="hljs-keyword">try</span> {
+            <span class="hljs-keyword">return</span> client.get()
+                .uri(<span class="hljs-string">&quot;/{cep}/json&quot;</span>, limpo)
+                .retrieve()
+                .onStatus(HttpStatusCode::is4xxClientError,
+                    (req, res) -&gt; { <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">IllegalArgumentException</span>(<span class="hljs-string">&quot;CEP inválido: &quot;</span> + limpo); })
+                .body(Endereco.class);
+        } <span class="hljs-keyword">catch</span> (ResourceAccessException e) {                     <span class="hljs-comment">// timeout ou rede fora</span>
+            log.warn(<span class="hljs-string">&quot;ViaCEP indisponível ({}); seguindo sem endereço&quot;</span>, e.getMessage());
+            <span class="hljs-keyword">return</span> Endereco.indisponivel(limpo);                  <span class="hljs-comment">// degrada em vez de quebrar</span>
+        }
+    }
+}
+
+<span class="hljs-meta">@RestController</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CepController</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> CepService service;
+    CepController(CepService service) { <span class="hljs-built_in">this</span>.service = service; }
+
+    <span class="hljs-meta">@GetMapping(&quot;/api/cep/{cep}&quot;)</span>
+    <span class="hljs-type">Endereco</span> <span class="hljs-title function_">buscar</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> String cep)</span> { <span class="hljs-keyword">return</span> service.buscar(cep); }
+}</code></pre></div>
+<p><strong>Verifique:</strong></p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> localhost:8080/api/cep/01310100 | jq
+curl <span class="hljs-attr">-s</span> localhost:8080/api/cep/123 | jq            <span class="hljs-comment"># 400 (mensagem do IllegalArgumentException)</span></code></pre></div>
+<p><strong>Simule a queda do serviço externo</strong> apontando a <code>baseUrl</code> para uma porta morta (<code>http://localhost:9/ws</code>) e confirme que a sua API responde em ~2 s com o endereço vazio, em vez de travar.</p>
+<hr>
+<h3 id="3-3-rastreando-cada-requisicao">3.3 Rastreando cada requisição<a class="anchor" href="#3-3-rastreando-cada-requisicao" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> todo log de uma requisição carregar o mesmo identificador, e medir o tempo.
+<strong>Usa:</strong> tópico 4.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.observabilidade;
+
+<span class="hljs-keyword">import</span> jakarta.servlet.*;
+<span class="hljs-keyword">import</span> jakarta.servlet.http.*;
+<span class="hljs-keyword">import</span> java.io.IOException;
+<span class="hljs-keyword">import</span> java.util.*;
+<span class="hljs-keyword">import</span> org.slf4j.*;
+<span class="hljs-keyword">import</span> org.springframework.core.Ordered;
+<span class="hljs-keyword">import</span> org.springframework.core.annotation.Order;
+<span class="hljs-keyword">import</span> org.springframework.stereotype.Component;
+<span class="hljs-keyword">import</span> org.springframework.web.filter.OncePerRequestFilter;
+<span class="hljs-keyword">import</span> org.springframework.web.servlet.HandlerInterceptor;
+<span class="hljs-keyword">import</span> org.springframework.web.servlet.config.annotation.*;
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@Order(Ordered.HIGHEST_PRECEDENCE)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CorrelationIdFilter</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">OncePerRequestFilter</span> {
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-keyword">protected</span> <span class="hljs-type">void</span> <span class="hljs-title function_">doFilterInternal</span><span class="hljs-params">(HttpServletRequest req, HttpServletResponse res, FilterChain chain)</span>
+            <span class="hljs-keyword">throws</span> ServletException, IOException {
+        <span class="hljs-type">String</span> <span class="hljs-variable">id</span> <span class="hljs-operator">=</span> Optional.ofNullable(req.getHeader(<span class="hljs-string">&quot;X-Correlation-Id&quot;</span>))
+                            .filter(s -&gt; !s.isBlank())
+                            .orElse(UUID.randomUUID().toString().substring(<span class="hljs-number">0</span>, <span class="hljs-number">8</span>));
+        MDC.put(<span class="hljs-string">&quot;correlationId&quot;</span>, id);
+        res.setHeader(<span class="hljs-string">&quot;X-Correlation-Id&quot;</span>, id);
+        <span class="hljs-keyword">try</span> { chain.doFilter(req, res); } <span class="hljs-keyword">finally</span> { MDC.clear(); }
+    }
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">TempoInterceptor</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">HandlerInterceptor</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">final</span> <span class="hljs-type">Logger</span> <span class="hljs-variable">log</span> <span class="hljs-operator">=</span> LoggerFactory.getLogger(TempoInterceptor.class);
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">preHandle</span><span class="hljs-params">(HttpServletRequest req, HttpServletResponse res, Object handler)</span> {
+        req.setAttribute(<span class="hljs-string">&quot;inicio&quot;</span>, System.nanoTime());
+        <span class="hljs-keyword">return</span> <span class="hljs-literal">true</span>;
+    }
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">afterCompletion</span><span class="hljs-params">(HttpServletRequest req, HttpServletResponse res,
+                                          Object handler, Exception ex)</span> {
+        <span class="hljs-type">long</span> <span class="hljs-variable">ms</span> <span class="hljs-operator">=</span> (System.nanoTime() - (<span class="hljs-type">long</span>) req.getAttribute(<span class="hljs-string">&quot;inicio&quot;</span>)) / <span class="hljs-number">1_000_000</span>;
+        log.info(<span class="hljs-string">&quot;{} {} -&gt; {} em {} ms&quot;</span>, req.getMethod(), req.getRequestURI(), res.getStatus(), ms);
+    }
+}
+
+<span class="hljs-meta">@org</span>.springframework.context.annotation.Configuration
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">WebConfig</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">WebMvcConfigurer</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> TempoInterceptor interceptor;
+    WebConfig(TempoInterceptor interceptor) { <span class="hljs-built_in">this</span>.interceptor = interceptor; }
+
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">addInterceptors</span><span class="hljs-params">(InterceptorRegistry registry)</span> {
+        registry.addInterceptor(interceptor).addPathPatterns(<span class="hljs-string">&quot;/api/**&quot;</span>);
+    }
+}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">logging:</span>
+  <span class="hljs-attr">pattern:</span>
+    <span class="hljs-attr">console:</span> <span class="hljs-string">&quot;%d{HH:mm:ss} %-5level [%X{correlationId}] %logger{20} - %msg%n&quot;</span></code></pre></div>
+<p><strong>Verifique:</strong></p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-i</span> <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;X-Correlation-Id: teste-123&quot;</span> localhost:8080/api/produtos</code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">14:51:02 INFO  [teste-123] b.c.l.p.o.TempoInterceptor - GET /api/produtos -&gt; 200 em 4 ms</code></pre></div>
+<p>O cabeçalho volta na resposta, e o mesmo id aparece em <strong>todas</strong> as linhas de log daquela requisição.</p>
+<hr>
+<h2 id="nivel-4-avancado">Nível 4 — Avançado<a class="anchor" href="#nivel-4-avancado" aria-label="Link para esta seção">#</a></h2>
+<h3 id="4-1-desacoplando-com-eventos">4.1 Desacoplando com eventos<a class="anchor" href="#4-1-desacoplando-com-eventos" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> adicionar efeitos a uma operação sem alterar quem a executa.
+<strong>Usa:</strong> tópico 10.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.pedido;
+
+<span class="hljs-keyword">import</span> java.math.BigDecimal;
+<span class="hljs-keyword">import</span> java.time.Instant;
+<span class="hljs-keyword">import</span> java.util.concurrent.Executor;
+<span class="hljs-keyword">import</span> org.slf4j.*;
+<span class="hljs-keyword">import</span> org.springframework.context.ApplicationEventPublisher;
+<span class="hljs-keyword">import</span> org.springframework.context.event.EventListener;
+<span class="hljs-keyword">import</span> org.springframework.context.annotation.*;
+<span class="hljs-keyword">import</span> org.springframework.scheduling.annotation.*;
+<span class="hljs-keyword">import</span> org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+<span class="hljs-keyword">import</span> org.springframework.stereotype.*;
+<span class="hljs-keyword">import</span> org.springframework.web.bind.annotation.*;
+
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">PedidoConfirmado</span><span class="hljs-params">(Long pedidoId, String email, BigDecimal total, Instant em)</span> {}
+
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ApplicationEventPublisher eventos;
+    PedidoService(ApplicationEventPublisher eventos) { <span class="hljs-built_in">this</span>.eventos = eventos; }
+
+    <span class="hljs-type">Long</span> <span class="hljs-title function_">confirmar</span><span class="hljs-params">(String email, BigDecimal total)</span> {
+        <span class="hljs-type">Long</span> <span class="hljs-variable">id</span> <span class="hljs-operator">=</span> System.currentTimeMillis() % <span class="hljs-number">100000</span>;
+        <span class="hljs-comment">// … grava o pedido …</span>
+        eventos.publishEvent(<span class="hljs-keyword">new</span> <span class="hljs-title class_">PedidoConfirmado</span>(id, email, total, Instant.now()));
+        <span class="hljs-keyword">return</span> id;                       <span class="hljs-comment">// não conhece e-mail, estoque nem relatório</span>
+    }
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">EnviaEmail</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">final</span> <span class="hljs-type">Logger</span> <span class="hljs-variable">log</span> <span class="hljs-operator">=</span> LoggerFactory.getLogger(EnviaEmail.class);
+
+    <span class="hljs-meta">@Async(&quot;eventosExecutor&quot;)</span>
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">ao</span><span class="hljs-params">(PedidoConfirmado e)</span> <span class="hljs-keyword">throws</span> InterruptedException {
+        Thread.sleep(<span class="hljs-number">1500</span>);                                   <span class="hljs-comment">// simula um envio lento</span>
+        log.info(<span class="hljs-string">&quot;e-mail enviado para {} (pedido {})&quot;</span>, e.email(), e.pedidoId());
+    }
+}
+
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">BaixaEstoque</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">final</span> <span class="hljs-type">Logger</span> <span class="hljs-variable">log</span> <span class="hljs-operator">=</span> LoggerFactory.getLogger(BaixaEstoque.class);
+
+    <span class="hljs-meta">@EventListener(condition = &quot;#e.total &gt; 100&quot;)</span>               <span class="hljs-comment">// só pedidos acima de 100</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">ao</span><span class="hljs-params">(PedidoConfirmado e)</span> { log.info(<span class="hljs-string">&quot;reservando itens do pedido {}&quot;</span>, e.pedidoId()); }
+}
+
+<span class="hljs-meta">@Configuration</span>
+<span class="hljs-meta">@EnableAsync</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AsyncConfig</span> {
+    <span class="hljs-meta">@Bean(&quot;eventosExecutor&quot;)</span>
+    <span class="hljs-type">Executor</span> <span class="hljs-title function_">eventosExecutor</span><span class="hljs-params">()</span> {
+        <span class="hljs-type">var</span> <span class="hljs-variable">ex</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ThreadPoolTaskExecutor</span>();
+        ex.setCorePoolSize(<span class="hljs-number">2</span>); ex.setMaxPoolSize(<span class="hljs-number">4</span>); ex.setQueueCapacity(<span class="hljs-number">100</span>);
+        ex.setThreadNamePrefix(<span class="hljs-string">&quot;evt-&quot;</span>);
+        ex.initialize();
+        <span class="hljs-keyword">return</span> ex;
+    }
+}
+
+<span class="hljs-meta">@RestController</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoController</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PedidoService service;
+    PedidoController(PedidoService service) { <span class="hljs-built_in">this</span>.service = service; }
+
+    <span class="hljs-meta">@PostMapping(&quot;/api/pedidos/confirmar&quot;)</span>
+    <span class="hljs-type">Long</span> <span class="hljs-title function_">confirmar</span><span class="hljs-params">(<span class="hljs-meta">@RequestParam</span> String email, <span class="hljs-meta">@RequestParam</span> BigDecimal total)</span> {
+        <span class="hljs-keyword">return</span> service.confirmar(email, total);
+    }
+}</code></pre></div>
+<p><strong>Verifique:</strong></p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash"><span class="hljs-keyword">time</span> curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST <span class="hljs-string">&quot;localhost:8080/api/pedidos/confirmar?email=ana@x.com&amp;total=250&quot;</span>
+<span class="hljs-comment"># responde em milissegundos, mesmo com o e-mail levando 1,5 s</span></code></pre></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">14:58:01 INFO  [a1b2c3d4] BaixaEstoque - reservando itens do pedido 12345     ← síncrono
+14:58:02 INFO  [        ] EnviaEmail   - e-mail enviado para ana@x.com         ← thread evt-1</code></pre></div>
+<p>Repare em duas coisas: com <code>total=50</code>, o <code>BaixaEstoque</code> <strong>não</strong> roda (condição SpEL); e o listener assíncrono perde o <code>correlationId</code> do MDC — propagar esse contexto entre threads é um problema real, que a Fase 12 trata.</p>
+<p><strong>Vá além:</strong> troque <code>@EventListener</code> por <code>@TransactionalEventListener(phase = AFTER_COMMIT)</code> quando chegar à Fase 5, e veja por que isso importa.</p>
+<hr>
+<h3 id="4-2-um-aspecto-de-auditoria-e-a-armadilha-do-proxy">4.2 Um aspecto de auditoria (e a armadilha do proxy)<a class="anchor" href="#4-2-um-aspecto-de-auditoria-e-a-armadilha-do-proxy" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> escrever o seu próprio <code>@Transactional</code>, em miniatura.
+<strong>Usa:</strong> tópico 11.</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">package</span> br.com.loja.pratica.auditoria;
+
+<span class="hljs-keyword">import</span> java.lang.annotation.*;
+<span class="hljs-keyword">import</span> org.aspectj.lang.ProceedingJoinPoint;
+<span class="hljs-keyword">import</span> org.aspectj.lang.annotation.*;
+<span class="hljs-keyword">import</span> org.slf4j.*;
+<span class="hljs-keyword">import</span> org.springframework.stereotype.*;
+<span class="hljs-keyword">import</span> org.springframework.web.bind.annotation.*;
+
+<span class="hljs-meta">@Documented</span>
+<span class="hljs-meta">@Retention(RetentionPolicy.RUNTIME)</span>
+<span class="hljs-meta">@Target(ElementType.METHOD)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-meta">@interface</span> Auditar { <span class="hljs-type">String</span> <span class="hljs-title function_">acao</span><span class="hljs-params">()</span>; }
+
+<span class="hljs-meta">@Aspect</span>
+<span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AuditoriaAspect</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">final</span> <span class="hljs-type">Logger</span> <span class="hljs-variable">log</span> <span class="hljs-operator">=</span> LoggerFactory.getLogger(<span class="hljs-string">&quot;AUDITORIA&quot;</span>);
+
+    <span class="hljs-meta">@Around(&quot;@annotation(auditar)&quot;)</span>
+    <span class="hljs-type">Object</span> <span class="hljs-title function_">registrar</span><span class="hljs-params">(ProceedingJoinPoint jp, Auditar auditar)</span> <span class="hljs-keyword">throws</span> Throwable {
+        <span class="hljs-type">long</span> <span class="hljs-variable">inicio</span> <span class="hljs-operator">=</span> System.nanoTime();
+        <span class="hljs-keyword">try</span> {
+            <span class="hljs-type">Object</span> <span class="hljs-variable">resultado</span> <span class="hljs-operator">=</span> jp.proceed();
+            log.info(<span class="hljs-string">&quot;acao={} metodo={} status=OK ms={}&quot;</span>,
+                auditar.acao(), jp.getSignature().toShortString(), (System.nanoTime() - inicio) / <span class="hljs-number">1_000_000</span>);
+            <span class="hljs-keyword">return</span> resultado;
+        } <span class="hljs-keyword">catch</span> (Throwable ex) {
+            log.warn(<span class="hljs-string">&quot;acao={} metodo={} status=ERRO causa={}&quot;</span>,
+                auditar.acao(), jp.getSignature().toShortString(), ex.toString());
+            <span class="hljs-keyword">throw</span> ex;                                        <span class="hljs-comment">// nunca engula a exceção</span>
+        }
+    }
+}
+
+<span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CupomService</span> {
+
+    <span class="hljs-meta">@Auditar(acao = &quot;CUPOM_APLICADO&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">aplicar</span><span class="hljs-params">(String codigo)</span> {
+        <span class="hljs-keyword">if</span> (<span class="hljs-string">&quot;INVALIDO&quot;</span>.equals(codigo)) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">IllegalArgumentException</span>(<span class="hljs-string">&quot;cupom inválido&quot;</span>);
+        <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;cupom &quot;</span> + codigo + <span class="hljs-string">&quot; aplicado&quot;</span>;
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">aplicarDuas</span><span class="hljs-params">(String codigo)</span> {
+        aplicar(codigo);                 <span class="hljs-comment">// auto-invocação: NÃO passa pelo proxy, não é auditado</span>
+        <span class="hljs-keyword">return</span> <span class="hljs-built_in">this</span>.aplicar(codigo);     <span class="hljs-comment">// idem</span>
+    }
+}
+
+<span class="hljs-meta">@RestController</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CupomController</span> {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> CupomService service;
+    CupomController(CupomService service) { <span class="hljs-built_in">this</span>.service = service; }
+
+    <span class="hljs-meta">@PostMapping(&quot;/api/cupons/{codigo}&quot;)</span>        <span class="hljs-type">String</span> <span class="hljs-title function_">uma</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> String codigo)</span> { <span class="hljs-keyword">return</span> service.aplicar(codigo); }
+    <span class="hljs-meta">@PostMapping(&quot;/api/cupons/{codigo}/duplo&quot;)</span>  <span class="hljs-type">String</span> <span class="hljs-title function_">duas</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> String codigo)</span> { <span class="hljs-keyword">return</span> service.aplicarDuas(codigo); }
+}</code></pre></div>
+<p><strong>Verifique:</strong></p>
+<div class="code" data-lang="bash"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST localhost:8080/api/cupons/NATAL10        <span class="hljs-comment"># log: acao=CUPOM_APLICADO status=OK</span>
+curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST localhost:8080/api/cupons/INVALIDO       <span class="hljs-comment"># log: status=ERRO</span>
+curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST localhost:8080/api/cupons/NATAL10/duplo  <span class="hljs-comment"># UMA linha de log, não três!</span></code></pre></div>
+<p>A última chamada é o exercício de verdade: o método externo não está anotado, e as duas chamadas internas não passam pelo proxy. <strong>Conserte</strong> movendo <code>aplicar</code> para outro bean e injetando-o. Depois confirme com:</p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">System.out.println(service.getClass().getName());   <span class="hljs-comment">// ...CupomService$$SpringCGLIB$$0</span></code></pre></div>
+<hr>
+<h2 id="nivel-5-desafio">Nível 5 — Desafio<a class="anchor" href="#nivel-5-desafio" aria-label="Link para esta seção">#</a></h2>
+<h3 id="5-1-deixe-a-aplicacao-observavel">5.1 Deixe a aplicação observável<a class="anchor" href="#5-1-deixe-a-aplicacao-observavel" aria-label="Link para esta seção">#</a></h3>
+<p><strong>Objetivo:</strong> juntar tudo, sem solução pronta. Aqui você só recebe os critérios e os pontos de partida.
+<strong>Usa:</strong> tópicos 9, 10 e 11.</p>
+<p><strong>O que construir:</strong></p>
+<ol>
+<li>Um <code>HealthIndicator</code> chamado <code>viaCep</code> que consulte o serviço do exercício 3.2 e apareça em <code>/actuator/health</code> com a latência em milissegundos.</li>
+<li>Um contador <code>pedidos.confirmados</code> e um <code>Timer</code> <code>pedidos.confirmacao</code> registrados via <code>MeterRegistry</code>, alimentados pelo <code>PedidoService</code> do 4.1.</li>
+<li>Um <code>@Endpoint(id = &quot;cupons&quot;)</code> que devolva quantos cupons foram aplicados e quantos falharam, alimentado pelo aspecto do 4.2.</li>
+<li>A configuração do Actuator expondo apenas <code>health</code>, <code>info</code>, <code>metrics</code> e <code>prometheus</code>, em uma <strong>porta separada</strong>.</li>
+</ol>
+<p><strong>Critérios de aceite:</strong></p>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">[ ] GET :9090/actuator/health mostra o componente viaCep com status e latenciaMs
+[ ] Derrubar o serviço externo deixa o health DOWN, e a aplicação continua respondendo
+[ ] GET :9090/actuator/metrics/pedidos.confirmados cresce a cada POST de confirmação
+[ ] GET :9090/actuator/prometheus traz pedidos_confirmados_total
+[ ] GET :9090/actuator/cupons devolve {&quot;aplicados&quot;:N,&quot;falhas&quot;:M}
+[ ] GET :8080/actuator/health retorna 404 (o Actuator não está na porta da aplicação)
+[ ] Nenhuma métrica usa id de pedido ou e-mail como tag (cardinalidade)</code></pre></div>
+<p><strong>Pontos de partida:</strong></p>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component(&quot;viaCep&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">ViaCepHealth</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">HealthIndicator</span> {
+    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">Health</span> <span class="hljs-title function_">health</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* Health.up().withDetail(&quot;latenciaMs&quot;, …).build() */</span> }
+}</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-meta">@Endpoint(id = &quot;cupons&quot;)</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CuponsEndpoint</span> {
+    <span class="hljs-meta">@ReadOperation</span> <span class="hljs-type">Map</span>&lt;String, Long&gt; <span class="hljs-title function_">contagem</span><span class="hljs-params">()</span> { <span class="hljs-comment">/* … */</span> }
+}</code></pre></div>
+<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">management:</span>
+  <span class="hljs-attr">server.port:</span> <span class="hljs-number">9090</span>
+  <span class="hljs-attr">endpoints.web.exposure.include:</span> <span class="hljs-string">health,info,metrics,prometheus,cupons</span>
+  <span class="hljs-attr">endpoint.health.show-details:</span> <span class="hljs-string">always</span></code></pre></div>
+<p>Quando os sete critérios passarem, você fechou a Fase 4 na prática: injeção, configuração, web, validação, perfis, eventos, AOP e Actuator em um só projeto.</p>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-4.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/11-spring-aop.html"><span>Anterior</span><strong>11. Spring AOP</strong></a><a class="next" href="../fase-4/projeto-integrador.html"><span>Próxima</span><strong>Projeto integrador</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#nivel-1-primeiros-passos">Nível 1 — Primeiros passos</a></li><li class="l3"><a href="#1-1-a-primeira-rota">1.1 A primeira rota</a></li><li class="l3"><a href="#1-2-tres-beans-conversando">1.2 Três beans conversando</a></li><li class="l3"><a href="#1-3-o-mesmo-codigo-dois-ambientes">1.3 O mesmo código, dois ambientes</a></li><li class="l2"><a href="#nivel-2-fundamentos-aplicados">Nível 2 — Fundamentos aplicados</a></li><li class="l3"><a href="#2-1-crud-completo-com-os-codigos-http-certos">2.1 CRUD completo, com os códigos HTTP certos</a></li><li class="l3"><a href="#2-2-validacao-e-erros-no-padrao-rfc-9457">2.2 Validação e erros no padrão RFC 9457</a></li><li class="l3"><a href="#2-3-configuracao-tipada-que-falha-cedo">2.3 Configuração tipada que falha cedo</a></li><li class="l2"><a href="#nivel-3-intermediario">Nível 3 — Intermediário</a></li><li class="l3"><a href="#3-1-strategy-sem-um-unico-if">3.1 Strategy sem um único if</a></li><li class="l3"><a href="#3-2-cliente-http-que-nao-derruba-a-sua-api">3.2 Cliente HTTP que não derruba a sua API</a></li><li class="l3"><a href="#3-3-rastreando-cada-requisicao">3.3 Rastreando cada requisição</a></li><li class="l2"><a href="#nivel-4-avancado">Nível 4 — Avançado</a></li><li class="l3"><a href="#4-1-desacoplando-com-eventos">4.1 Desacoplando com eventos</a></li><li class="l3"><a href="#4-2-um-aspecto-de-auditoria-e-a-armadilha-do-proxy">4.2 Um aspecto de auditoria (e a armadilha do proxy)</a></li><li class="l2"><a href="#nivel-5-desafio">Nível 5 — Desafio</a></li><li class="l3"><a href="#5-1-deixe-a-aplicacao-observavel">5.1 Deixe a aplicação observável</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>
