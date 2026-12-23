@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autenticação: do login ao contexto de segurança · Spring Boot Estudos</title>
+<meta name="description" content="Autenticar é responder &quot;quem é você?&quot;. Esta aula segue o caminho completo de um login e padroniza as respostas de erro.">
+<meta property="og:title" content="Autenticação: do login ao contexto de segurança · Spring Boot Estudos">
+<meta property="og:description" content="Autenticar é responder &quot;quem é você?&quot;. Esta aula segue o caminho completo de um login e padroniza as respostas de erro.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" class="lg-bg"/><ellipse cx="16" cy="16" rx="11" ry="4.6" fill="none" class="lg-orbit" stroke-width="1.6" transform="rotate(-30 16 16)"/><path d="M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6" fill="none" class="lg-leaf" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <div class="style-pick"><button class="icon-btn style-btn" type="button" aria-label="Escolher estilo visual" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4c.6.7.2 3.1-2.6 3.1z"/></svg></button>
+    <ul class="style-menu" hidden role="menu"><li class="sm-title">Estilo visual</li>
+      <li><button type="button" data-style="hibrido" role="menuitemradio"><b>Híbrido</b><small>React + NestJS + Next.js</small></button></li>
+      <li><button type="button" data-style="react" role="menuitemradio"><b>React</b><small>react.dev: ciano</small></button></li>
+      <li><button type="button" data-style="nest" role="menuitemradio"><b>NestJS</b><small>docs.nestjs.com: vermelho</small></button></li>
+      <li><button type="button" data-style="next" role="menuitemradio"><b>Next.js</b><small>nextjs.org/docs: monocromático</small></button></li>
+    </ul></div>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link active" href="../fase-6/02-autenticacao.html">2. Autenticação</a></li><li><a class="side-link" href="../fase-6/03-usuarios-no-banco-com-userdetailsservice.html">3. Usuários no banco com `UserDetailsService`</a></li><li><a class="side-link" href="../fase-6/04-senhas.html">4. Senhas</a></li><li><a class="side-link" href="../fase-6/05-jwt.html">5. JWT</a></li><li><a class="side-link" href="../fase-6/06-resource-server.html">6. Resource Server</a></li><li><a class="side-link" href="../fase-6/07-refresh-tokens-rotacao-e-revogacao.html">7. Refresh tokens, rotação e revogação</a></li><li><a class="side-link" href="../fase-6/08-oauth-2-0.html">8. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/09-authorization-code-pkce-passo-a-passo.html">9. Authorization Code + PKCE, passo a passo</a></li><li><a class="side-link" href="../fase-6/10-openid-connect-e-login-social.html">10. OpenID Connect e login social</a></li><li><a class="side-link" href="../fase-6/11-rbac.html">11. RBAC</a></li><li><a class="side-link" href="../fase-6/12-autorizacao-de-metodo-e-posse-do-dado.html">12. Autorização de método e posse do dado</a></li><li><a class="side-link" href="../fase-6/13-cors.html">13. CORS</a></li><li><a class="side-link" href="../fase-6/14-csrf-e-cookies.html">14. CSRF e cookies</a></li><li><a class="side-link" href="../fase-6/15-endurecendo-a-api.html">15. Endurecendo a API</a></li><li><a class="side-link" href="../fase-6/16-owasp.html">16. OWASP</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc" data-kind="topic">
+<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 6</a><i>/</i><span>Autenticação</span></nav><p class="eyebrow">Fase 6 · Tópico 2 de 16</p><h1>Autenticação: do login ao contexto de segurança</h1></header>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#autenticacao-autorizacao">Autenticação × autorização</a></li><li><a href="#o-fluxo-de-um-login-por-senha">O fluxo de um login por senha</a></li><li><a href="#login-por-endpoint-com-json">Login por endpoint, com JSON</a></li><li><a href="#padronizando-401-e-403">Padronizando 401 e 403</a></li><li><a href="#lendo-o-usuario-autenticado">Lendo o usuário autenticado</a></li><li><a href="#eventos-de-autenticacao">Eventos de autenticação</a></li></ul></div>
+<p>Autenticar é responder &quot;quem é você?&quot;. Esta aula segue o caminho completo de um login e padroniza as respostas de erro.</p>
+<h2 id="autenticacao-autorizacao">Autenticação × autorização<a class="anchor" href="#autenticacao-autorizacao" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Conceito</th>
+<th>Pergunta</th>
+<th>Falha com</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Autenticação</strong> (<em>authN</em>)</td>
+<td>Quem é você?</td>
+<td><strong>401 Unauthorized</strong></td>
+</tr>
+<tr>
+<td><strong>Autorização</strong> (<em>authZ</em>)</td>
+<td>O que você pode fazer?</td>
+<td><strong>403 Forbidden</strong></td>
+</tr>
+</tbody>
+</table></div>
+<aside class="box box-aviso"><p class="box-title"><span class="box-ico" aria-hidden="true">⚠️</span>Os nomes dos status enganam</p><div class="box-body">
+<p><code>401 Unauthorized</code> significa, na prática, &quot;não autenticado&quot;. <code>403 Forbidden</code> significa &quot;autenticado, mas sem permissão&quot;. Devolver 403 para quem não enviou credencial confunde o cliente.</p>
+</div></aside>
+<h2 id="o-fluxo-de-um-login-por-senha">O fluxo de um login por senha<a class="anchor" href="#o-fluxo-de-um-login-por-senha" aria-label="Link para esta seção">#</a></h2>
+<div class="fluxo"><p class="fluxo-t">Do JSON ao contexto</p><div class="fluxo-l"><span class="fl-passo"><strong>Filtro</strong><small>lê a credencial</small></span><span class="fl-seta" aria-hidden="true">→</span><span class="fl-passo"><strong>Token</strong><small>não autenticado</small></span><span class="fl-seta" aria-hidden="true">→</span><span class="fl-passo"><strong>Manager</strong><small>consulta providers</small></span><span class="fl-seta" aria-hidden="true">→</span><span class="fl-passo"><strong>Provider</strong><small>carrega e confere</small></span><span class="fl-seta" aria-hidden="true">→</span><span class="fl-passo"><strong>Authentication</strong><small>autenticado</small></span><span class="fl-seta" aria-hidden="true">→</span><span class="fl-passo"><strong>Contexto</strong><small>disponível na thread</small></span></div></div>
+<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">1. Filtro lê usuário e senha
+2. Cria UsernamePasswordAuthenticationToken (NÃO autenticado)
+3. AuthenticationManager (ProviderManager) pergunta aos AuthenticationProviders
+4. DaoAuthenticationProvider:
+     a. UserDetailsService.loadUserByUsername(login) → UserDetails
+     b. PasswordEncoder.matches(senhaDigitada, hashDoBanco)
+5. Sucesso → Authentication AUTENTICADO, com authorities
+6. Guardado no SecurityContextHolder</code></pre></div>
+<h2 id="login-por-endpoint-com-json">Login por endpoint, com JSON<a class="anchor" href="#login-por-endpoint-com-json" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/auth/LoginRequest.java">src/main/java/br/com/loja/auth/LoginRequest.java</span><span class="code-lang">java</span><span class="code-n">8 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">LoginRequest</span><span class="hljs-params">(@NotBlank @Email String email,
+                           @NotBlank String senha)</span> {
+
+    <span class="hljs-meta">@Override</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">String</span> <span class="hljs-title function_">toString</span><span class="hljs-params">()</span> {                      <span class="hljs-comment">// ① nunca deixe a senha chegar ao log</span>
+        <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;LoginRequest[email=%s, senha=***]&quot;</span>.formatted(email);
+    }
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/auth/AuthController.java">src/main/java/br/com/loja/auth/AuthController.java</span><span class="code-lang">java</span><span class="code-n">20 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@RestController</span>
+<span class="hljs-meta">@RequestMapping(&quot;/api/auth&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">AuthController</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> AuthenticationManager authManager;
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> TokenService tokens;
+
+    <span class="hljs-type">public</span> <span class="hljs-title function_">AuthController</span><span class="hljs-params">(AuthenticationManager authManager, TokenService tokens)</span> {
+        <span class="hljs-built_in">this</span>.authManager = authManager;
+        <span class="hljs-built_in">this</span>.tokens = tokens;
+    }
+
+    <span class="hljs-meta">@PostMapping(&quot;/login&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">TokenResposta</span> <span class="hljs-title function_">login</span><span class="hljs-params">(<span class="hljs-meta">@Valid</span> <span class="hljs-meta">@RequestBody</span> LoginRequest req)</span> {
+        <span class="hljs-type">Authentication</span> <span class="hljs-variable">auth</span> <span class="hljs-operator">=</span> authManager.authenticate(
+            UsernamePasswordAuthenticationToken.unauthenticated(req.email(), req.senha()));
+
+        <span class="hljs-keyword">return</span> tokens.emitir((UsuarioAutenticado) auth.getPrincipal());    <span class="hljs-comment">// aula 5</span>
+    }
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/SecurityConfig.java">src/main/java/br/com/loja/config/SecurityConfig.java</span><span class="code-lang">java</span><span class="code-n">4 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">AuthenticationManager</span> <span class="hljs-title function_">authenticationManager</span><span class="hljs-params">(AuthenticationConfiguration cfg)</span> <span class="hljs-keyword">throws</span> Exception {
+    <span class="hljs-keyword">return</span> cfg.getAuthenticationManager();
+}</code></pre></div>
+<h2 id="padronizando-401-e-403">Padronizando 401 e 403<a class="anchor" href="#padronizando-401-e-403" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/SecurityConfig.java">src/main/java/br/com/loja/config/SecurityConfig.java</span><span class="code-lang">java</span><span class="code-n">3 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">http.exceptionHandling(e -&gt; e
+    .authenticationEntryPoint((req, res, ex) -&gt; problema(res, <span class="hljs-number">401</span>, <span class="hljs-string">&quot;Não autenticado&quot;</span>, req))
+    .accessDeniedHandler((req, res, ex) -&gt; problema(res, <span class="hljs-number">403</span>, <span class="hljs-string">&quot;Acesso negado&quot;</span>, req)));</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/SecurityConfig.java">src/main/java/br/com/loja/config/SecurityConfig.java</span><span class="code-lang">java</span><span class="code-n">9 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">problema</span><span class="hljs-params">(HttpServletResponse res, <span class="hljs-type">int</span> status, String titulo,
+                             HttpServletRequest req)</span> <span class="hljs-keyword">throws</span> IOException {
+    res.setStatus(status);
+    res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+    res.setCharacterEncoding(StandardCharsets.UTF_8.name());
+    res.getWriter().write(<span class="hljs-string">&quot;&quot;&quot;
+        {&quot;type&quot;:&quot;about:blank&quot;,&quot;title&quot;:&quot;%s&quot;,&quot;status&quot;:%d,&quot;instance&quot;:&quot;%s&quot;}&quot;&quot;&quot;</span>
+        .formatted(titulo, status, req.getRequestURI()));
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/erro/SegurancaExceptionHandler.java">src/main/java/br/com/loja/erro/SegurancaExceptionHandler.java</span><span class="code-lang">java</span><span class="code-n">11 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@RestControllerAdvice</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">SegurancaExceptionHandler</span> {
+
+    <span class="hljs-meta">@ExceptionHandler(AuthenticationException.class)</span>
+    <span class="hljs-type">ProblemDetail</span> <span class="hljs-title function_">naoAutenticado</span><span class="hljs-params">(AuthenticationException ex)</span> {
+        <span class="hljs-type">ProblemDetail</span> <span class="hljs-variable">pd</span> <span class="hljs-operator">=</span> ProblemDetail.forStatusAndDetail(
+            HttpStatus.UNAUTHORIZED, <span class="hljs-string">&quot;Credenciais inválidas&quot;</span>);    <span class="hljs-comment">// ① mensagem ÚNICA</span>
+        pd.setTitle(<span class="hljs-string">&quot;Não autenticado&quot;</span>);
+        <span class="hljs-keyword">return</span> pd;
+    }
+}</code></pre></div>
+<aside class="box box-erro"><p class="box-title"><span class="box-ico" aria-hidden="true">🚫</span>Mensagens diferentes permitem enumerar usuários</p><div class="box-body">
+<p>&quot;E-mail não cadastrado&quot; e &quot;senha incorreta&quot; entregam ao atacante a lista de quem tem conta. A resposta precisa ser <strong>idêntica</strong> nos dois casos — inclusive no tempo de resposta, idealmente.</p>
+</div></aside>
+<h2 id="lendo-o-usuario-autenticado">Lendo o usuário autenticado<a class="anchor" href="#lendo-o-usuario-autenticado" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/usuario/EuController.java">src/main/java/br/com/loja/usuario/EuController.java</span><span class="code-lang">java</span><span class="code-n">8 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping(&quot;/api/eu&quot;)</span>
+<span class="hljs-type">Map</span>&lt;String, Object&gt; <span class="hljs-title function_">eu</span><span class="hljs-params">(Authentication auth,
+                       <span class="hljs-meta">@AuthenticationPrincipal</span> UsuarioAutenticado usuario)</span> {
+    <span class="hljs-keyword">return</span> Map.of(
+        <span class="hljs-string">&quot;id&quot;</span>, usuario.getId(),
+        <span class="hljs-string">&quot;email&quot;</span>, auth.getName(),
+        <span class="hljs-string">&quot;papeis&quot;</span>, auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/comum/ContextoUsuario.java">src/main/java/br/com/loja/comum/ContextoUsuario.java</span><span class="code-lang">java</span><span class="code-n">11 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ContextoUsuario</span> {
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">UsuarioAutenticado</span> <span class="hljs-title function_">atual</span><span class="hljs-params">()</span> {
+        <span class="hljs-type">Authentication</span> <span class="hljs-variable">a</span> <span class="hljs-operator">=</span> SecurityContextHolder.getContext().getAuthentication();
+        <span class="hljs-keyword">if</span> (a == <span class="hljs-literal">null</span> || !a.isAuthenticated() || a <span class="hljs-keyword">instanceof</span> AnonymousAuthenticationToken) {
+            <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">IllegalStateException</span>(<span class="hljs-string">&quot;sem usuário autenticado&quot;</span>);
+        }
+        <span class="hljs-keyword">return</span> (UsuarioAutenticado) a.getPrincipal();
+    }
+}</code></pre></div>
+<aside class="box box-aviso"><p class="box-title"><span class="box-ico" aria-hidden="true">⚠️</span>O contexto é preso à thread</p><div class="box-body">
+<p>Em <code>@Async</code> ou <code>CompletableFuture</code>, o <code>SecurityContext</code> <strong>não</strong> é propagado sozinho. Use <code>DelegatingSecurityContextExecutor</code> (Fase 4, aula 15).</p>
+</div></aside>
+<h2 id="eventos-de-autenticacao">Eventos de autenticação<a class="anchor" href="#eventos-de-autenticacao" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/auth/TentativasDeLogin.java">src/main/java/br/com/loja/auth/TentativasDeLogin.java</span><span class="code-lang">java</span><span class="code-n">28 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">TentativasDeLogin</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">final</span> <span class="hljs-type">Logger</span> <span class="hljs-variable">log</span> <span class="hljs-operator">=</span> LoggerFactory.getLogger(TentativasDeLogin.class);
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> UsuarioRepository repo;
+
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">falhou</span><span class="hljs-params">(AuthenticationFailureBadCredentialsException e)</span> {
+        <span class="hljs-type">String</span> <span class="hljs-variable">email</span> <span class="hljs-operator">=</span> String.valueOf(e.getAuthentication().getName());
+        repo.findByEmailIgnoreCase(email).ifPresent(u -&gt; {
+            u.registrarFalha();
+            <span class="hljs-keyword">if</span> (u.getFalhasLogin() &gt;= <span class="hljs-number">10</span>) u.bloquearPor(Duration.ofMinutes(<span class="hljs-number">15</span>));
+        });
+        log.warn(<span class="hljs-string">&quot;falha de login email={}&quot;</span>, mascarar(email));          <span class="hljs-comment">// ① e-mail mascarado</span>
+    }
+
+    <span class="hljs-meta">@EventListener</span>
+    <span class="hljs-meta">@Transactional</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">sucesso</span><span class="hljs-params">(AuthenticationSuccessEvent e)</span> {
+        repo.findByEmailIgnoreCase(e.getAuthentication().getName()).ifPresent(Usuario::zerarFalhas);
+    }
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">String</span> <span class="hljs-title function_">mascarar</span><span class="hljs-params">(String email)</span> {
+        <span class="hljs-type">int</span> <span class="hljs-variable">at</span> <span class="hljs-operator">=</span> email.indexOf(<span class="hljs-string">&#x27;@&#x27;</span>);
+        <span class="hljs-keyword">return</span> at &lt;= <span class="hljs-number">1</span> ? <span class="hljs-string">&quot;***&quot;</span> : email.charAt(<span class="hljs-number">0</span>) + <span class="hljs-string">&quot;***&quot;</span> + email.substring(at);
+    }
+}</code></pre></div>
+<aside class="box box-mapa"><p class="box-title"><span class="box-ico" aria-hidden="true">🗺️</span>Mapa mental</p><div class="box-body">
+<p>401 é &quot;não sei quem é você&quot;; 403 é &quot;sei, e você não pode&quot;.
+O caminho é: filtro → token não autenticado → manager → provider → <code>UserDetailsService</code> + <code>PasswordEncoder</code> → contexto.
+Mensagem de falha <strong>única</strong>, sempre.
+Erros da cadeia precisam de <code>AuthenticationEntryPoint</code> e <code>AccessDeniedHandler</code>.
+O contexto vive na thread: cuidado com código assíncrono.</p>
+</div></aside>
+<section class="quiz" aria-label="Quiz"><div class="quiz-cab"><h2 id="quiz">Quiz: teste o que entendeu<a class="anchor" href="#quiz">#</a></h2><p class="quiz-sub">4 perguntas. Clique na alternativa que você acha certa.</p></div><ol class="q-lista"><li class="q-item"><p class="q-pergunta"><span>Um cliente envia um token expirado. Qual status é o correto?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>401, porque a identidade não pôde ser estabelecida</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>403, porque o acesso foi negado</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>400, porque o token está malformado</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>419</span></button></div><p class="q-fb" hidden>403 é para quem está autenticado e não tem permissão. Token inválido ou expirado é falha de autenticação.</p></li><li class="q-item"><p class="q-pergunta"><span>Por que o <code>record LoginRequest</code> sobrescreve <code>toString()</code>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque o <code>toString</code> padrão de um record imprime todos os campos, incluindo a senha, e ele pode parar no log</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Para melhorar o desempenho da serialização</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque o Jackson exige</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Para validar o formato do e-mail</span></button></div><p class="q-fb" hidden>Senha em log é um incidente de segurança, mesmo em log de desenvolvimento.</p></li><li class="q-item"><p class="q-pergunta"><span>Por que login com e-mail inexistente e com senha errada devem responder exatamente igual?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Para impedir a enumeração de usuários cadastrados</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Para simplificar o código</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque o Spring não distingue os dois casos</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Para melhorar a experiência do usuário</span></button></div><p class="q-fb" hidden>O Spring já ajuda: por padrão, <code>UsernameNotFoundException</code> é convertida em <code>BadCredentialsException</code>.</p></li><li class="q-item"><p class="q-pergunta"><span>O que acontece com o <code>SecurityContext</code> dentro de um método <code>@Async</code>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Não é propagado por padrão: a nova thread não enxerga o usuário autenticado</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>É copiado automaticamente</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>É propagado apenas se o método for <code>@Transactional</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>A chamada falha com exceção</span></button></div><p class="q-fb" hidden><code>DelegatingSecurityContextExecutor</code> resolve, embrulhando o executor.</p></li></ol><p class="quiz-placar" hidden></p></section>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-6.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/01-spring-security.html"><span>Anterior</span><strong>1. Spring Security</strong></a><a class="next" href="../fase-6/03-usuarios-no-banco-com-userdetailsservice.html"><span>Próxima</span><strong>3. Usuários no banco com `UserDetailsService`</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#autenticacao-autorizacao">Autenticação × autorização</a></li><li class="l2"><a href="#o-fluxo-de-um-login-por-senha">O fluxo de um login por senha</a></li><li class="l2"><a href="#login-por-endpoint-com-json">Login por endpoint, com JSON</a></li><li class="l2"><a href="#padronizando-401-e-403">Padronizando 401 e 403</a></li><li class="l2"><a href="#lendo-o-usuario-autenticado">Lendo o usuário autenticado</a></li><li class="l2"><a href="#eventos-de-autenticacao">Eventos de autenticação</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

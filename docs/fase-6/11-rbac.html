@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RBAC: papéis e permissões · Spring Boot Estudos</title>
+<meta name="description" content="Com a identidade resolvida, vem a pergunta seguinte: o que cada pessoa pode fazer? RBAC organiza isso em papéis, em vez de permissões soltas por usuário.">
+<meta property="og:title" content="RBAC: papéis e permissões · Spring Boot Estudos">
+<meta property="og:description" content="Com a identidade resolvida, vem a pergunta seguinte: o que cada pessoa pode fazer? RBAC organiza isso em papéis, em vez de permissões soltas por usuário.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" class="lg-bg"/><ellipse cx="16" cy="16" rx="11" ry="4.6" fill="none" class="lg-orbit" stroke-width="1.6" transform="rotate(-30 16 16)"/><path d="M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6" fill="none" class="lg-leaf" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <div class="style-pick"><button class="icon-btn style-btn" type="button" aria-label="Escolher estilo visual" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4c.6.7.2 3.1-2.6 3.1z"/></svg></button>
+    <ul class="style-menu" hidden role="menu"><li class="sm-title">Estilo visual</li>
+      <li><button type="button" data-style="hibrido" role="menuitemradio"><b>Híbrido</b><small>React + NestJS + Next.js</small></button></li>
+      <li><button type="button" data-style="react" role="menuitemradio"><b>React</b><small>react.dev: ciano</small></button></li>
+      <li><button type="button" data-style="nest" role="menuitemradio"><b>NestJS</b><small>docs.nestjs.com: vermelho</small></button></li>
+      <li><button type="button" data-style="next" role="menuitemradio"><b>Next.js</b><small>nextjs.org/docs: monocromático</small></button></li>
+    </ul></div>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao.html">2. Autenticação</a></li><li><a class="side-link" href="../fase-6/03-usuarios-no-banco-com-userdetailsservice.html">3. Usuários no banco com `UserDetailsService`</a></li><li><a class="side-link" href="../fase-6/04-senhas.html">4. Senhas</a></li><li><a class="side-link" href="../fase-6/05-jwt.html">5. JWT</a></li><li><a class="side-link" href="../fase-6/06-resource-server.html">6. Resource Server</a></li><li><a class="side-link" href="../fase-6/07-refresh-tokens-rotacao-e-revogacao.html">7. Refresh tokens, rotação e revogação</a></li><li><a class="side-link" href="../fase-6/08-oauth-2-0.html">8. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/09-authorization-code-pkce-passo-a-passo.html">9. Authorization Code + PKCE, passo a passo</a></li><li><a class="side-link" href="../fase-6/10-openid-connect-e-login-social.html">10. OpenID Connect e login social</a></li><li><a class="side-link active" href="../fase-6/11-rbac.html">11. RBAC</a></li><li><a class="side-link" href="../fase-6/12-autorizacao-de-metodo-e-posse-do-dado.html">12. Autorização de método e posse do dado</a></li><li><a class="side-link" href="../fase-6/13-cors.html">13. CORS</a></li><li><a class="side-link" href="../fase-6/14-csrf-e-cookies.html">14. CSRF e cookies</a></li><li><a class="side-link" href="../fase-6/15-endurecendo-a-api.html">15. Endurecendo a API</a></li><li><a class="side-link" href="../fase-6/16-owasp.html">16. OWASP</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc" data-kind="topic">
+<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 6</a><i>/</i><span>RBAC</span></nav><p class="eyebrow">Fase 6 · Tópico 11 de 16</p><h1>RBAC: papéis e permissões</h1></header>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#a-pegadinha-do-role">A pegadinha do ROLE_</a></li><li><a href="#o-modelo-no-banco">O modelo no banco</a></li><li><a href="#a-matriz-documente-antes-de-codar">A matriz: documente antes de codar</a></li><li><a href="#papeis-e-permissoes-no-token">Papéis e permissões no token</a></li><li><a href="#regras-por-rota">Regras por rota</a></li><li><a href="#hierarquia">Hierarquia</a></li><li><a href="#administrando-papeis-com-cuidado">Administrando papéis, com cuidado</a></li><li><a href="#quando-rbac-fica-pequeno">Quando RBAC fica pequeno</a></li></ul></div>
+<p>Com a identidade resolvida, vem a pergunta seguinte: o que cada pessoa pode fazer? RBAC organiza isso em papéis, em vez de permissões soltas por usuário.</p>
+<div class="code com-arquivo" data-lang="texto"><div class="code-head"><span class="code-file" title="o modelo">o modelo</span><span class="code-lang">texto</span><span class="code-n">3 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Usuário ──(tem)──► Papel ──(concede)──► Permissão
+  Ana               GERENTE             pedido:ler, pedido:cancelar, relatorio:ver
+  Bruno             ATENDENTE           pedido:ler, pedido:criar</code></pre></div>
+<h2 id="a-pegadinha-do-role">A pegadinha do <code>ROLE_</code><a class="anchor" href="#a-pegadinha-do-role" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Você escreve</th>
+<th>O Spring procura</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hasRole(&quot;ADMIN&quot;)</code></td>
+<td>authority <code>ROLE_ADMIN</code></td>
+</tr>
+<tr>
+<td><code>hasAuthority(&quot;ROLE_ADMIN&quot;)</code></td>
+<td>authority <code>ROLE_ADMIN</code></td>
+</tr>
+<tr>
+<td><code>hasAuthority(&quot;pedido:cancelar&quot;)</code></td>
+<td>authority <code>pedido:cancelar</code></td>
+</tr>
+<tr>
+<td><code>hasAnyRole(&quot;ADMIN&quot;,&quot;GERENTE&quot;)</code></td>
+<td><code>ROLE_ADMIN</code> <strong>ou</strong> <code>ROLE_GERENTE</code></td>
+</tr>
+</tbody>
+</table></div>
+<aside class="box box-erro"><p class="box-title"><span class="box-ico" aria-hidden="true">🚫</span><code>hasRole(&quot;ROLE_ADMIN&quot;)</code></p><div class="box-body">
+<p>O Spring acrescenta o prefixo sozinho, então isso procura <code>ROLE_ROLE_ADMIN</code> e nega acesso a todo mundo — sem nenhum erro no log que explique.</p>
+</div></aside>
+<p>Convenção prática: <strong>papéis</strong> (<code>ROLE_*</code>) para perfis grosseiros, <strong>authorities finas</strong> (<code>recurso:ação</code>) para permissões específicas.</p>
+<h2 id="o-modelo-no-banco">O modelo no banco<a class="anchor" href="#o-modelo-no-banco" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="sql"><div class="code-head"><span class="code-file" title="src/main/resources/db/migration/V23__permissoes.sql">src/main/resources/db/migration/V23__permissoes.sql</span><span class="code-lang">sql</span><span class="code-n">24 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">create table</span> permissao (
+  id   <span class="hljs-type">bigint</span>      generated always <span class="hljs-keyword">as</span> <span class="hljs-keyword">identity</span> <span class="hljs-keyword">primary key</span>,
+  nome <span class="hljs-type">varchar</span>(<span class="hljs-number">60</span>) <span class="hljs-keyword">not null</span> <span class="hljs-keyword">unique</span>                  <span class="hljs-comment">-- recurso:acao</span>
+);
+
+<span class="hljs-keyword">create table</span> papel_permissao (
+  papel_id     <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> papel(id)     <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+  permissao_id <span class="hljs-type">bigint</span> <span class="hljs-keyword">not null</span> <span class="hljs-keyword">references</span> permissao(id) <span class="hljs-keyword">on</span> <span class="hljs-keyword">delete</span> cascade,
+  <span class="hljs-keyword">primary key</span> (papel_id, permissao_id)
+);
+
+<span class="hljs-keyword">insert into</span> permissao (nome) <span class="hljs-keyword">values</span>
+  (<span class="hljs-string">&#x27;pedido:ler&#x27;</span>), (<span class="hljs-string">&#x27;pedido:criar&#x27;</span>), (<span class="hljs-string">&#x27;pedido:cancelar&#x27;</span>),
+  (<span class="hljs-string">&#x27;produto:ler&#x27;</span>), (<span class="hljs-string">&#x27;produto:escrever&#x27;</span>),
+  (<span class="hljs-string">&#x27;usuario:ler&#x27;</span>), (<span class="hljs-string">&#x27;usuario:escrever&#x27;</span>), (<span class="hljs-string">&#x27;relatorio:ver&#x27;</span>);
+
+<span class="hljs-keyword">insert into</span> papel_permissao (papel_id, permissao_id)
+<span class="hljs-keyword">select</span> p.id, pe.id <span class="hljs-keyword">from</span> papel p, permissao pe <span class="hljs-keyword">where</span> p.nome <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;ADMIN&#x27;</span>;
+
+<span class="hljs-keyword">insert into</span> papel_permissao (papel_id, permissao_id)
+<span class="hljs-keyword">select</span> p.id, pe.id <span class="hljs-keyword">from</span> papel p
+<span class="hljs-keyword">join</span> permissao pe <span class="hljs-keyword">on</span> pe.nome <span class="hljs-keyword">in</span>
+  (<span class="hljs-string">&#x27;pedido:ler&#x27;</span>,<span class="hljs-string">&#x27;pedido:criar&#x27;</span>,<span class="hljs-string">&#x27;pedido:cancelar&#x27;</span>,<span class="hljs-string">&#x27;produto:ler&#x27;</span>,<span class="hljs-string">&#x27;relatorio:ver&#x27;</span>)
+<span class="hljs-keyword">where</span> p.nome <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;GERENTE&#x27;</span>;</code></pre></div>
+<h2 id="a-matriz-documente-antes-de-codar">A matriz: documente antes de codar<a class="anchor" href="#a-matriz-documente-antes-de-codar" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Operação</th>
+<th>USER</th>
+<th>GERENTE</th>
+<th>ADMIN</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ver o próprio pedido</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Ver pedido de qualquer um</td>
+<td>✗</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Criar pedido</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Cancelar pedido</td>
+<td>Só o próprio, em 24 h</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Cadastrar produto</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Ver relatórios</td>
+<td>✗</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Gerenciar usuários</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓</td>
+</tr>
+</tbody>
+</table></div>
+<p>Essa tabela é o que você traduz em código e o que o revisor confere. Sem ela, cada rota vira uma decisão improvisada.</p>
+<h2 id="papeis-e-permissoes-no-token">Papéis e permissões no token<a class="anchor" href="#papeis-e-permissoes-no-token" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/JwtConversorConfig.java">src/main/java/br/com/loja/config/JwtConversorConfig.java</span><span class="code-lang">java</span><span class="code-n">17 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">JwtAuthenticationConverter</span> <span class="hljs-title function_">conversor</span><span class="hljs-params">()</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">authorities</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">JwtGrantedAuthoritiesConverter</span>();
+    authorities.setAuthoritiesClaimName(<span class="hljs-string">&quot;roles&quot;</span>);
+    authorities.setAuthorityPrefix(<span class="hljs-string">&quot;ROLE_&quot;</span>);
+
+    <span class="hljs-type">var</span> <span class="hljs-variable">conversor</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">JwtAuthenticationConverter</span>();
+    conversor.setJwtGrantedAuthoritiesConverter(jwt -&gt; {
+        <span class="hljs-type">var</span> <span class="hljs-variable">lista</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;GrantedAuthority&gt;(
+            Objects.requireNonNull(authorities.convert(jwt)));
+
+        <span class="hljs-type">List</span>&lt;String&gt; <span class="hljs-variable">perms</span> <span class="hljs-operator">=</span> jwt.getClaimAsStringList(<span class="hljs-string">&quot;perms&quot;</span>);
+        <span class="hljs-keyword">if</span> (perms != <span class="hljs-literal">null</span>) perms.forEach(p -&gt; lista.add(<span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleGrantedAuthority</span>(p)));
+        <span class="hljs-keyword">return</span> lista;
+    });
+    <span class="hljs-keyword">return</span> conversor;
+}</code></pre></div>
+<aside class="box box-dica"><p class="box-title"><span class="box-ico" aria-hidden="true">💡</span>Token não é lugar para 200 permissões</p><div class="box-body">
+<p>Cada requisição carrega o token inteiro. Um meio-termo comum: papéis no token, permissões resolvidas no servidor com cache (Fase 5, aula 20).</p>
+</div></aside>
+<h2 id="regras-por-rota">Regras por rota<a class="anchor" href="#regras-por-rota" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/SecurityConfig.java">src/main/java/br/com/loja/config/SecurityConfig.java</span><span class="code-lang">java</span><span class="code-n">8 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">http.authorizeHttpRequests(a -&gt; a
+    .requestMatchers(<span class="hljs-string">&quot;/api/auth/**&quot;</span>).permitAll()
+    .requestMatchers(HttpMethod.GET,    <span class="hljs-string">&quot;/api/produtos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;produto:ler&quot;</span>)
+    .requestMatchers(HttpMethod.POST,   <span class="hljs-string">&quot;/api/produtos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;produto:escrever&quot;</span>)
+    .requestMatchers(HttpMethod.DELETE, <span class="hljs-string">&quot;/api/produtos/**&quot;</span>).hasRole(<span class="hljs-string">&quot;ADMIN&quot;</span>)
+    .requestMatchers(<span class="hljs-string">&quot;/api/relatorios/**&quot;</span>).hasAnyRole(<span class="hljs-string">&quot;GERENTE&quot;</span>, <span class="hljs-string">&quot;ADMIN&quot;</span>)
+    .requestMatchers(<span class="hljs-string">&quot;/api/admin/**&quot;</span>).hasRole(<span class="hljs-string">&quot;ADMIN&quot;</span>)
+    .anyRequest().authenticated());</code></pre></div>
+<h2 id="hierarquia">Hierarquia<a class="anchor" href="#hierarquia" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/HierarquiaConfig.java">src/main/java/br/com/loja/config/HierarquiaConfig.java</span><span class="code-lang">java</span><span class="code-n">14 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-keyword">static</span> <span class="hljs-type">RoleHierarchy</span> <span class="hljs-title function_">roleHierarchy</span><span class="hljs-params">()</span> {
+    <span class="hljs-keyword">return</span> RoleHierarchyImpl.fromHierarchy(<span class="hljs-string">&quot;&quot;&quot;
+        ROLE_ADMIN &gt; ROLE_GERENTE
+        ROLE_GERENTE &gt; ROLE_USER
+        &quot;&quot;&quot;</span>);
+}
+
+<span class="hljs-meta">@Bean</span>
+<span class="hljs-keyword">static</span> <span class="hljs-type">MethodSecurityExpressionHandler</span> <span class="hljs-title function_">methodSecurityExpressionHandler</span><span class="hljs-params">(RoleHierarchy hierarquia)</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">handler</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">DefaultMethodSecurityExpressionHandler</span>();
+    handler.setRoleHierarchy(hierarquia);          <span class="hljs-comment">// faz @PreAuthorize respeitar a hierarquia</span>
+    <span class="hljs-keyword">return</span> handler;
+}</code></pre></div>
+<aside class="box box-nota"><p class="box-title"><span class="box-ico" aria-hidden="true">📌</span>Confira a API da sua versão</p><div class="box-body">
+<p><code>RoleHierarchyImpl.fromHierarchy</code> e a forma de ligar a hierarquia a <code>authorizeHttpRequests</code> mudaram entre versões do Spring Security.</p>
+</div></aside>
+<h2 id="administrando-papeis-com-cuidado">Administrando papéis, com cuidado<a class="anchor" href="#administrando-papeis-com-cuidado" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/admin/AdminUsuarioService.java">src/main/java/br/com/loja/admin/AdminUsuarioService.java</span><span class="code-lang">java</span><span class="code-n">19 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Transactional</span>
+<span class="hljs-meta">@PreAuthorize(&quot;hasRole(&#x27;ADMIN&#x27;)&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">UsuarioResumo</span> <span class="hljs-title function_">definirPapeis</span><span class="hljs-params">(Long alvoId, Set&lt;String&gt; nomes, Long autorId)</span> {
+
+    <span class="hljs-keyword">if</span> (alvoId.equals(autorId) &amp;&amp; !nomes.contains(<span class="hljs-string">&quot;ADMIN&quot;</span>)) {
+        <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">RegraDeNegocio</span>(<span class="hljs-string">&quot;Você não pode remover o próprio papel de administrador&quot;</span>);
+    }
+
+    <span class="hljs-type">Usuario</span> <span class="hljs-variable">alvo</span> <span class="hljs-operator">=</span> repo.findById(alvoId).orElseThrow();
+    <span class="hljs-type">Set</span>&lt;Papel&gt; <span class="hljs-variable">novos</span> <span class="hljs-operator">=</span> papeis.findByNomeIn(nomes);
+    <span class="hljs-keyword">if</span> (novos.size() != nomes.size()) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">RegraDeNegocio</span>(<span class="hljs-string">&quot;Papel inexistente&quot;</span>);
+
+    auditoria.registrar(<span class="hljs-string">&quot;PAPEIS_ALTERADOS&quot;</span>, autorId,
+        Map.of(<span class="hljs-string">&quot;alvo&quot;</span>, alvoId, <span class="hljs-string">&quot;de&quot;</span>, alvo.nomesDosPapeis(), <span class="hljs-string">&quot;para&quot;</span>, nomes));
+
+    alvo.definirPapeis(novos);
+    alvo.incrementarTokenVersion();          <span class="hljs-comment">// ① o token antigo ainda carrega os papéis antigos</span>
+    <span class="hljs-keyword">return</span> UsuarioResumo.de(alvo);
+}</code></pre></div>
+<div class="anotacao"><p class="an-t">Linha a linha</p><ul><li><span class="an-ln">4-6</span><span class="an-txt">impedir que o último administrador se rebaixe evita um sistema sem ninguém que possa administrá-lo.</span></li><li><span class="an-ln">13-14</span><span class="an-txt">toda mudança de permissão é auditada, com autor, alvo e valores antes e depois.</span></li><li><span class="an-ln">17</span><span class="an-txt">sem isso, o usuário rebaixado continua com os papéis antigos até o token expirar.</span></li></ul></div>
+<h2 id="quando-rbac-fica-pequeno">Quando RBAC fica pequeno<a class="anchor" href="#quando-rbac-fica-pequeno" aria-label="Link para esta seção">#</a></h2>
+<p>RBAC responde &quot;que <strong>tipo</strong> de usuário pode que <strong>tipo</strong> de operação&quot;. Ele não responde:</p>
+<ul>
+<li>&quot;Esta pessoa pode ver <strong>este</strong> pedido?&quot; → posse do dado (próxima aula)</li>
+<li>&quot;Só em horário comercial&quot; ou &quot;só da rede da empresa&quot; → contexto, território do ABAC</li>
+</ul>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/pedido/AprovacaoService.java">src/main/java/br/com/loja/pedido/AprovacaoService.java</span><span class="code-lang">java</span><span class="code-n">11 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// RBAC puro</span>
+<span class="hljs-meta">@PreAuthorize(&quot;hasRole(&#x27;GERENTE&#x27;)&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">aprovar</span><span class="hljs-params">(Long pedidoId)</span> { }
+
+<span class="hljs-comment">// ABAC: a decisão depende de atributos</span>
+<span class="hljs-meta">@PreAuthorize(&quot;&quot;&quot;
+    hasRole(&#x27;GERENTE&#x27;)
+    and #valor &lt;= @limites.deAprovacaoPara(authentication.name)
+    and @calendario.emHorarioComercial()
+    &quot;&quot;&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">aprovarComLimite</span><span class="hljs-params">(Long pedidoId, BigDecimal valor)</span> { }</code></pre></div>
+<aside class="box box-mapa"><p class="box-title"><span class="box-ico" aria-hidden="true">🗺️</span>Mapa mental</p><div class="box-body">
+<p>Papel agrupa permissões; usuário recebe papéis. Administração vira trocar papel, não revisar telas.
+<code>hasRole</code> acrescenta <code>ROLE_</code>; <code>hasAuthority</code> compara exatamente.
+Documente a matriz de permissões: ela é o contrato que o código implementa.
+Mudou o papel, invalide o token.
+RBAC não resolve posse do dado nem contexto.</p>
+</div></aside>
+<section class="quiz" aria-label="Quiz"><div class="quiz-cab"><h2 id="quiz">Quiz: teste o que entendeu<a class="anchor" href="#quiz">#</a></h2><p class="quiz-sub">4 perguntas. Clique na alternativa que você acha certa.</p></div><ol class="q-lista"><li class="q-item"><p class="q-pergunta"><span>Por que <code>hasRole(&quot;ROLE_ADMIN&quot;)</code> nega acesso a todos?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque o Spring acrescenta o prefixo e passa a procurar <code>ROLE_ROLE_ADMIN</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Porque <code>hasRole</code> não aceita sublinhado</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque falta <code>@EnableMethodSecurity</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Porque o papel precisa estar em minúsculas</span></button></div><p class="q-fb" hidden>Use <code>hasRole(&quot;ADMIN&quot;)</code> ou <code>hasAuthority(&quot;ROLE_ADMIN&quot;)</code>, nunca os dois juntos.</p></li><li class="q-item"><p class="q-pergunta"><span>Um administrador rebaixa um usuário para <code>USER</code>. Por que incrementar a versão do token?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque o token já emitido continua carregando o papel antigo até expirar</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Para registrar a mudança na auditoria</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Para forçar a atualização do cache de permissões do banco</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Porque o Spring exige ao alterar authorities</span></button></div><p class="q-fb" hidden>Sem isso, existe uma janela em que a pessoa rebaixada ainda age como antes.</p></li><li class="q-item"><p class="q-pergunta"><span>Qual é o limite do RBAC?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Ele não decide sobre <strong>qual</strong> registro específico a pessoa pode acessar</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Ele não suporta mais de três papéis</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Ele não funciona com JWT</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Ele exige hierarquia</span></button></div><p class="q-fb" hidden>Posse do dado e contexto exigem autorização em nível de método ou de consulta.</p></li><li class="q-item"><p class="q-pergunta"><span>Por que documentar a matriz de permissões antes de codar?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque ela vira o contrato que o código implementa e o revisor confere</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Porque o Spring gera a configuração a partir dela</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque é exigência da LGPD</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Para o front-end esconder botões</span></button></div><p class="q-fb" hidden>Sem a matriz, cada rota recebe uma decisão improvisada — e algumas ficam sem decisão nenhuma.</p></li></ol><p class="quiz-placar" hidden></p></section>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-6.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/10-openid-connect-e-login-social.html"><span>Anterior</span><strong>10. OpenID Connect e login social</strong></a><a class="next" href="../fase-6/12-autorizacao-de-metodo-e-posse-do-dado.html"><span>Próxima</span><strong>12. Autorização de método e posse do dado</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#a-pegadinha-do-role">A pegadinha do ROLE_</a></li><li class="l2"><a href="#o-modelo-no-banco">O modelo no banco</a></li><li class="l2"><a href="#a-matriz-documente-antes-de-codar">A matriz: documente antes de codar</a></li><li class="l2"><a href="#papeis-e-permissoes-no-token">Papéis e permissões no token</a></li><li class="l2"><a href="#regras-por-rota">Regras por rota</a></li><li class="l2"><a href="#hierarquia">Hierarquia</a></li><li class="l2"><a href="#administrando-papeis-com-cuidado">Administrando papéis, com cuidado</a></li><li class="l2"><a href="#quando-rbac-fica-pequeno">Quando RBAC fica pequeno</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

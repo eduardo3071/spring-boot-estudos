@@ -129,7 +129,7 @@ function makeMd() {
       render(tokens, idx) {
         if (tokens[idx].nesting === 1) {
           const titulo = tokens[idx].info.trim().slice(nome.length).trim() || cfg.rotulo;
-          return `<aside class="box box-${nome}"><p class="box-title"><span class="box-ico" aria-hidden="true">${cfg.icone}</span>${esc(titulo)}</p><div class="box-body">\n`;
+          return `<aside class="box box-${nome}"><p class="box-title"><span class="box-ico" aria-hidden="true">${cfg.icone}</span>${MD_INLINE(titulo)}</p><div class="box-body">\n`;
         }
         return '</div></aside>\n';
       }
@@ -499,7 +499,7 @@ function main() {
         <h3>${esc(p.cfg.short)}</h3>
         <p>${esc(p.cfg.blurb)}</p>
         <ul class="tags">${p.cfg.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-        <span class="bc-meta">${p.topics.length} tópicos · projeto integrador · checklist</span>
+        <span class="bc-meta">${p.topics.length} aulas · prática guiada · projeto · checklist</span>
       </a>`).join('');
     const homeMain = `
 <section class="home-hero">
@@ -508,7 +508,7 @@ function main() {
     <h1>Spring Boot, do núcleo à segurança</h1>
     <p class="lead">Material de estudo detalhado em português: cada tópico traz o conceito, código, tabelas, erros comuns e exercícios, e cada fase termina com um projeto integrador e um checklist de domínio.</p>
     <div class="cta"><a class="btn primary" href="fase-4/index.html">Começar pela Fase 4</a><a class="btn" href="${REPO}" target="_blank" rel="noopener">Repositório</a></div>
-    <dl class="stats"><div><dt>${phases.length}</dt><dd>fases</dd></div><div><dt>${totalTopics}</dt><dd>tópicos</dd></div><div><dt>${phases.length}</dt><dd>projetos</dd></div></dl>
+    <dl class="stats"><div><dt>${phases.length}</dt><dd>fases</dd></div><div><dt>${totalTopics}</dt><dd>aulas</dd></div><div><dt>${totalTopics}</dt><dd>quizzes</dd></div></dl>
   </div>
   <div class="hero-code" aria-hidden="true">
     <div class="hc-bar"><i></i><i></i><i></i><span>SecurityConfig.java</span></div>
@@ -529,11 +529,12 @@ function main() {
 <div class="big-cards">${cards}</div>
 <h2 id="como-usar">Como usar este material<a class="anchor" href="#como-usar">#</a></h2>
 <ol class="steps">
-  <li><strong>Leia a visão geral</strong> da fase: tempo estimado, mapa de tópicos e ferramentas.</li>
+  <li><strong>Leia a visão geral</strong> da fase: tempo estimado, mapa de aulas e ferramentas.</li>
+  <li><strong>Responda o quiz</strong> no fim de cada aula: ele corrige na hora e aponta a seção da pergunta que você errar.</li>
   <li><strong>Digite o código você mesmo</strong> em vez de copiar. Use o botão <em>Copiar</em> só para conferir.</li>
   <li><strong>Faça os exercícios</strong> ao fim de cada tópico antes de seguir adiante.</li>
   <li><strong>Faça a prática guiada</strong> da fase: doze exercícios resolvidos, do nível 1 ao 5, com código pronto e como verificar.</li>
-  <li><strong>Construa o projeto integrador</strong> da fase, que reúne todos os tópicos.</li>
+  <li><strong>Construa o projeto integrador</strong> da fase, que reúne todas as aulas.</li>
   <li><strong>Feche com o checklist</strong>: marque apenas o que você explica de memória (as marcações ficam salvas neste navegador).</li>
 </ol>
 <h2 id="stack">Stack de referência<a class="anchor" href="#stack">#</a></h2>

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OAuth 2.0: papéis, fluxos e quando usar · Spring Boot Estudos</title>
+<meta name="description" content="OAuth 2.0 é um protocolo de autorização delegada: deixa uma aplicação acessar recursos em nome do usuário, sem receber a senha dele.">
+<meta property="og:title" content="OAuth 2.0: papéis, fluxos e quando usar · Spring Boot Estudos">
+<meta property="og:description" content="OAuth 2.0 é um protocolo de autorização delegada: deixa uma aplicação acessar recursos em nome do usuário, sem receber a senha dele.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" class="lg-bg"/><ellipse cx="16" cy="16" rx="11" ry="4.6" fill="none" class="lg-orbit" stroke-width="1.6" transform="rotate(-30 16 16)"/><path d="M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6" fill="none" class="lg-leaf" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <div class="style-pick"><button class="icon-btn style-btn" type="button" aria-label="Escolher estilo visual" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4c.6.7.2 3.1-2.6 3.1z"/></svg></button>
+    <ul class="style-menu" hidden role="menu"><li class="sm-title">Estilo visual</li>
+      <li><button type="button" data-style="hibrido" role="menuitemradio"><b>Híbrido</b><small>React + NestJS + Next.js</small></button></li>
+      <li><button type="button" data-style="react" role="menuitemradio"><b>React</b><small>react.dev: ciano</small></button></li>
+      <li><button type="button" data-style="nest" role="menuitemradio"><b>NestJS</b><small>docs.nestjs.com: vermelho</small></button></li>
+      <li><button type="button" data-style="next" role="menuitemradio"><b>Next.js</b><small>nextjs.org/docs: monocromático</small></button></li>
+    </ul></div>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao.html">2. Autenticação</a></li><li><a class="side-link" href="../fase-6/03-usuarios-no-banco-com-userdetailsservice.html">3. Usuários no banco com `UserDetailsService`</a></li><li><a class="side-link" href="../fase-6/04-senhas.html">4. Senhas</a></li><li><a class="side-link" href="../fase-6/05-jwt.html">5. JWT</a></li><li><a class="side-link" href="../fase-6/06-resource-server.html">6. Resource Server</a></li><li><a class="side-link" href="../fase-6/07-refresh-tokens-rotacao-e-revogacao.html">7. Refresh tokens, rotação e revogação</a></li><li><a class="side-link active" href="../fase-6/08-oauth-2-0.html">8. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/09-authorization-code-pkce-passo-a-passo.html">9. Authorization Code + PKCE, passo a passo</a></li><li><a class="side-link" href="../fase-6/10-openid-connect-e-login-social.html">10. OpenID Connect e login social</a></li><li><a class="side-link" href="../fase-6/11-rbac.html">11. RBAC</a></li><li><a class="side-link" href="../fase-6/12-autorizacao-de-metodo-e-posse-do-dado.html">12. Autorização de método e posse do dado</a></li><li><a class="side-link" href="../fase-6/13-cors.html">13. CORS</a></li><li><a class="side-link" href="../fase-6/14-csrf-e-cookies.html">14. CSRF e cookies</a></li><li><a class="side-link" href="../fase-6/15-endurecendo-a-api.html">15. Endurecendo a API</a></li><li><a class="side-link" href="../fase-6/16-owasp.html">16. OWASP</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc" data-kind="topic">
+<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 6</a><i>/</i><span>OAuth 2.0</span></nav><p class="eyebrow">Fase 6 · Tópico 8 de 16</p><h1>OAuth 2.0: papéis, fluxos e quando usar</h1></header>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#os-quatro-papeis">Os quatro papéis</a></li><li><a href="#os-fluxos">Os fluxos</a></li><li><a href="#client-credentials-ponta-a-ponta">Client Credentials, ponta a ponta</a></li><li><a href="#scopes-na-api">Scopes na API</a></li><li><a href="#keycloak-local-para-praticar">Keycloak local, para praticar</a></li><li><a href="#mapeando-papeis-do-keycloak">Mapeando papéis do Keycloak</a></li><li><a href="#emitir-tokens-voce-mesmo">Emitir tokens você mesmo?</a></li></ul></div>
+<p>OAuth 2.0 é um protocolo de <strong>autorização delegada</strong>: deixa uma aplicação acessar recursos em nome do usuário, sem receber a senha dele.</p>
+<aside class="box box-analogia"><p class="box-title"><span class="box-ico" aria-hidden="true">🔎</span>Analogia — a chave do manobrista</p><div class="box-body">
+<p>Você entrega ao manobrista uma chave que só liga o carro e abre a porta, não o porta-malas, e que expira em duas horas. Não é a sua chave: é um <strong>token</strong> com escopo e prazo. OAuth faz isso com acesso a dados.</p>
+</div></aside>
+<aside class="box box-definicao"><p class="box-title"><span class="box-ico" aria-hidden="true">📖</span>OAuth não é autenticação</p><div class="box-body">
+<p>Ele responde &quot;este aplicativo pode acessar tal recurso?&quot;. Saber <strong>quem</strong> é o usuário é papel do OpenID Connect, construído em cima dele (aula 10).</p>
+</div></aside>
+<h2 id="os-quatro-papeis">Os quatro papéis<a class="anchor" href="#os-quatro-papeis" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Papel</th>
+<th>Quem é</th>
+<th>Exemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Resource Owner</strong></td>
+<td>O dono dos dados</td>
+<td>O usuário</td>
+</tr>
+<tr>
+<td><strong>Client</strong></td>
+<td>A aplicação que quer acesso</td>
+<td>Seu app web, mobile ou back-end</td>
+</tr>
+<tr>
+<td><strong>Authorization Server</strong></td>
+<td>Autentica o usuário e <strong>emite tokens</strong></td>
+<td>Keycloak, Google, Auth0</td>
+</tr>
+<tr>
+<td><strong>Resource Server</strong></td>
+<td>Guarda os dados e valida tokens</td>
+<td>A sua API (aula 6)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="os-fluxos">Os fluxos<a class="anchor" href="#os-fluxos" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Fluxo</th>
+<th>Quando usar</th>
+<th>Situação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Authorization Code + PKCE</strong></td>
+<td>App web, SPA e mobile, com usuário</td>
+<td><strong>O padrão atual</strong></td>
+</tr>
+<tr>
+<td><strong>Client Credentials</strong></td>
+<td>Serviço chamando serviço</td>
+<td>Sem usuário</td>
+</tr>
+<tr>
+<td><strong>Refresh Token</strong></td>
+<td>Renovar o access token</td>
+<td>Complementar</td>
+</tr>
+<tr>
+<td><s>Implicit</s></td>
+<td>—</td>
+<td><strong>Obsoleto</strong>: token exposto na URL</td>
+</tr>
+<tr>
+<td><s>Password (ROPC)</s></td>
+<td>—</td>
+<td><strong>Obsoleto</strong>: o cliente recebe a senha</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="client-credentials-ponta-a-ponta">Client Credentials, ponta a ponta<a class="anchor" href="#client-credentials-ponta-a-ponta" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="bash"><div class="code-head"><span class="code-file" title="terminal">terminal</span><span class="code-lang">bash</span><span class="code-n">4 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> <span class="hljs-attr">-X</span> POST http://localhost:8081/realms/loja/protocol/openid-connect/token \
+  <span class="hljs-attr">-d</span> grant_type=client_credentials \
+  <span class="hljs-attr">-d</span> client_id=servico-relatorios \
+  <span class="hljs-attr">-d</span> client_secret=<span class="hljs-variable">$RELATORIOS_SECRET</span> | jq <span class="hljs-attr">-r</span> .access_token</code></pre></div>
+<div class="code com-arquivo" data-lang="yaml"><div class="code-head"><span class="code-file" title="src/main/resources/application.yml">src/main/resources/application.yml</span><span class="code-lang">yaml</span><span class="code-n">13 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">security:</span>
+    <span class="hljs-attr">oauth2:</span>
+      <span class="hljs-attr">client:</span>
+        <span class="hljs-attr">registration:</span>
+          <span class="hljs-attr">relatorios:</span>
+            <span class="hljs-attr">client-id:</span> <span class="hljs-string">servico-relatorios</span>
+            <span class="hljs-attr">client-secret:</span> <span class="hljs-string">${RELATORIOS_SECRET}</span>
+            <span class="hljs-attr">authorization-grant-type:</span> <span class="hljs-string">client_credentials</span>
+            <span class="hljs-attr">scope:</span> <span class="hljs-string">relatorios:ler</span>
+        <span class="hljs-attr">provider:</span>
+          <span class="hljs-attr">relatorios:</span>
+            <span class="hljs-attr">token-uri:</span> <span class="hljs-string">http://localhost:8081/realms/loja/protocol/openid-connect/token</span></code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/ClientCredentialsConfig.java">src/main/java/br/com/loja/config/ClientCredentialsConfig.java</span><span class="code-lang">java</span><span class="code-n">12 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">OAuth2AuthorizedClientManager</span> <span class="hljs-title function_">clientManager</span><span class="hljs-params">(ClientRegistrationRepository registros,
+                                            OAuth2AuthorizedClientService servico)</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">provider</span> <span class="hljs-operator">=</span> OAuth2AuthorizedClientProviderBuilder.builder()
+        .clientCredentials()
+        .refreshToken()
+        .build();
+
+    <span class="hljs-type">var</span> <span class="hljs-variable">manager</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">AuthorizedClientServiceOAuth2AuthorizedClientManager</span>(registros, servico);
+    manager.setAuthorizedClientProvider(provider);
+    <span class="hljs-keyword">return</span> manager;
+}</code></pre></div>
+<p>O Spring obtém, guarda e renova o token sozinho. O seu código só faz a chamada HTTP.</p>
+<h2 id="scopes-na-api">Scopes na API<a class="anchor" href="#scopes-na-api" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="yaml"><div class="code-head"><span class="code-file" title="src/main/resources/application.yml">src/main/resources/application.yml</span><span class="code-lang">yaml</span><span class="code-n">6 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">security:</span>
+    <span class="hljs-attr">oauth2:</span>
+      <span class="hljs-attr">resourceserver:</span>
+        <span class="hljs-attr">jwt:</span>
+          <span class="hljs-attr">issuer-uri:</span> <span class="hljs-string">http://localhost:8081/realms/loja</span>      <span class="hljs-comment"># descoberta automática + JWKS</span></code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/SecurityConfig.java">src/main/java/br/com/loja/config/SecurityConfig.java</span><span class="code-lang">java</span><span class="code-n">6 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">http.authorizeHttpRequests(a -&gt; a
+        .requestMatchers(HttpMethod.GET,    <span class="hljs-string">&quot;/api/pedidos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;SCOPE_pedidos:ler&quot;</span>)
+        .requestMatchers(HttpMethod.POST,   <span class="hljs-string">&quot;/api/pedidos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;SCOPE_pedidos:escrever&quot;</span>)
+        .requestMatchers(HttpMethod.DELETE, <span class="hljs-string">&quot;/api/pedidos/**&quot;</span>).hasAuthority(<span class="hljs-string">&quot;SCOPE_pedidos:admin&quot;</span>)
+        .anyRequest().authenticated())
+    .oauth2ResourceServer(o -&gt; o.jwt(Customizer.withDefaults()));</code></pre></div>
+<aside class="box box-dica"><p class="box-title"><span class="box-ico" aria-hidden="true">💡</span><code>issuer-uri</code> faz muito trabalho</p><div class="box-body">
+<p>Com ele, o Spring baixa <code>/.well-known/openid-configuration</code>, descobre o endereço do JWKS, busca as chaves públicas e passa a validar assinatura, <code>iss</code> e <code>exp</code> sem você escrever um decoder.</p>
+</div></aside>
+<h2 id="keycloak-local-para-praticar">Keycloak local, para praticar<a class="anchor" href="#keycloak-local-para-praticar" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="yaml"><div class="code-head"><span class="code-file" title="docker-compose.yml">docker-compose.yml</span><span class="code-lang">yaml</span><span class="code-n">8 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">services:</span>
+  <span class="hljs-attr">keycloak:</span>
+    <span class="hljs-attr">image:</span> <span class="hljs-string">quay.io/keycloak/keycloak:latest</span>
+    <span class="hljs-attr">command:</span> [<span class="hljs-string">&quot;start-dev&quot;</span>, <span class="hljs-string">&quot;--http-port=8081&quot;</span>]
+    <span class="hljs-attr">environment:</span>
+      <span class="hljs-attr">KC_BOOTSTRAP_ADMIN_USERNAME:</span> <span class="hljs-string">admin</span>
+      <span class="hljs-attr">KC_BOOTSTRAP_ADMIN_PASSWORD:</span> <span class="hljs-string">admin</span>
+    <span class="hljs-attr">ports:</span> [<span class="hljs-string">&quot;8081:8081&quot;</span>]</code></pre></div>
+<div class="code com-arquivo" data-lang="bash"><div class="code-head"><span class="code-file" title="terminal">terminal</span><span class="code-lang">bash</span><span class="code-n">2 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-s</span> http://localhost:8081/realms/loja/.well-known/openid-configuration \
+  | jq <span class="hljs-string">&#x27;.authorization_endpoint, .token_endpoint, .jwks_uri&#x27;</span></code></pre></div>
+<h2 id="mapeando-papeis-do-keycloak">Mapeando papéis do Keycloak<a class="anchor" href="#mapeando-papeis-do-keycloak" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/KeycloakConversor.java">src/main/java/br/com/loja/config/KeycloakConversor.java</span><span class="code-lang">java</span><span class="code-n">19 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">JwtAuthenticationConverter</span> <span class="hljs-title function_">keycloakConverter</span><span class="hljs-params">()</span> {
+    <span class="hljs-type">var</span> <span class="hljs-variable">conversor</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">JwtAuthenticationConverter</span>();
+    conversor.setJwtGrantedAuthoritiesConverter(jwt -&gt; {
+        <span class="hljs-type">Collection</span>&lt;GrantedAuthority&gt; <span class="hljs-variable">escopos</span> <span class="hljs-operator">=</span>
+            <span class="hljs-keyword">new</span> <span class="hljs-title class_">JwtGrantedAuthoritiesConverter</span>().convert(jwt);          <span class="hljs-comment">// SCOPE_*</span>
+
+        <span class="hljs-type">Map</span>&lt;String, Object&gt; <span class="hljs-variable">realm</span> <span class="hljs-operator">=</span> jwt.getClaim(<span class="hljs-string">&quot;realm_access&quot;</span>);
+        <span class="hljs-meta">@SuppressWarnings(&quot;unchecked&quot;)</span>
+        <span class="hljs-type">List</span>&lt;String&gt; <span class="hljs-variable">roles</span> <span class="hljs-operator">=</span> realm == <span class="hljs-literal">null</span>
+            ? List.of()
+            : (List&lt;String&gt;) realm.getOrDefault(<span class="hljs-string">&quot;roles&quot;</span>, List.of());
+
+        <span class="hljs-type">var</span> <span class="hljs-variable">todas</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;GrantedAuthority&gt;(Objects.requireNonNull(escopos));
+        roles.forEach(r -&gt; todas.add(<span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleGrantedAuthority</span>(<span class="hljs-string">&quot;ROLE_&quot;</span> + r.toUpperCase())));
+        <span class="hljs-keyword">return</span> todas;
+    });
+    <span class="hljs-keyword">return</span> conversor;
+}</code></pre></div>
+<h2 id="emitir-tokens-voce-mesmo">Emitir tokens você mesmo?<a class="anchor" href="#emitir-tokens-voce-mesmo" aria-label="Link para esta seção">#</a></h2>
+<p>Você <strong>pode</strong>: o Spring Authorization Server implementa OAuth 2.1 e OIDC. Mas operar um servidor de autorização envolve rotação de chaves, consentimento, registro de clientes, revogação e conformidade.</p>
+<aside class="box box-aviso"><p class="box-title"><span class="box-ico" aria-hidden="true">⚠️</span>Não reinvente identidade</p><div class="box-body">
+<p>Se um produto maduro (Keycloak, Auth0, Okta, Cognito, Entra ID) resolve, use-o e deixe a sua API como <em>Resource Server</em>. Escreva o seu próprio login local (aulas 2 a 7) quando o escopo for um sistema só.</p>
+</div></aside>
+<aside class="box box-mapa"><p class="box-title"><span class="box-ico" aria-hidden="true">🗺️</span>Mapa mental</p><div class="box-body">
+<p>Quatro papéis: dono, cliente, servidor de autorização, servidor de recursos.
+Com usuário: <strong>Authorization Code + PKCE</strong>. Sem usuário: <strong>Client Credentials</strong>.
+<em>Implicit</em> e <em>Password</em> estão obsoletos.
+<code>issuer-uri</code> entrega descoberta e JWKS de graça.
+Scopes são permissões do <strong>token</strong>; papéis são permissões do <strong>usuário</strong> — e os dois convivem.</p>
+</div></aside>
+<section class="quiz" aria-label="Quiz"><div class="quiz-cab"><h2 id="quiz">Quiz: teste o que entendeu<a class="anchor" href="#quiz">#</a></h2><p class="quiz-sub">4 perguntas. Clique na alternativa que você acha certa.</p></div><ol class="q-lista"><li class="q-item"><p class="q-pergunta"><span>OAuth 2.0 resolve autenticação?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Não: ele trata de autorização delegada; identidade é papel do OpenID Connect</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Sim, é o padrão de login da web</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Sim, desde que use PKCE</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Apenas com Client Credentials</span></button></div><p class="q-fb" hidden>Usar OAuth puro como login é o erro conceitual mais comum na área.</p></li><li class="q-item"><p class="q-pergunta"><span>Qual fluxo usar para um serviço que chama outro, sem usuário envolvido?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="0"><span class="q-letra">A</span><span>Authorization Code</span></button><button class="q-alt" type="button" data-ok="1"><span class="q-letra">B</span><span>Client Credentials</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Implicit</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Password</span></button></div><p class="q-fb" hidden>O token representa o próprio serviço, e as permissões vêm dos scopes concedidos ao cliente.</p></li><li class="q-item"><p class="q-pergunta"><span>Por que o fluxo Implicit foi abandonado?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque devolve o token diretamente na URL, onde ele fica em histórico, logs e referrers</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Porque é lento</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque não suporta refresh token</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Porque exige client secret</span></button></div><p class="q-fb" hidden>Authorization Code + PKCE oferece a mesma conveniência sem expor o token.</p></li><li class="q-item"><p class="q-pergunta"><span>O que <code>issuer-uri</code> configura automaticamente em um Resource Server?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Descoberta dos endpoints, busca das chaves públicas no JWKS e validação de assinatura, <code>iss</code> e <code>exp</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Apenas o endereço do servidor de autorização</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>O client secret</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Os papéis do usuário</span></button></div><p class="q-fb" hidden>É o caminho mais curto entre &quot;tenho um provedor&quot; e &quot;minha API valida tokens dele&quot;.</p></li></ol><p class="quiz-placar" hidden></p></section>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-6.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/07-refresh-tokens-rotacao-e-revogacao.html"><span>Anterior</span><strong>7. Refresh tokens, rotação e revogação</strong></a><a class="next" href="../fase-6/09-authorization-code-pkce-passo-a-passo.html"><span>Próxima</span><strong>9. Authorization Code + PKCE, passo a passo</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#os-quatro-papeis">Os quatro papéis</a></li><li class="l2"><a href="#os-fluxos">Os fluxos</a></li><li class="l2"><a href="#client-credentials-ponta-a-ponta">Client Credentials, ponta a ponta</a></li><li class="l2"><a href="#scopes-na-api">Scopes na API</a></li><li class="l2"><a href="#keycloak-local-para-praticar">Keycloak local, para praticar</a></li><li class="l2"><a href="#mapeando-papeis-do-keycloak">Mapeando papéis do Keycloak</a></li><li class="l2"><a href="#emitir-tokens-voce-mesmo">Emitir tokens você mesmo?</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

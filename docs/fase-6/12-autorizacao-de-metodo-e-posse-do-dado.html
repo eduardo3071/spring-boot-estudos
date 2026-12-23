@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autorização de método e posse do dado · Spring Boot Estudos</title>
+<meta name="description" content="A falha número um em APIs não é falta de login: é usuário autenticado acessando o dado de outro. Esta aula trata disso.">
+<meta property="og:title" content="Autorização de método e posse do dado · Spring Boot Estudos">
+<meta property="og:description" content="A falha número um em APIs não é falta de login: é usuário autenticado acessando o dado de outro. Esta aula trata disso.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" class="lg-bg"/><ellipse cx="16" cy="16" rx="11" ry="4.6" fill="none" class="lg-orbit" stroke-width="1.6" transform="rotate(-30 16 16)"/><path d="M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6" fill="none" class="lg-leaf" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <div class="style-pick"><button class="icon-btn style-btn" type="button" aria-label="Escolher estilo visual" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4c.6.7.2 3.1-2.6 3.1z"/></svg></button>
+    <ul class="style-menu" hidden role="menu"><li class="sm-title">Estilo visual</li>
+      <li><button type="button" data-style="hibrido" role="menuitemradio"><b>Híbrido</b><small>React + NestJS + Next.js</small></button></li>
+      <li><button type="button" data-style="react" role="menuitemradio"><b>React</b><small>react.dev: ciano</small></button></li>
+      <li><button type="button" data-style="nest" role="menuitemradio"><b>NestJS</b><small>docs.nestjs.com: vermelho</small></button></li>
+      <li><button type="button" data-style="next" role="menuitemradio"><b>Next.js</b><small>nextjs.org/docs: monocromático</small></button></li>
+    </ul></div>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao.html">2. Autenticação</a></li><li><a class="side-link" href="../fase-6/03-usuarios-no-banco-com-userdetailsservice.html">3. Usuários no banco com `UserDetailsService`</a></li><li><a class="side-link" href="../fase-6/04-senhas.html">4. Senhas</a></li><li><a class="side-link" href="../fase-6/05-jwt.html">5. JWT</a></li><li><a class="side-link" href="../fase-6/06-resource-server.html">6. Resource Server</a></li><li><a class="side-link" href="../fase-6/07-refresh-tokens-rotacao-e-revogacao.html">7. Refresh tokens, rotação e revogação</a></li><li><a class="side-link" href="../fase-6/08-oauth-2-0.html">8. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/09-authorization-code-pkce-passo-a-passo.html">9. Authorization Code + PKCE, passo a passo</a></li><li><a class="side-link" href="../fase-6/10-openid-connect-e-login-social.html">10. OpenID Connect e login social</a></li><li><a class="side-link" href="../fase-6/11-rbac.html">11. RBAC</a></li><li><a class="side-link active" href="../fase-6/12-autorizacao-de-metodo-e-posse-do-dado.html">12. Autorização de método e posse do dado</a></li><li><a class="side-link" href="../fase-6/13-cors.html">13. CORS</a></li><li><a class="side-link" href="../fase-6/14-csrf-e-cookies.html">14. CSRF e cookies</a></li><li><a class="side-link" href="../fase-6/15-endurecendo-a-api.html">15. Endurecendo a API</a></li><li><a class="side-link" href="../fase-6/16-owasp.html">16. OWASP</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc" data-kind="topic">
+<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 6</a><i>/</i><span>Autorização de método e posse do dado</span></nav><p class="eyebrow">Fase 6 · Tópico 12 de 16</p><h1>Autorização de método e posse do dado</h1></header>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#reproduzindo">Reproduzindo</a></li><li><a href="#correcao-1-o-dono-entra-na-consulta">Correção 1: o dono entra na consulta</a></li><li><a href="#correcao-2-bean-de-autorizacao">Correção 2: bean de autorização</a></li><li><a href="#expressoes-disponiveis">Expressões disponíveis</a></li><li><a href="#nunca-confie-no-identificador-do-cliente">Nunca confie no identificador do cliente</a></li><li><a href="#mass-assignment">Mass assignment</a></li><li><a href="#autorizacao-em-nivel-de-campo">Autorização em nível de campo</a></li><li><a href="#os-testes-que-provam-as-negativas">Os testes que provam as negativas</a></li></ul></div>
+<p>A falha número um em APIs não é falta de login: é usuário autenticado acessando o dado de outro. Esta aula trata disso.</p>
+<aside class="box box-definicao"><p class="box-title"><span class="box-ico" aria-hidden="true">📖</span>BOLA / IDOR</p><div class="box-body">
+<p><em>Broken Object Level Authorization</em>: a API verifica <strong>quem</strong> é o usuário, mas não verifica se <strong>aquele objeto</strong> pertence a ele. Trocar o número na URL é o ataque completo.</p>
+</div></aside>
+<h2 id="reproduzindo">Reproduzindo<a class="anchor" href="#reproduzindo" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/pedido/PedidoController.java">src/main/java/br/com/loja/pedido/PedidoController.java</span><span class="code-lang">java</span><span class="code-n">5 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// ❌ VULNERÁVEL</span>
+<span class="hljs-meta">@GetMapping(&quot;/api/pedidos/{id}&quot;)</span>
+<span class="hljs-type">PedidoDto</span> <span class="hljs-title function_">buscar</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id)</span> {
+    <span class="hljs-keyword">return</span> PedidoDto.de(repo.findById(id).orElseThrow());
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="bash"><div class="code-head"><span class="code-file" title="terminal">terminal</span><span class="code-lang">bash</span><span class="code-n">2 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: Bearer <span class="hljs-variable">$TOKEN_ANA</span>&quot;</span> localhost:8080/api/pedidos/1   <span class="hljs-comment"># dela:    200</span>
+curl <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: Bearer <span class="hljs-variable">$TOKEN_ANA</span>&quot;</span> localhost:8080/api/pedidos/2   <span class="hljs-comment"># do Bruno: 200 ← falha</span></code></pre></div>
+<h2 id="correcao-1-o-dono-entra-na-consulta">Correção 1: o dono entra na consulta<a class="anchor" href="#correcao-1-o-dono-entra-na-consulta" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/pedido/PedidoRepository.java">src/main/java/br/com/loja/pedido/PedidoRepository.java</span><span class="code-lang">java</span><span class="code-n">5 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">PedidoRepository</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">JpaRepository</span>&lt;Pedido, Long&gt; {
+    <span class="hljs-type">Optional</span>&lt;Pedido&gt; <span class="hljs-title function_">findByIdAndClienteId</span><span class="hljs-params">(Long id, Long clienteId)</span>;
+    <span class="hljs-type">Page</span>&lt;Pedido&gt; <span class="hljs-title function_">findByClienteId</span><span class="hljs-params">(Long clienteId, Pageable pageable)</span>;
+    <span class="hljs-type">boolean</span> <span class="hljs-title function_">existsByIdAndClienteId</span><span class="hljs-params">(Long id, Long clienteId)</span>;
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/pedido/PedidoController.java">src/main/java/br/com/loja/pedido/PedidoController.java</span><span class="code-lang">java</span><span class="code-n">7 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// ✅ o dado de outro NEM É CARREGADO</span>
+<span class="hljs-meta">@GetMapping(&quot;/api/pedidos/{id}&quot;)</span>
+<span class="hljs-type">PedidoDto</span> <span class="hljs-title function_">buscar</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id, <span class="hljs-meta">@AuthenticationPrincipal</span> UsuarioAutenticado u)</span> {
+    <span class="hljs-keyword">return</span> repo.findByIdAndClienteId(id, u.getId())
+        .map(PedidoDto::de)
+        .orElseThrow(() -&gt; <span class="hljs-keyword">new</span> <span class="hljs-title class_">RecursoNaoEncontrado</span>(<span class="hljs-string">&quot;pedido&quot;</span>, id));     <span class="hljs-comment">// 404, não 403</span>
+}</code></pre></div>
+<aside class="box box-dica"><p class="box-title"><span class="box-ico" aria-hidden="true">💡</span>Por que 404 e não 403</p><div class="box-body">
+<p>Responder 403 confirma que o pedido 2 existe. Em uma API pública, isso já é vazamento de informação: dá para mapear quantos pedidos existem e em que faixa de ids.</p>
+</div></aside>
+<h2 id="correcao-2-bean-de-autorizacao">Correção 2: bean de autorização<a class="anchor" href="#correcao-2-bean-de-autorizacao" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/pedido/PedidoAuthorization.java">src/main/java/br/com/loja/pedido/PedidoAuthorization.java</span><span class="code-lang">java</span><span class="code-n">20 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component(&quot;pedidoAuth&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoAuthorization</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> PedidoRepository repo;
+
+    <span class="hljs-type">public</span> <span class="hljs-title function_">PedidoAuthorization</span><span class="hljs-params">(PedidoRepository repo)</span> { <span class="hljs-built_in">this</span>.repo = repo; }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">ehDono</span><span class="hljs-params">(Long pedidoId, Authentication auth)</span> {
+        <span class="hljs-keyword">return</span> auth.getPrincipal() <span class="hljs-keyword">instanceof</span> UsuarioAutenticado u
+            &amp;&amp; repo.existsByIdAndClienteId(pedidoId, u.getId());
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">podeCancelar</span><span class="hljs-params">(Long pedidoId, Authentication auth)</span> {
+        <span class="hljs-keyword">return</span> repo.findById(pedidoId)
+            .filter(p -&gt; p.getStatus() == StatusPedido.PENDENTE)
+            .filter(p -&gt; p.getCriadoEm().isAfter(Instant.now().minus(Duration.ofHours(<span class="hljs-number">24</span>))))
+            .map(p -&gt; ehDono(pedidoId, auth))
+            .orElse(<span class="hljs-literal">false</span>);
+    }
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/pedido/PedidoService.java">src/main/java/br/com/loja/pedido/PedidoService.java</span><span class="code-lang">java</span><span class="code-n">12 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">PedidoService</span> {
+
+    <span class="hljs-meta">@PreAuthorize(&quot;hasRole(&#x27;ADMIN&#x27;) or @pedidoAuth.ehDono(#id, authentication)&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">PedidoDto</span> <span class="hljs-title function_">detalhar</span><span class="hljs-params">(Long id)</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@PreAuthorize(&quot;hasRole(&#x27;GERENTE&#x27;) or @pedidoAuth.podeCancelar(#id, authentication)&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">cancelar</span><span class="hljs-params">(Long id)</span> { <span class="hljs-comment">/* … */</span> }
+
+    <span class="hljs-meta">@PostAuthorize(&quot;returnObject.clienteId == principal.id or hasRole(&#x27;ADMIN&#x27;)&quot;)</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">PedidoDto</span> <span class="hljs-title function_">porCodigo</span><span class="hljs-params">(String codigo)</span> { <span class="hljs-comment">/* … */</span> }
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/MethodSecurityConfig.java">src/main/java/br/com/loja/config/MethodSecurityConfig.java</span><span class="code-lang">java</span><span class="code-n">3 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-meta">@EnableMethodSecurity</span>           <span class="hljs-comment">// ① sem isto, @PreAuthorize é DECORAÇÃO</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">MethodSecurityConfig</span> {}</code></pre></div>
+<aside class="box box-erro"><p class="box-title"><span class="box-ico" aria-hidden="true">🚫</span>Esquecer <code>@EnableMethodSecurity</code></p><div class="box-body">
+<p>As anotações não dão erro: simplesmente não fazem nada. A rota fica aberta e nada no log avisa. É por isso que o teste negativo (abaixo) é obrigatório.</p>
+</div></aside>
+<h2 id="expressoes-disponiveis">Expressões disponíveis<a class="anchor" href="#expressoes-disponiveis" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Expressão</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hasRole('ADMIN')</code>, <code>hasAnyRole(...)</code></td>
+<td>Papéis</td>
+</tr>
+<tr>
+<td><code>hasAuthority('x')</code></td>
+<td>Authority exata</td>
+</tr>
+<tr>
+<td><code>isAuthenticated()</code>, <code>permitAll()</code>, <code>denyAll()</code></td>
+<td>Estado</td>
+</tr>
+<tr>
+<td><code>authentication.name</code></td>
+<td>Login do usuário</td>
+</tr>
+<tr>
+<td><code>principal</code></td>
+<td>O objeto principal</td>
+</tr>
+<tr>
+<td><code>#parametro</code></td>
+<td>Valor de um parâmetro do método</td>
+</tr>
+<tr>
+<td><code>@bean.metodo(...)</code></td>
+<td>Chama um bean seu</td>
+</tr>
+<tr>
+<td><code>returnObject</code></td>
+<td>Retorno (só em <code>@PostAuthorize</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="nunca-confie-no-identificador-do-cliente">Nunca confie no identificador do cliente<a class="anchor" href="#nunca-confie-no-identificador-do-cliente" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/pedido/PedidoController.java">src/main/java/br/com/loja/pedido/PedidoController.java</span><span class="code-lang">java</span><span class="code-n">10 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// ❌ o cliente diz quem ele é</span>
+<span class="hljs-meta">@GetMapping(&quot;/api/pedidos&quot;)</span>
+<span class="hljs-type">List</span>&lt;PedidoDto&gt; <span class="hljs-title function_">listar</span><span class="hljs-params">(<span class="hljs-meta">@RequestParam</span> Long clienteId)</span> { <span class="hljs-comment">/* troque o id e veja os pedidos de outro */</span> }
+
+<span class="hljs-comment">// ✅ a identidade vem do token</span>
+<span class="hljs-meta">@GetMapping(&quot;/api/pedidos&quot;)</span>
+<span class="hljs-type">Page</span>&lt;PedidoDto&gt; <span class="hljs-title function_">listar</span><span class="hljs-params">(<span class="hljs-meta">@AuthenticationPrincipal</span> UsuarioAutenticado u,
+                       <span class="hljs-meta">@PageableDefault</span> Pageable pageable)</span> {
+    <span class="hljs-keyword">return</span> repo.findByClienteId(u.getId(), pageable).map(PedidoDto::de);
+}</code></pre></div>
+<h2 id="mass-assignment">Mass assignment<a class="anchor" href="#mass-assignment" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/usuario/UsuarioController.java">src/main/java/br/com/loja/usuario/UsuarioController.java</span><span class="code-lang">java</span><span class="code-n">3 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// ❌ aceita qualquer campo da entidade</span>
+<span class="hljs-meta">@PostMapping(&quot;/api/usuarios&quot;)</span>
+<span class="hljs-type">Usuario</span> <span class="hljs-title function_">criar</span><span class="hljs-params">(<span class="hljs-meta">@RequestBody</span> Usuario u)</span> { <span class="hljs-keyword">return</span> repo.save(u); }</code></pre></div>
+<div class="code com-arquivo" data-lang="bash"><div class="code-head"><span class="code-file" title="terminal — o ataque">terminal — o ataque</span><span class="code-lang">bash</span><span class="code-n">2 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-bash">curl <span class="hljs-attr">-X</span> POST localhost:8080/api/usuarios <span class="hljs-attr">-H</span> <span class="hljs-string">&#x27;Content-Type: application/json&#x27;</span> \
+  <span class="hljs-attr">-d</span> <span class="hljs-string">&#x27;{&quot;email&quot;:&quot;x@x.com&quot;,&quot;senhaHash&quot;:&quot;…&quot;,&quot;papeis&quot;:[{&quot;nome&quot;:&quot;ADMIN&quot;}],&quot;ativo&quot;:true}&#x27;</span></code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/usuario/CriarUsuarioRequest.java">src/main/java/br/com/loja/usuario/CriarUsuarioRequest.java</span><span class="code-lang">java</span><span class="code-n">4 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// ✅ DTO fechado: o papel vem do servidor</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">CriarUsuarioRequest</span><span class="hljs-params">(@NotBlank @Email String email,
+                                  @NotBlank @Size(min = 12, max = 64)</span> String senha,
+                                  <span class="hljs-meta">@NotBlank</span> String nome) {}</code></pre></div>
+<div class="code com-arquivo" data-lang="yaml"><div class="code-head"><span class="code-file" title="src/main/resources/application.yml">src/main/resources/application.yml</span><span class="code-lang">yaml</span><span class="code-n">4 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">jackson:</span>
+    <span class="hljs-attr">deserialization:</span>
+      <span class="hljs-attr">fail-on-unknown-properties:</span> <span class="hljs-literal">true</span>      <span class="hljs-comment"># recusa campos inesperados</span></code></pre></div>
+<h2 id="autorizacao-em-nivel-de-campo">Autorização em nível de campo<a class="anchor" href="#autorizacao-em-nivel-de-campo" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/rh/FuncionarioController.java">src/main/java/br/com/loja/rh/FuncionarioController.java</span><span class="code-lang">java</span><span class="code-n">8 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping(&quot;/api/funcionarios/{id}&quot;)</span>
+<span class="hljs-type">Object</span> <span class="hljs-title function_">detalhar</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> Long id, Authentication auth)</span> {
+    <span class="hljs-type">Funcionario</span> <span class="hljs-variable">f</span> <span class="hljs-operator">=</span> service.porId(id);
+    <span class="hljs-type">boolean</span> <span class="hljs-variable">rh</span> <span class="hljs-operator">=</span> auth.getAuthorities().stream()
+        .map(GrantedAuthority::getAuthority)
+        .anyMatch(a -&gt; a.equals(<span class="hljs-string">&quot;ROLE_RH&quot;</span>) || a.equals(<span class="hljs-string">&quot;ROLE_ADMIN&quot;</span>));
+    <span class="hljs-keyword">return</span> rh ? FuncionarioRh.de(f) : FuncionarioPublico.de(f);      <span class="hljs-comment">// DTOs diferentes</span>
+}</code></pre></div>
+<h2 id="os-testes-que-provam-as-negativas">Os testes que provam as negativas<a class="anchor" href="#os-testes-que-provam-as-negativas" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/test/java/br/com/loja/seguranca/AutorizacaoIT.java">src/test/java/br/com/loja/seguranca/AutorizacaoIT.java</span><span class="code-lang">java</span><span class="code-n">34 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@SpringBootTest</span>
+<span class="hljs-meta">@AutoConfigureMockMvc</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">AutorizacaoIT</span> {
+
+    <span class="hljs-meta">@Autowired</span> MockMvc mvc;
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">semTokenDa401</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+        mvc.perform(get(<span class="hljs-string">&quot;/api/pedidos/1&quot;</span>)).andExpect(status().isUnauthorized());
+    }
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">donoLe</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+        mvc.perform(get(<span class="hljs-string">&quot;/api/pedidos/1&quot;</span>).with(jwt().jwt(j -&gt; j.subject(<span class="hljs-string">&quot;1&quot;</span>))))
+           .andExpect(status().isOk());
+    }
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">naoDonoRecebe404</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+        mvc.perform(get(<span class="hljs-string">&quot;/api/pedidos/1&quot;</span>).with(jwt().jwt(j -&gt; j.subject(<span class="hljs-string">&quot;2&quot;</span>))))
+           .andExpect(status().isNotFound());              <span class="hljs-comment">// não revela a existência</span>
+    }
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">userNaoCadastraProduto</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+        mvc.perform(post(<span class="hljs-string">&quot;/api/produtos&quot;</span>)
+                .with(jwt().authorities(<span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleGrantedAuthority</span>(<span class="hljs-string">&quot;ROLE_USER&quot;</span>)))
+                .contentType(MediaType.APPLICATION_JSON).content(<span class="hljs-string">&quot;{}&quot;</span>))
+           .andExpect(status().isForbidden());
+    }
+
+    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">papelNoCorpoEhIgnorado</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
+        mvc.perform(post(<span class="hljs-string">&quot;/api/auth/cadastro&quot;</span>).contentType(MediaType.APPLICATION_JSON)
+                .content(<span class="hljs-string">&quot;&quot;&quot;
+                    {&quot;email&quot;:&quot;x@x.com&quot;,&quot;senha&quot;:&quot;senha-de-teste-123&quot;,&quot;nome&quot;:&quot;X&quot;,&quot;papeis&quot;:[&quot;ADMIN&quot;]}&quot;&quot;&quot;</span>))
+           .andExpect(status().isBadRequest());
+    }
+}</code></pre></div>
+<aside class="box box-mapa"><p class="box-title"><span class="box-ico" aria-hidden="true">🗺️</span>Mapa mental</p><div class="box-body">
+<p>Papel diz <strong>o que</strong> você pode fazer; posse diz <strong>sobre qual registro</strong>.
+A defesa mais forte é a consulta: <code>findByIdAndClienteId</code> nem carrega o dado alheio.
+404 em vez de 403 para dado de terceiros.
+Identidade sempre do token, nunca de parâmetro.
+DTO fechado contra mass assignment, e <code>@EnableMethodSecurity</code> sem falta.
+Cada regra precisa de um teste que prova a negativa.</p>
+</div></aside>
+<section class="quiz" aria-label="Quiz"><div class="quiz-cab"><h2 id="quiz">Quiz: teste o que entendeu<a class="anchor" href="#quiz">#</a></h2><p class="quiz-sub">4 perguntas. Clique na alternativa que você acha certa.</p></div><ol class="q-lista"><li class="q-item"><p class="q-pergunta"><span>Qual é a correção mais robusta para BOLA?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Incluir o dono na consulta, para o registro de terceiros nem ser carregado</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Verificar o dono depois de carregar, com um <code>if</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Usar UUID em vez de id sequencial</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Esconder o botão no front-end</span></button></div><p class="q-fb" hidden>UUID dificulta adivinhar, mas não é autorização: quem souber o id ainda acessa.</p></li><li class="q-item"><p class="q-pergunta"><span>Por que responder 404 em vez de 403 quando o recurso é de outro usuário?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque 403 confirma que o recurso existe, o que já é informação útil ao atacante</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Porque 403 é reservado para administradores</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque o Spring não permite 403 em <code>@PreAuthorize</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Porque 404 é mais rápido</span></button></div><p class="q-fb" hidden>A regra é não revelar nada sobre recursos aos quais a pessoa não tem acesso.</p></li><li class="q-item"><p class="q-pergunta"><span>O que acontece se você usar <code>@PreAuthorize</code> sem <code>@EnableMethodSecurity</code>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>A anotação é ignorada silenciosamente, e o método fica desprotegido</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>A aplicação não sobe</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>O Spring registra um aviso no log</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>A anotação funciona apenas em controllers</span></button></div><p class="q-fb" hidden>É um dos erros mais perigosos justamente por não gerar sinal nenhum.</p></li><li class="q-item"><p class="q-pergunta"><span>Por que <code>fail-on-unknown-properties: true</code> ajuda contra mass assignment?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque um campo inesperado no JSON passa a gerar erro, em vez de ser ignorado em silêncio</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Porque valida os tipos dos campos</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque impede requisições grandes</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Porque criptografa o corpo</span></button></div><p class="q-fb" hidden>A defesa principal continua sendo o DTO fechado; isso é a rede de segurança.</p></li></ol><p class="quiz-placar" hidden></p></section>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-6.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/11-rbac.html"><span>Anterior</span><strong>11. RBAC</strong></a><a class="next" href="../fase-6/13-cors.html"><span>Próxima</span><strong>13. CORS</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#reproduzindo">Reproduzindo</a></li><li class="l2"><a href="#correcao-1-o-dono-entra-na-consulta">Correção 1: o dono entra na consulta</a></li><li class="l2"><a href="#correcao-2-bean-de-autorizacao">Correção 2: bean de autorização</a></li><li class="l2"><a href="#expressoes-disponiveis">Expressões disponíveis</a></li><li class="l2"><a href="#nunca-confie-no-identificador-do-cliente">Nunca confie no identificador do cliente</a></li><li class="l2"><a href="#mass-assignment">Mass assignment</a></li><li class="l2"><a href="#autorizacao-em-nivel-de-campo">Autorização em nível de campo</a></li><li class="l2"><a href="#os-testes-que-provam-as-negativas">Os testes que provam as negativas</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fase 6 — Segurança de aplicações · Spring Boot Estudos</title>
-<meta name="description" content="Esta fase ensina a proteger uma API: provar quem é o usuário, decidir o que ele pode fazer e blindar a aplicação contra os ataques mais comuns. São 11 tópicos com conceito, código, armadilhas, exercíc">
+<meta name="description" content="Esta fase ensina a proteger uma API: provar quem é o usuário, decidir o que ele pode fazer e blindar a aplicação contra os ataques mais comuns. São 16 aulas com teoria, código comentado linha a linha,">
 <meta property="og:title" content="Fase 6 — Segurança de aplicações · Spring Boot Estudos">
-<meta property="og:description" content="Esta fase ensina a proteger uma API: provar quem é o usuário, decidir o que ele pode fazer e blindar a aplicação contra os ataques mais comuns. São 11 tópicos com conceito, código, armadilhas, exercíc">
+<meta property="og:description" content="Esta fase ensina a proteger uma API: provar quem é o usuário, decidir o que ele pode fazer e blindar a aplicação contra os ataques mais comuns. São 16 aulas com teoria, código comentado linha a linha,">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
@@ -30,14 +30,14 @@
   <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
 </header>
 <div class="shell">
-  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link active" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link active" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao.html">2. Autenticação</a></li><li><a class="side-link" href="../fase-6/03-usuarios-no-banco-com-userdetailsservice.html">3. Usuários no banco com `UserDetailsService`</a></li><li><a class="side-link" href="../fase-6/04-senhas.html">4. Senhas</a></li><li><a class="side-link" href="../fase-6/05-jwt.html">5. JWT</a></li><li><a class="side-link" href="../fase-6/06-resource-server.html">6. Resource Server</a></li><li><a class="side-link" href="../fase-6/07-refresh-tokens-rotacao-e-revogacao.html">7. Refresh tokens, rotação e revogação</a></li><li><a class="side-link" href="../fase-6/08-oauth-2-0.html">8. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/09-authorization-code-pkce-passo-a-passo.html">9. Authorization Code + PKCE, passo a passo</a></li><li><a class="side-link" href="../fase-6/10-openid-connect-e-login-social.html">10. OpenID Connect e login social</a></li><li><a class="side-link" href="../fase-6/11-rbac.html">11. RBAC</a></li><li><a class="side-link" href="../fase-6/12-autorizacao-de-metodo-e-posse-do-dado.html">12. Autorização de método e posse do dado</a></li><li><a class="side-link" href="../fase-6/13-cors.html">13. CORS</a></li><li><a class="side-link" href="../fase-6/14-csrf-e-cookies.html">14. CSRF e cookies</a></li><li><a class="side-link" href="../fase-6/15-endurecendo-a-api.html">15. Endurecendo a API</a></li><li><a class="side-link" href="../fase-6/16-owasp.html">16. OWASP</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
   <div class="scrim"></div>
   <main class="main" id="conteudo">
     <article class="doc" data-kind="">
 <header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><span>Fase 6</span></nav><p class="eyebrow">Fase 6</p><h1>Segurança de aplicações</h1></header>
-<div class="lead-box">Esta fase ensina a proteger uma API: provar quem é o usuário, decidir o que ele pode fazer e blindar a aplicação contra os ataques mais comuns. São 11 tópicos com conceito, código, armadilhas, exercícios e um projeto de API com login, cadastro, recuperação de senha e perfis.</div>
+<div class="lead-box">Esta fase ensina a proteger uma API: provar quem é o usuário, decidir o que ele pode fazer e blindar a aplicação contra os ataques mais comuns. São 16 aulas com teoria, código comentado linha a linha, ataques reproduzidos e corrigidos, e um quiz ao fim de cada uma, mais uma prática guiada e um projeto de API com login, cadastro, recuperação de senha e perfis.</div>
 <h2 id="topicos">Tópicos desta fase<a class="anchor" href="#topicos">#</a></h2>
-<div class="cards"><a class="card" href="01-spring-security.html"><span class="card-n">1</span><span class="card-t">Spring Security</span><span class="card-d">a arquitetura</span></a><a class="card" href="02-autenticacao-e-autorizacao.html"><span class="card-n">2</span><span class="card-t">Autenticação e autorização</span><span class="card-d"></span></a><a class="card" href="03-password-hashing-e-bcrypt.html"><span class="card-n">3</span><span class="card-t">Password hashing e BCrypt</span><span class="card-d"></span></a><a class="card" href="04-jwt.html"><span class="card-n">4</span><span class="card-t">JWT</span><span class="card-d">tokens sem sessão no servidor</span></a><a class="card" href="05-oauth-2-0.html"><span class="card-n">5</span><span class="card-t">OAuth 2.0</span><span class="card-d"></span></a><a class="card" href="06-openid-connect-oidc.html"><span class="card-n">6</span><span class="card-t">OpenID Connect (OIDC)</span><span class="card-d"></span></a><a class="card" href="07-rbac.html"><span class="card-n">7</span><span class="card-t">RBAC</span><span class="card-d">controle de acesso por papéis</span></a><a class="card" href="08-controle-de-permissoes.html"><span class="card-n">8</span><span class="card-t">Controle de permissões</span><span class="card-d">métodos, dados e posse</span></a><a class="card" href="09-cors-e-csrf.html"><span class="card-n">9</span><span class="card-t">CORS e CSRF</span><span class="card-d"></span></a><a class="card" href="10-seguranca-de-apis.html"><span class="card-n">10</span><span class="card-t">Segurança de APIs</span><span class="card-d"></span></a><a class="card" href="11-protecao-contra-vulnerabilidades-comuns-owasp.html"><span class="card-n">11</span><span class="card-t">Proteção contra vulnerabilidades comuns (OWASP)</span><span class="card-d"></span></a><a class="card proj" href="pratica.html"><span class="card-n">▶</span><span class="card-t">Prática guiada</span><span class="card-d">Exercícios resolvidos, do nível 1 ao 5</span></a><a class="card proj" href="projeto-integrador.html"><span class="card-n">★</span><span class="card-t">Projeto integrador</span><span class="card-d">API de autenticação e perfis</span></a><a class="card proj" href="checklist.html"><span class="card-n">✓</span><span class="card-t">Checklist de domínio</span><span class="card-d">Confirme que você domina a fase</span></a></div>
+<div class="cards"><a class="card" href="01-spring-security.html"><span class="card-n">1</span><span class="card-t">Spring Security</span><span class="card-d">a cadeia de filtros</span></a><a class="card" href="02-autenticacao.html"><span class="card-n">2</span><span class="card-t">Autenticação</span><span class="card-d">do login ao contexto de segurança</span></a><a class="card" href="03-usuarios-no-banco-com-userdetailsservice.html"><span class="card-n">3</span><span class="card-t">Usuários no banco com `UserDetailsService`</span><span class="card-d"></span></a><a class="card" href="04-senhas.html"><span class="card-n">4</span><span class="card-t">Senhas</span><span class="card-d">hashing com BCrypt</span></a><a class="card" href="05-jwt.html"><span class="card-n">5</span><span class="card-t">JWT</span><span class="card-d">anatomia e emissão</span></a><a class="card" href="06-resource-server.html"><span class="card-n">6</span><span class="card-t">Resource Server</span><span class="card-d">validando o token em cada requisição</span></a><a class="card" href="07-refresh-tokens-rotacao-e-revogacao.html"><span class="card-n">7</span><span class="card-t">Refresh tokens, rotação e revogação</span><span class="card-d"></span></a><a class="card" href="08-oauth-2-0.html"><span class="card-n">8</span><span class="card-t">OAuth 2.0</span><span class="card-d">papéis, fluxos e quando usar</span></a><a class="card" href="09-authorization-code-pkce-passo-a-passo.html"><span class="card-n">9</span><span class="card-t">Authorization Code + PKCE, passo a passo</span><span class="card-d"></span></a><a class="card" href="10-openid-connect-e-login-social.html"><span class="card-n">10</span><span class="card-t">OpenID Connect e login social</span><span class="card-d"></span></a><a class="card" href="11-rbac.html"><span class="card-n">11</span><span class="card-t">RBAC</span><span class="card-d">papéis e permissões</span></a><a class="card" href="12-autorizacao-de-metodo-e-posse-do-dado.html"><span class="card-n">12</span><span class="card-t">Autorização de método e posse do dado</span><span class="card-d"></span></a><a class="card" href="13-cors.html"><span class="card-n">13</span><span class="card-t">CORS</span><span class="card-d">o que é, o que não é</span></a><a class="card" href="14-csrf-e-cookies.html"><span class="card-n">14</span><span class="card-t">CSRF e cookies</span><span class="card-d"></span></a><a class="card" href="15-endurecendo-a-api.html"><span class="card-n">15</span><span class="card-t">Endurecendo a API</span><span class="card-d"></span></a><a class="card" href="16-owasp.html"><span class="card-n">16</span><span class="card-t">OWASP</span><span class="card-d">as falhas que mais aparecem</span></a><a class="card proj" href="pratica.html"><span class="card-n">▶</span><span class="card-t">Prática guiada</span><span class="card-d">Exercícios resolvidos, do nível 1 ao 5</span></a><a class="card proj" href="projeto-integrador.html"><span class="card-n">★</span><span class="card-t">Projeto integrador</span><span class="card-d">API de autenticação e perfis</span></a><a class="card proj" href="checklist.html"><span class="card-n">✓</span><span class="card-t">Checklist de domínio</span><span class="card-d">Confirme que você domina a fase</span></a></div>
 <h2 id="como-estudar-esta-fase">Como estudar esta fase<a class="anchor" href="#como-estudar-esta-fase" aria-label="Link para esta seção">#</a></h2>
 <p>Reserve de 4 a 6 semanas, com 1 a 2 horas por dia. Segurança é a área em que <strong>&quot;funcionou na minha máquina&quot; não basta</strong>: um erro silencioso vira vazamento de dados. A meta não é decorar configurações, e sim conseguir responder: <em>quem é este requisitante? como eu sei? o que ele pode fazer? e o que acontece se ele mentir?</em></p>
 <h3 id="mapa-da-fase">Mapa da fase<a class="anchor" href="#mapa-da-fase" aria-label="Link para esta seção">#</a></h3>
@@ -45,83 +45,107 @@
 <thead>
 <tr>
 <th>#</th>
-<th>Tópico</th>
-<th>Pergunta que ele responde</th>
-<th>Tempo sugerido</th>
+<th>Aula</th>
+<th>Pergunta que responde</th>
+<th>Tempo</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>1</td>
-<td>Spring Security</td>
-<td>Como o framework intercepta e protege requisições?</td>
-<td>4 a 5 dias</td>
+<td>Spring Security: a cadeia de filtros</td>
+<td>Onde o framework intercepta a requisição?</td>
+<td>3 dias</td>
 </tr>
 <tr>
 <td>2</td>
-<td>Autenticação e autorização</td>
-<td>Quem é você? O que você pode fazer?</td>
+<td>Autenticação</td>
+<td>Como o login vira um usuário no contexto?</td>
 <td>3 dias</td>
 </tr>
 <tr>
 <td>3</td>
-<td>Password hashing (BCrypt)</td>
-<td>Como guardar senhas sem poder lê-las?</td>
-<td>2 a 3 dias</td>
+<td>Usuários no banco</td>
+<td>Como ligo a autenticação ao meu banco?</td>
+<td>3 dias</td>
 </tr>
 <tr>
 <td>4</td>
-<td>JWT</td>
-<td>Como provar identidade sem sessão no servidor?</td>
-<td>4 a 5 dias</td>
+<td>Senhas e BCrypt</td>
+<td>Como guardo senha sem poder lê-la?</td>
+<td>2 dias</td>
 </tr>
 <tr>
 <td>5</td>
-<td>OAuth 2.0</td>
-<td>Como delegar acesso sem entregar a senha?</td>
-<td>4 dias</td>
+<td>JWT: anatomia e emissão</td>
+<td>O que há dentro do token?</td>
+<td>3 dias</td>
 </tr>
 <tr>
 <td>6</td>
-<td>OpenID Connect</td>
-<td>Como fazer login usando outro provedor?</td>
+<td>Resource Server</td>
+<td>Como valido o token em cada requisição?</td>
 <td>3 dias</td>
 </tr>
 <tr>
 <td>7</td>
-<td>RBAC</td>
-<td>Como organizar permissões por papéis?</td>
-<td>2 a 3 dias</td>
+<td>Refresh e revogação</td>
+<td>Como mantenho a sessão sem token longo?</td>
+<td>3 dias</td>
 </tr>
 <tr>
 <td>8</td>
-<td>Controle de permissões</td>
-<td>Como proteger métodos e <em>dados de cada dono</em>?</td>
+<td>OAuth 2.0</td>
+<td>Quem são os papéis e qual fluxo usar?</td>
 <td>3 dias</td>
 </tr>
 <tr>
 <td>9</td>
-<td>CORS e CSRF</td>
-<td>Quando o navegador ajuda e quando atrapalha?</td>
-<td>3 dias</td>
+<td>Authorization Code + PKCE</td>
+<td>O que cada parâmetro do fluxo protege?</td>
+<td>2 dias</td>
 </tr>
 <tr>
 <td>10</td>
-<td>Segurança de APIs</td>
-<td>Rate limit, headers, validação, segredos, logs</td>
-<td>3 a 4 dias</td>
+<td>OpenID Connect</td>
+<td>Como faço login com Google ou GitHub?</td>
+<td>3 dias</td>
 </tr>
 <tr>
 <td>11</td>
-<td>OWASP</td>
-<td>Quais são as falhas mais comuns e como evitá-las?</td>
-<td>3 a 4 dias</td>
+<td>RBAC</td>
+<td>Como organizo papéis e permissões?</td>
+<td>2 dias</td>
 </tr>
 <tr>
-<td>—</td>
-<td>Projeto integrador</td>
-<td>API com login, cadastro, recuperação e perfis</td>
-<td>1 a 2 semanas</td>
+<td>12</td>
+<td>Autorização de método e posse</td>
+<td>Como impeço o usuário A de ler o dado de B?</td>
+<td>3 dias</td>
+</tr>
+<tr>
+<td>13</td>
+<td>CORS</td>
+<td>Por que o navegador bloqueia a minha chamada?</td>
+<td>2 dias</td>
+</tr>
+<tr>
+<td>14</td>
+<td>CSRF e cookies</td>
+<td>Quando preciso de token CSRF?</td>
+<td>2 dias</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Endurecendo a API</td>
+<td>Rate limit, cabeçalhos, segredos, auditoria</td>
+<td>3 dias</td>
+</tr>
+<tr>
+<td>16</td>
+<td>OWASP</td>
+<td>Quais falhas mais aparecem, e como corrigir?</td>
+<td>4 dias</td>
 </tr>
 </tbody>
 </table></div>

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spring Security: a arquitetura · Spring Boot Estudos</title>
-<meta name="description" content="Antes de configurar qualquer coisa, entenda onde o Spring Security atua. Quase todo erro de configuração vem de não saber em que ponto da requisição cada peça entra.">
-<meta property="og:title" content="Spring Security: a arquitetura · Spring Boot Estudos">
-<meta property="og:description" content="Antes de configurar qualquer coisa, entenda onde o Spring Security atua. Quase todo erro de configuração vem de não saber em que ponto da requisição cada peça entra.">
+<title>Spring Security: a cadeia de filtros · Spring Boot Estudos</title>
+<meta name="description" content="Adicionar uma dependência e ver a aplicação inteira exigir senha surpreende quem não conhece o mecanismo. Esta aula mostra onde o Spring Security atua e como assumir o controle.">
+<meta property="og:title" content="Spring Security: a cadeia de filtros · Spring Boot Estudos">
+<meta property="og:description" content="Adicionar uma dependência e ver a aplicação inteira exigir senha surpreende quem não conhece o mecanismo. Esta aula mostra onde o Spring Security atua e como assumir o controle.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
@@ -30,38 +30,71 @@
   <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
 </header>
 <div class="shell">
-  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link active" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link active" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao.html">2. Autenticação</a></li><li><a class="side-link" href="../fase-6/03-usuarios-no-banco-com-userdetailsservice.html">3. Usuários no banco com `UserDetailsService`</a></li><li><a class="side-link" href="../fase-6/04-senhas.html">4. Senhas</a></li><li><a class="side-link" href="../fase-6/05-jwt.html">5. JWT</a></li><li><a class="side-link" href="../fase-6/06-resource-server.html">6. Resource Server</a></li><li><a class="side-link" href="../fase-6/07-refresh-tokens-rotacao-e-revogacao.html">7. Refresh tokens, rotação e revogação</a></li><li><a class="side-link" href="../fase-6/08-oauth-2-0.html">8. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/09-authorization-code-pkce-passo-a-passo.html">9. Authorization Code + PKCE, passo a passo</a></li><li><a class="side-link" href="../fase-6/10-openid-connect-e-login-social.html">10. OpenID Connect e login social</a></li><li><a class="side-link" href="../fase-6/11-rbac.html">11. RBAC</a></li><li><a class="side-link" href="../fase-6/12-autorizacao-de-metodo-e-posse-do-dado.html">12. Autorização de método e posse do dado</a></li><li><a class="side-link" href="../fase-6/13-cors.html">13. CORS</a></li><li><a class="side-link" href="../fase-6/14-csrf-e-cookies.html">14. CSRF e cookies</a></li><li><a class="side-link" href="../fase-6/15-endurecendo-a-api.html">15. Endurecendo a API</a></li><li><a class="side-link" href="../fase-6/16-owasp.html">16. OWASP</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
   <div class="scrim"></div>
   <main class="main" id="conteudo">
     <article class="doc" data-kind="topic">
-<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 6</a><i>/</i><span>Spring Security</span></nav><p class="eyebrow">Fase 6 · Tópico 1 de 11</p><h1>Spring Security: a arquitetura</h1></header>
-<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#ao-adicionar-o-starter-o-que-muda">Ao adicionar o starter, o que muda?</a></li><li><a href="#tudo-e-uma-cadeia-de-filtros">Tudo é uma cadeia de filtros</a></li><li><a href="#as-pecas-centrais">As peças centrais</a></li><li><a href="#fluxo-de-um-login-por-usuario-e-senha">Fluxo de um login por usuário e senha</a></li><li><a href="#configuracao-minima-moderna">Configuração mínima moderna</a></li><li><a href="#mais-de-uma-cadeia-de-filtros">Mais de uma cadeia de filtros</a></li><li><a href="#sessao-com-estado-ou-sem-estado">Sessão: com estado ou sem estado</a></li><li><a href="#lendo-o-usuario-autenticado">Lendo o usuário autenticado</a></li></ul></div>
-<p>Antes de configurar qualquer coisa, entenda <strong>onde</strong> o Spring Security atua. Quase todo erro de configuração vem de não saber em que ponto da requisição cada peça entra.</p>
-<h2 id="ao-adicionar-o-starter-o-que-muda">Ao adicionar o starter, o que muda?<a class="anchor" href="#ao-adicionar-o-starter-o-que-muda" aria-label="Link para esta seção">#</a></h2>
-<p>Só de incluir <code>spring-boot-starter-security</code>, <strong>toda a aplicação passa a exigir login</strong>. O Boot cria um usuário <code>user</code> com senha aleatória (impressa no log de inicialização), habilita login por formulário e HTTP Basic, ativa CSRF e adiciona cabeçalhos de segurança. Isso é a <strong>auto-configuração</strong> da Fase 4 trabalhando: um padrão seguro, que você então substitui.</p>
-<h2 id="tudo-e-uma-cadeia-de-filtros">Tudo é uma cadeia de filtros<a class="anchor" href="#tudo-e-uma-cadeia-de-filtros" aria-label="Link para esta seção">#</a></h2>
-<p>O Spring Security é, essencialmente, <strong>uma cadeia de filtros de servlet</strong> (<code>Filter</code>) que roda <strong>antes</strong> do <code>DispatcherServlet</code>. Se a requisição não passa nos filtros, <strong>o controller nunca é chamado</strong>.</p>
-<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Requisição HTTP
+<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 6</a><i>/</i><span>Spring Security</span></nav><p class="eyebrow">Fase 6 · Tópico 1 de 16</p><h1>Spring Security: a cadeia de filtros</h1></header>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#o-que-acontece-ao-adicionar-o-starter">O que acontece ao adicionar o starter</a></li><li><a href="#a-cadeia-por-dentro">A cadeia, por dentro</a></li><li><a href="#a-configuracao-moderna">A configuração moderna</a></li><li><a href="#as-pecas">As peças</a></li><li><a href="#mais-de-uma-cadeia">Mais de uma cadeia</a></li><li><a href="#vendo-a-cadeia-real">Vendo a cadeia real</a></li><li><a href="#recursos-estaticos">Recursos estáticos</a></li></ul></div>
+<p>Adicionar uma dependência e ver a aplicação inteira exigir senha surpreende quem não conhece o mecanismo. Esta aula mostra onde o Spring Security atua e como assumir o controle.</p>
+<aside class="box box-analogia"><p class="box-title"><span class="box-ico" aria-hidden="true">🔎</span>Analogia — a portaria do prédio</p><div class="box-body">
+<p>A requisição é um visitante. Antes de chegar ao apartamento (o seu controller), ela passa por uma sequência de guichês: identificação, conferência de lista, registro de entrada. Cada guichê é um <strong>filtro</strong>. Se um deles barra, o visitante nunca chega ao apartamento — e o morador nem fica sabendo.</p>
+</div></aside>
+<h2 id="o-que-acontece-ao-adicionar-o-starter">O que acontece ao adicionar o starter<a class="anchor" href="#o-que-acontece-ao-adicionar-o-starter" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="xml"><div class="code-head"><span class="code-file" title="pom.xml">pom.xml</span><span class="code-lang">xml</span><span class="code-n">4 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">dependency</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">groupId</span>&gt;</span>org.springframework.boot<span class="hljs-tag">&lt;/<span class="hljs-name">groupId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">artifactId</span>&gt;</span>spring-boot-starter-security<span class="hljs-tag">&lt;/<span class="hljs-name">artifactId</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">dependency</span>&gt;</span></code></pre></div>
+<div class="code com-arquivo" data-lang="texto"><div class="code-head"><span class="code-file" title="log da subida">log da subida</span><span class="code-lang">texto</span><span class="code-n">4 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Using generated security password: 8f3a2c10-5b7e-4a9d-bc21-7e0f4d6a1b33
+
+This generated password is for development use only. Your security configuration
+must be updated before running your application in production.</code></pre></div>
+<p>Sem configurar nada, você ganha: toda rota protegida, um usuário <code>user</code> com senha aleatória, login por formulário, HTTP Basic, CSRF ligado e cabeçalhos de segurança. É a auto-configuração entregando um padrão seguro, para você substituir.</p>
+<h2 id="a-cadeia-por-dentro">A cadeia, por dentro<a class="anchor" href="#a-cadeia-por-dentro" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="texto"><div class="code-head"><span class="code-file" title="ordem aproximada dos filtros">ordem aproximada dos filtros</span><span class="code-lang">texto</span><span class="code-n">17 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Requisição HTTP
    │
    ▼
-┌──────────────────────────────────────────┐
-│ DelegatingFilterProxy / FilterChainProxy │   ← ponto de entrada do Security
-│   escolhe UMA SecurityFilterChain        │
-│   ┌────────────────────────────────────┐ │
-│   │ SecurityContextHolderFilter        │ │  carrega o contexto de segurança
-│   │ HeaderWriterFilter                 │ │  cabeçalhos de segurança
-│   │ CorsFilter                         │ │  CORS
-│   │ CsrfFilter                         │ │  proteção CSRF
-│   │ (filtro de autenticação)           │ │  form login, Basic, Bearer JWT…
-│   │ ExceptionTranslationFilter         │ │  401 / 403
-│   │ AuthorizationFilter                │ │  regras de acesso (hasRole…)
-│   └────────────────────────────────────┘ │
-└──────────────────────────────────────────┘
-   │
-   ▼
-DispatcherServlet → Controller</code></pre></div>
-<p>A ordem importa: primeiro <strong>identifica</strong> quem é, depois <strong>decide</strong> se pode. Para ver a cadeia real da sua aplicação, ative <code>logging.level.org.springframework.security=DEBUG</code>.</p>
-<h2 id="as-pecas-centrais">As peças centrais<a class="anchor" href="#as-pecas-centrais" aria-label="Link para esta seção">#</a></h2>
+FilterChainProxy  ──escolhe UMA SecurityFilterChain──┐
+   │                                                  │
+   ├─ DisableEncodeUrlFilter                          │
+   ├─ SecurityContextHolderFilter   carrega o contexto│
+   ├─ HeaderWriterFilter            cabeçalhos        │
+   ├─ CorsFilter                    CORS (aula 13)    │
+   ├─ CsrfFilter                    CSRF (aula 14)    │
+   ├─ (filtro de autenticação)      Basic, form, JWT  │
+   ├─ AnonymousAuthenticationFilter                   │
+   ├─ ExceptionTranslationFilter    401 / 403         │
+   └─ AuthorizationFilter           regras de acesso  │
+   │                                                  │
+   ▼                                                  │
+DispatcherServlet → seu controller ───────────────────┘</code></pre></div>
+<aside class="box box-bastidor"><p class="box-title"><span class="box-ico" aria-hidden="true">🔬</span>Por que isso importa</p><div class="box-body">
+<p>Uma exceção lançada <strong>dentro da cadeia</strong> nunca chega ao seu <code>@RestControllerAdvice</code>: ela acontece antes do <code>DispatcherServlet</code>. É por isso que padronizar 401 e 403 exige configuração própria (aula 2).</p>
+</div></aside>
+<h2 id="a-configuracao-moderna">A configuração moderna<a class="anchor" href="#a-configuracao-moderna" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/SecurityConfig.java">src/main/java/br/com/loja/config/SecurityConfig.java</span><span class="code-lang">java</span><span class="code-n">21 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-meta">@EnableWebSecurity</span>
+<span class="hljs-meta">@EnableMethodSecurity</span>                                   <span class="hljs-comment">// habilita @PreAuthorize (aula 12)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">SecurityConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">api</span><span class="hljs-params">(HttpSecurity http)</span> <span class="hljs-keyword">throws</span> Exception {
+        <span class="hljs-keyword">return</span> http
+            .securityMatcher(<span class="hljs-string">&quot;/api/**&quot;</span>)                 <span class="hljs-comment">// ① esta cadeia só vale para /api/**</span>
+            .csrf(AbstractHttpConfigurer::disable)      <span class="hljs-comment">// ② API Bearer, sem cookies (aula 14)</span>
+            .cors(Customizer.withDefaults())            <span class="hljs-comment">// ③ usa o bean CorsConfigurationSource</span>
+            .sessionManagement(s -&gt; s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(a -&gt; a
+                .requestMatchers(HttpMethod.POST, <span class="hljs-string">&quot;/api/auth/login&quot;</span>, <span class="hljs-string">&quot;/api/auth/cadastro&quot;</span>).permitAll()
+                .requestMatchers(HttpMethod.GET, <span class="hljs-string">&quot;/api/publico/**&quot;</span>).permitAll()
+                .requestMatchers(<span class="hljs-string">&quot;/api/admin/**&quot;</span>).hasRole(<span class="hljs-string">&quot;ADMIN&quot;</span>)
+                .anyRequest().authenticated())          <span class="hljs-comment">// ④ negar por padrão</span>
+            .httpBasic(Customizer.withDefaults())
+            .build();
+    }
+}</code></pre></div>
+<div class="anotacao"><p class="an-t">Linha a linha</p><ul><li><span class="an-ln">10</span><span class="an-txt">sem securityMatcher, a cadeia vale para tudo. Com ele, você separa API de painel.</span></li><li><span class="an-ln">11</span><span class="an-txt">desabilitar CSRF é correto em API sem cookies — e perigoso em qualquer outro caso.</span></li><li><span class="an-ln">13</span><span class="an-txt">STATELESS significa que o servidor não guarda sessão: cada requisição carrega sua credencial.</span></li><li><span class="an-ln">15-18</span><span class="an-txt">a ordem importa. Vale a PRIMEIRA regra que casar, então as específicas vêm antes.</span></li><li><span class="an-ln">19</span><span class="an-txt"><code>anyRequest().authenticated()</code> fecha a porta. Terminar com permitAll() é o erro clássico.</span></li></ul></div>
+<h2 id="as-pecas">As peças<a class="anchor" href="#as-pecas" aria-label="Link para esta seção">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -72,35 +105,31 @@ DispatcherServlet → Controller</code></pre></div>
 <tbody>
 <tr>
 <td><code>SecurityFilterChain</code></td>
-<td>Define <strong>quais filtros</strong> e <strong>quais regras</strong> valem para um conjunto de rotas</td>
+<td>Quais filtros e quais regras valem para um conjunto de rotas</td>
 </tr>
 <tr>
 <td><code>Authentication</code></td>
-<td>Representa a identidade: <em>principal</em> (quem), <em>credentials</em> (prova), <em>authorities</em> (permissões)</td>
+<td>A identidade: <em>principal</em>, <em>credentials</em>, <em>authorities</em></td>
 </tr>
 <tr>
 <td><code>AuthenticationManager</code></td>
-<td>Recebe uma <code>Authentication</code> não confiável e devolve uma confiável (ou lança exceção)</td>
+<td>Recebe uma autenticação não confiável e devolve uma confiável</td>
 </tr>
 <tr>
 <td><code>AuthenticationProvider</code></td>
-<td>Sabe validar <strong>um tipo</strong> de credencial (senha, JWT, etc.)</td>
+<td>Sabe validar <strong>um tipo</strong> de credencial</td>
 </tr>
 <tr>
 <td><code>UserDetailsService</code></td>
-<td>Carrega o usuário (de banco, LDAP…) pelo nome de login</td>
-</tr>
-<tr>
-<td><code>UserDetails</code></td>
-<td>Contrato do usuário: login, hash da senha, papéis, conta ativa/bloqueada</td>
+<td>Carrega o usuário pelo login</td>
 </tr>
 <tr>
 <td><code>PasswordEncoder</code></td>
-<td>Gera e confere hashes de senha</td>
+<td>Gera e confere hashes</td>
 </tr>
 <tr>
-<td><code>SecurityContext</code> / <code>SecurityContextHolder</code></td>
-<td>Guarda o <code>Authentication</code> <strong>da requisição atual</strong> (por thread)</td>
+<td><code>SecurityContextHolder</code></td>
+<td>Guarda a autenticação <strong>da requisição atual</strong></td>
 </tr>
 <tr>
 <td><code>GrantedAuthority</code></td>
@@ -108,163 +137,8 @@ DispatcherServlet → Controller</code></pre></div>
 </tr>
 </tbody>
 </table></div>
-<h2 id="fluxo-de-um-login-por-usuario-e-senha">Fluxo de um login por usuário e senha<a class="anchor" href="#fluxo-de-um-login-por-usuario-e-senha" aria-label="Link para esta seção">#</a></h2>
-<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">1. Filtro lê usuário+senha da requisição
-2. Cria UsernamePasswordAuthenticationToken (NÃO autenticado)
-3. AuthenticationManager (ProviderManager) pergunta aos AuthenticationProviders
-4. DaoAuthenticationProvider:
-     a. UserDetailsService.loadUserByUsername(login)  → UserDetails
-     b. PasswordEncoder.matches(senhaDigitada, hashDoBanco)
-5. Sucesso → novo Authentication AUTENTICADO, com authorities
-6. Guardado no SecurityContextHolder → o resto da requisição &quot;sabe&quot; quem é</code></pre></div>
-<h2 id="configuracao-minima-moderna">Configuração mínima moderna<a class="anchor" href="#configuracao-minima-moderna" aria-label="Link para esta seção">#</a></h2>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
-<span class="hljs-meta">@EnableWebSecurity</span>
-<span class="hljs-keyword">class</span> <span class="hljs-title class_">SecurityConfig</span> {
-
-    <span class="hljs-meta">@Bean</span>
-    <span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">filterChain</span><span class="hljs-params">(HttpSecurity http)</span> <span class="hljs-keyword">throws</span> Exception {
-        http
-            .authorizeHttpRequests(auth -&gt; auth
-                .requestMatchers(<span class="hljs-string">&quot;/api/publico/**&quot;</span>).permitAll()
-                .requestMatchers(<span class="hljs-string">&quot;/actuator/health/**&quot;</span>).permitAll()
-                .anyRequest().authenticated())
-            .httpBasic(Customizer.withDefaults())
-            .csrf(csrf -&gt; csrf.disable());   <span class="hljs-comment">// ATENÇÃO: só se a API não usa cookies (tópico 9)</span>
-
-        <span class="hljs-keyword">return</span> http.build();
-    }
-}</code></pre></div>
-<p>Pontos de atenção:</p>
-<ul>
-<li><strong>A ordem das regras importa</strong>: vale a <strong>primeira que casar</strong>. Coloque as específicas antes das genéricas e termine com <code>anyRequest()</code>.</li>
-<li><strong>Negar por padrão</strong>: termine com <code>.anyRequest().authenticated()</code> (ou <code>denyAll()</code>), nunca com <code>permitAll()</code>.</li>
-<li>A DSL de lambdas é o padrão atual. O estilo antigo com <code>.and()</code> encadeado foi removido nas versões recentes.</li>
-</ul>
-<h2 id="mais-de-uma-cadeia-de-filtros">Mais de uma cadeia de filtros<a class="anchor" href="#mais-de-uma-cadeia-de-filtros" aria-label="Link para esta seção">#</a></h2>
-<p>Você pode ter cadeias diferentes para rotas diferentes, por exemplo, uma para a API (sem estado, JWT) e outra para uma área administrativa (com sessão):</p>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span> <span class="hljs-meta">@Order(1)</span>
-<span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">apiChain</span><span class="hljs-params">(HttpSecurity http)</span> <span class="hljs-keyword">throws</span> Exception {
-    http.securityMatcher(<span class="hljs-string">&quot;/api/**&quot;</span>)
-        .authorizeHttpRequests(a -&gt; a.anyRequest().authenticated())
-        .sessionManagement(s -&gt; s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .oauth2ResourceServer(o -&gt; o.jwt(Customizer.withDefaults()));
-    <span class="hljs-keyword">return</span> http.build();
-}
-
-<span class="hljs-meta">@Bean</span> <span class="hljs-meta">@Order(2)</span>
-<span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">webChain</span><span class="hljs-params">(HttpSecurity http)</span> <span class="hljs-keyword">throws</span> Exception {
-    http.authorizeHttpRequests(a -&gt; a.anyRequest().authenticated())
-        .formLogin(Customizer.withDefaults());
-    <span class="hljs-keyword">return</span> http.build();
-}</code></pre></div>
-<p>A primeira cadeia cujo <code>securityMatcher</code> casa com a requisição <strong>é a única usada</strong>. Por isso a ordem (<code>@Order</code>) é crítica.</p>
-<h2 id="sessao-com-estado-ou-sem-estado">Sessão: com estado ou sem estado<a class="anchor" href="#sessao-com-estado-ou-sem-estado" aria-label="Link para esta seção">#</a></h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Modelo</th>
-<th>Como funciona</th>
-<th>Quando usar</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Com estado</strong> (sessão)</td>
-<td>Servidor guarda a sessão; navegador envia o cookie <code>JSESSIONID</code></td>
-<td>Aplicações web tradicionais (HTML renderizado no servidor)</td>
-</tr>
-<tr>
-<td><strong>Sem estado</strong> (stateless)</td>
-<td>Cada requisição carrega seu token (JWT); o servidor não guarda nada</td>
-<td>APIs REST consumidas por SPA, mobile e outros serviços</td>
-</tr>
-</tbody>
-</table></div>
-<p>Para APIs usaremos <code>STATELESS</code>. Isso escala melhor (qualquer instância atende qualquer requisição), mas muda como pensamos em logout e revogação (tópico 4).</p>
-<h2 id="lendo-o-usuario-autenticado">Lendo o usuário autenticado<a class="anchor" href="#lendo-o-usuario-autenticado" aria-label="Link para esta seção">#</a></h2>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping(&quot;/api/eu&quot;)</span>
-<span class="hljs-type">Map</span>&lt;String, Object&gt; <span class="hljs-title function_">eu</span><span class="hljs-params">(Authentication auth)</span> {          <span class="hljs-comment">// injetado pelo Spring MVC</span>
-    <span class="hljs-keyword">return</span> Map.of(
-        <span class="hljs-string">&quot;nome&quot;</span>, auth.getName(),
-        <span class="hljs-string">&quot;papeis&quot;</span>, auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
-}
-
-<span class="hljs-meta">@GetMapping(&quot;/api/perfil&quot;)</span>
-<span class="hljs-type">String</span> <span class="hljs-title function_">perfil</span><span class="hljs-params">(<span class="hljs-meta">@AuthenticationPrincipal</span> UserDetails usuario)</span> {
-    <span class="hljs-keyword">return</span> usuario.getUsername();
-}</code></pre></div>
-<p>Fora de controllers, use <code>SecurityContextHolder.getContext().getAuthentication()</code>. Cuidado: o contexto fica <strong>preso à thread</strong>; em <code>@Async</code> ou <code>CompletableFuture</code> ele <strong>não é propagado</strong> sozinho (use <code>DelegatingSecurityContextExecutor</code> ou equivalente).</p>
-<h2 id="mais-exemplos-na-pratica">Mais exemplos na prática<a class="anchor" href="#mais-exemplos-na-pratica" aria-label="Link para esta seção">#</a></h2>
-<h3 id="uma-configuracao-de-api-comentada-linha-a-linha">Uma configuração de API, comentada linha a linha<a class="anchor" href="#uma-configuracao-de-api-comentada-linha-a-linha" aria-label="Link para esta seção">#</a></h3>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
-<span class="hljs-meta">@EnableWebSecurity</span>
-<span class="hljs-meta">@EnableMethodSecurity</span>                       <span class="hljs-comment">// habilita @PreAuthorize (tópico 8)</span>
-<span class="hljs-keyword">class</span> <span class="hljs-title class_">SecurityConfig</span> {
-
-    <span class="hljs-meta">@Bean</span>
-    <span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">api</span><span class="hljs-params">(HttpSecurity http, JwtAuthenticationConverter conversor)</span> <span class="hljs-keyword">throws</span> Exception {
-        <span class="hljs-keyword">return</span> http
-            .securityMatcher(<span class="hljs-string">&quot;/api/**&quot;</span>)                       <span class="hljs-comment">// esta cadeia só vale para /api/**</span>
-            .csrf(AbstractHttpConfigurer::disable)            <span class="hljs-comment">// API Bearer, sem cookies (tópico 9)</span>
-            .cors(Customizer.withDefaults())                  <span class="hljs-comment">// usa o bean CorsConfigurationSource</span>
-            .sessionManagement(s -&gt; s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(a -&gt; a
-                .requestMatchers(HttpMethod.POST, <span class="hljs-string">&quot;/api/auth/login&quot;</span>, <span class="hljs-string">&quot;/api/auth/cadastro&quot;</span>).permitAll()
-                .requestMatchers(HttpMethod.GET,  <span class="hljs-string">&quot;/api/publico/**&quot;</span>).permitAll()
-                .requestMatchers(<span class="hljs-string">&quot;/api/admin/**&quot;</span>).hasRole(<span class="hljs-string">&quot;ADMIN&quot;</span>)
-                .anyRequest().authenticated())                <span class="hljs-comment">// nada escapa</span>
-            .oauth2ResourceServer(o -&gt; o.jwt(j -&gt; j.jwtAuthenticationConverter(conversor)))
-            .exceptionHandling(e -&gt; e
-                .authenticationEntryPoint(<span class="hljs-built_in">this</span>::naoAutenticado)
-                .accessDeniedHandler(<span class="hljs-built_in">this</span>::acessoNegado))
-            .headers(h -&gt; h.frameOptions(FrameOptionsConfig::deny))
-            .build();
-    }
-
-    <span class="hljs-keyword">private</span> <span class="hljs-type">void</span> <span class="hljs-title function_">naoAutenticado</span><span class="hljs-params">(HttpServletRequest req, HttpServletResponse res, AuthenticationException ex)</span>
-            <span class="hljs-keyword">throws</span> IOException { escrever(res, <span class="hljs-number">401</span>, <span class="hljs-string">&quot;Não autenticado&quot;</span>, req.getRequestURI()); }
-
-    <span class="hljs-keyword">private</span> <span class="hljs-type">void</span> <span class="hljs-title function_">acessoNegado</span><span class="hljs-params">(HttpServletRequest req, HttpServletResponse res, AccessDeniedException ex)</span>
-            <span class="hljs-keyword">throws</span> IOException { escrever(res, <span class="hljs-number">403</span>, <span class="hljs-string">&quot;Acesso negado&quot;</span>, req.getRequestURI()); }
-
-    <span class="hljs-keyword">private</span> <span class="hljs-type">void</span> <span class="hljs-title function_">escrever</span><span class="hljs-params">(HttpServletResponse res, <span class="hljs-type">int</span> status, String titulo, String caminho)</span>
-            <span class="hljs-keyword">throws</span> IOException {
-        res.setStatus(status);
-        res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        res.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        res.getWriter().write(<span class="hljs-string">&quot;&quot;&quot;
-            {&quot;type&quot;:&quot;about:blank&quot;,&quot;title&quot;:&quot;%s&quot;,&quot;status&quot;:%d,&quot;instance&quot;:&quot;%s&quot;}&quot;&quot;&quot;</span>
-            .formatted(titulo, status, caminho));
-    }
-}</code></pre></div>
-<h3 id="vendo-a-cadeia-de-filtros-de-verdade">Vendo a cadeia de filtros de verdade<a class="anchor" href="#vendo-a-cadeia-de-filtros-de-verdade" aria-label="Link para esta seção">#</a></h3>
-<div class="code" data-lang="yaml"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">logging:</span>
-  <span class="hljs-attr">level:</span>
-    <span class="hljs-attr">org.springframework.security:</span> <span class="hljs-string">DEBUG</span>
-    <span class="hljs-attr">org.springframework.security.web.FilterChainProxy:</span> <span class="hljs-string">TRACE</span></code></pre></div>
-<div class="code" data-lang="texto"><div class="code-head"><span class="code-lang">texto</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Securing GET /api/pedidos/1
-Invoking DisableEncodeUrlFilter (1/12)
-Invoking WebAsyncManagerIntegrationFilter (2/12)
-Invoking SecurityContextHolderFilter (3/12)
-Invoking HeaderWriterFilter (4/12)
-Invoking CorsFilter (5/12)
-Invoking BearerTokenAuthenticationFilter (6/12)
-Invoking AnonymousAuthenticationFilter (9/12)
-Invoking ExceptionTranslationFilter (11/12)
-Invoking AuthorizationFilter (12/12)
-Secured GET /api/pedidos/1</code></pre></div>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Component</span>
-<span class="hljs-keyword">class</span> <span class="hljs-title class_">ListaFiltros</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">ApplicationRunner</span> {
-    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> FilterChainProxy proxy;
-    ListaFiltros(FilterChainProxy proxy) { <span class="hljs-built_in">this</span>.proxy = proxy; }
-    <span class="hljs-meta">@Override</span> <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">run</span><span class="hljs-params">(ApplicationArguments args)</span> {
-        proxy.getFilterChains().forEach(c -&gt;
-            c.getFilters().forEach(f -&gt; System.out.println(f.getClass().getSimpleName())));
-    }
-}</code></pre></div>
-<h3 id="duas-cadeias-api-sem-estado-e-painel-com-formulario">Duas cadeias: API sem estado e painel com formulário<a class="anchor" href="#duas-cadeias-api-sem-estado-e-painel-com-formulario" aria-label="Link para esta seção">#</a></h3>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span> <span class="hljs-meta">@Order(1)</span>
+<h2 id="mais-de-uma-cadeia">Mais de uma cadeia<a class="anchor" href="#mais-de-uma-cadeia" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/SecurityConfig.java">src/main/java/br/com/loja/config/SecurityConfig.java</span><span class="code-lang">java</span><span class="code-n">26 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span> <span class="hljs-meta">@Order(1)</span>
 <span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">apiChain</span><span class="hljs-params">(HttpSecurity http)</span> <span class="hljs-keyword">throws</span> Exception {
     http.securityMatcher(<span class="hljs-string">&quot;/api/**&quot;</span>)
         .sessionManagement(s -&gt; s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -278,113 +152,53 @@ Secured GET /api/pedidos/1</code></pre></div>
 <span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">painelChain</span><span class="hljs-params">(HttpSecurity http)</span> <span class="hljs-keyword">throws</span> Exception {
     http.securityMatcher(<span class="hljs-string">&quot;/painel/**&quot;</span>)
         .authorizeHttpRequests(a -&gt; a
-            .requestMatchers(<span class="hljs-string">&quot;/painel/login&quot;</span>, <span class="hljs-string">&quot;/css/**&quot;</span>, <span class="hljs-string">&quot;/js/**&quot;</span>).permitAll()
+            .requestMatchers(<span class="hljs-string">&quot;/painel/login&quot;</span>, <span class="hljs-string">&quot;/css/**&quot;</span>).permitAll()
             .anyRequest().hasRole(<span class="hljs-string">&quot;ADMIN&quot;</span>))
         .formLogin(f -&gt; f.loginPage(<span class="hljs-string">&quot;/painel/login&quot;</span>).defaultSuccessUrl(<span class="hljs-string">&quot;/painel&quot;</span>, <span class="hljs-literal">true</span>))
-        .logout(l -&gt; l.logoutUrl(<span class="hljs-string">&quot;/painel/logout&quot;</span>).logoutSuccessUrl(<span class="hljs-string">&quot;/painel/login?saiu&quot;</span>))
-        .rememberMe(r -&gt; r.tokenValiditySeconds(<span class="hljs-number">604800</span>).key(<span class="hljs-string">&quot;${app.remember.key}&quot;</span>));
+        .logout(l -&gt; l.logoutUrl(<span class="hljs-string">&quot;/painel/logout&quot;</span>).logoutSuccessUrl(<span class="hljs-string">&quot;/painel/login?saiu&quot;</span>));
     <span class="hljs-keyword">return</span> http.build();
 }
 
 <span class="hljs-meta">@Bean</span> <span class="hljs-meta">@Order(3)</span>
 <span class="hljs-type">SecurityFilterChain</span> <span class="hljs-title function_">restoChain</span><span class="hljs-params">(HttpSecurity http)</span> <span class="hljs-keyword">throws</span> Exception {
-    http.authorizeHttpRequests(a -&gt; a.anyRequest().denyAll());   <span class="hljs-comment">// tudo que sobrou é negado</span>
+    http.authorizeHttpRequests(a -&gt; a.anyRequest().denyAll());     <span class="hljs-comment">// tudo que sobrou é negado</span>
     <span class="hljs-keyword">return</span> http.build();
 }</code></pre></div>
-<h3 id="liberando-recursos-estaticos-sem-passar-pela-cadeia">Liberando recursos estáticos sem passar pela cadeia<a class="anchor" href="#liberando-recursos-estaticos-sem-passar-pela-cadeia" aria-label="Link para esta seção">#</a></h3>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<aside class="box box-aviso"><p class="box-title"><span class="box-ico" aria-hidden="true">⚠️</span>A primeira cadeia que casar é a única usada</p><div class="box-body">
+<p>Não há acúmulo entre cadeias. Se <code>/api/relatorio</code> cai na primeira, as regras da segunda não se aplicam. Ordem (<code>@Order</code>) é parte da configuração de segurança.</p>
+</div></aside>
+<h2 id="vendo-a-cadeia-real">Vendo a cadeia real<a class="anchor" href="#vendo-a-cadeia-real" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="yaml"><div class="code-head"><span class="code-file" title="src/main/resources/application.yml">src/main/resources/application.yml</span><span class="code-lang">yaml</span><span class="code-n">4 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">logging:</span>
+  <span class="hljs-attr">level:</span>
+    <span class="hljs-attr">org.springframework.security:</span> <span class="hljs-string">DEBUG</span>
+    <span class="hljs-attr">org.springframework.security.web.FilterChainProxy:</span> <span class="hljs-string">TRACE</span></code></pre></div>
+<div class="code com-arquivo" data-lang="texto"><div class="code-head"><span class="code-file" title="log de uma requisição">log de uma requisição</span><span class="code-lang">texto</span><span class="code-n">6 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">Securing GET /api/pedidos/1
+Invoking SecurityContextHolderFilter (3/12)
+Invoking CorsFilter (5/12)
+Invoking BearerTokenAuthenticationFilter (6/12)
+Invoking AuthorizationFilter (12/12)
+Secured GET /api/pedidos/1</code></pre></div>
+<h2 id="recursos-estaticos">Recursos estáticos<a class="anchor" href="#recursos-estaticos" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/SecurityConfig.java">src/main/java/br/com/loja/config/SecurityConfig.java</span><span class="code-lang">java</span><span class="code-n">4 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
 <span class="hljs-type">WebSecurityCustomizer</span> <span class="hljs-title function_">ignorarEstaticos</span><span class="hljs-params">()</span> {
     <span class="hljs-keyword">return</span> web -&gt; web.ignoring().requestMatchers(<span class="hljs-string">&quot;/favicon.ico&quot;</span>, <span class="hljs-string">&quot;/img/**&quot;</span>, <span class="hljs-string">&quot;/css/**&quot;</span>);
 }</code></pre></div>
-<p>Cuidado: o que é ignorado <strong>não recebe nenhum filtro de segurança</strong>, nem cabeçalhos de proteção. Para conteúdo que não é estático, use <code>permitAll()</code> em vez de <code>ignoring()</code>.</p>
-<h3 id="usuarios-em-memoria-so-para-comecar">Usuários em memória, só para começar<a class="anchor" href="#usuarios-em-memoria-so-para-comecar" aria-label="Link para esta seção">#</a></h3>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
-<span class="hljs-type">UserDetailsService</span> <span class="hljs-title function_">usuariosDeTeste</span><span class="hljs-params">(PasswordEncoder encoder)</span> {
-    <span class="hljs-type">UserDetails</span> <span class="hljs-variable">user</span> <span class="hljs-operator">=</span> User.withUsername(<span class="hljs-string">&quot;ana&quot;</span>)
-        .password(encoder.encode(<span class="hljs-string">&quot;senha-de-teste-1&quot;</span>))
-        .roles(<span class="hljs-string">&quot;USER&quot;</span>).build();
-    <span class="hljs-type">UserDetails</span> <span class="hljs-variable">admin</span> <span class="hljs-operator">=</span> User.withUsername(<span class="hljs-string">&quot;root&quot;</span>)
-        .password(encoder.encode(<span class="hljs-string">&quot;senha-de-teste-2&quot;</span>))
-        .roles(<span class="hljs-string">&quot;ADMIN&quot;</span>, <span class="hljs-string">&quot;USER&quot;</span>).build();
-    <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">InMemoryUserDetailsManager</span>(user, admin);
-}</code></pre></div>
-<p>Isso é para <strong>estudo e teste</strong>. Em qualquer ambiente real, carregue do banco (tópico 2) e nunca deixe senhas no código.</p>
-<h3 id="lendo-o-usuario-autenticado-em-qualquer-lugar">Lendo o usuário autenticado em qualquer lugar<a class="anchor" href="#lendo-o-usuario-autenticado-em-qualquer-lugar" aria-label="Link para esta seção">#</a></h3>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@GetMapping(&quot;/api/eu&quot;)</span>
-<span class="hljs-type">Map</span>&lt;String, Object&gt; <span class="hljs-title function_">eu</span><span class="hljs-params">(Authentication auth,
-                       <span class="hljs-meta">@AuthenticationPrincipal</span> Jwt jwt,
-                       <span class="hljs-meta">@CurrentSecurityContext(expression = &quot;authentication.name&quot;)</span> String nome)</span> {
-    <span class="hljs-keyword">return</span> Map.of(<span class="hljs-string">&quot;nome&quot;</span>, nome, <span class="hljs-string">&quot;sub&quot;</span>, jwt.getSubject(),
-                  <span class="hljs-string">&quot;authorities&quot;</span>, auth.getAuthorities().toString());
-}</code></pre></div>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
-<span class="hljs-keyword">class</span> <span class="hljs-title class_">ContextoUsuario</span> {
-    <span class="hljs-type">String</span> <span class="hljs-title function_">loginAtual</span><span class="hljs-params">()</span> {
-        <span class="hljs-type">Authentication</span> <span class="hljs-variable">a</span> <span class="hljs-operator">=</span> SecurityContextHolder.getContext().getAuthentication();
-        <span class="hljs-keyword">if</span> (a == <span class="hljs-literal">null</span> || !a.isAuthenticated() || a <span class="hljs-keyword">instanceof</span> AnonymousAuthenticationToken) {
-            <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">IllegalStateException</span>(<span class="hljs-string">&quot;sem usuário autenticado&quot;</span>);
-        }
-        <span class="hljs-keyword">return</span> a.getName();
-    }
-}</code></pre></div>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// propagando o contexto para outra thread (@Async não leva o SecurityContext sozinho)</span>
-<span class="hljs-meta">@Bean</span>
-<span class="hljs-type">Executor</span> <span class="hljs-title function_">executorComSeguranca</span><span class="hljs-params">()</span> {
-    <span class="hljs-type">var</span> <span class="hljs-variable">ex</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ThreadPoolTaskExecutor</span>();
-    ex.initialize();
-    <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">DelegatingSecurityContextExecutor</span>(ex);
-}</code></pre></div>
-<h3 id="testando-a-cadeia">Testando a cadeia<a class="anchor" href="#testando-a-cadeia" aria-label="Link para esta seção">#</a></h3>
-<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@WebMvcTest(PedidoController.class)</span>
-<span class="hljs-keyword">class</span> <span class="hljs-title class_">SecurityIT</span> {
-
-    <span class="hljs-meta">@Autowired</span> MockMvc mvc;
-
-    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">semCredencialDa401</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
-        mvc.perform(get(<span class="hljs-string">&quot;/api/pedidos&quot;</span>)).andExpect(status().isUnauthorized());
-    }
-
-    <span class="hljs-meta">@Test</span> <span class="hljs-meta">@WithMockUser(username = &quot;ana&quot;, roles = &quot;USER&quot;)</span>
-    <span class="hljs-type">void</span> <span class="hljs-title function_">usuarioComumNaoEntraNoAdmin</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
-        mvc.perform(get(<span class="hljs-string">&quot;/api/admin/usuarios&quot;</span>)).andExpect(status().isForbidden());
-    }
-
-    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">comJwtDeAdminEntra</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
-        mvc.perform(get(<span class="hljs-string">&quot;/api/admin/usuarios&quot;</span>)
-                .with(jwt().authorities(<span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleGrantedAuthority</span>(<span class="hljs-string">&quot;ROLE_ADMIN&quot;</span>))))
-           .andExpect(status().isOk());
-    }
-
-    <span class="hljs-meta">@Test</span> <span class="hljs-type">void</span> <span class="hljs-title function_">publicoAbreSemToken</span><span class="hljs-params">()</span> <span class="hljs-keyword">throws</span> Exception {
-        mvc.perform(get(<span class="hljs-string">&quot;/api/publico/catalogo&quot;</span>)).andExpect(status().isOk());
-    }
-}</code></pre></div>
-<hr>
-<section class="box pitfall">
-<h2 id="erros-comuns">Erros comuns<a class="anchor" href="#erros-comuns" aria-label="Link para esta seção">#</a></h2>
-<ul>
-<li><strong>Desabilitar o CSRF &quot;porque deu erro 403&quot;</strong> sem entender o motivo (tópico 9).</li>
-<li><strong>Rota pública esquecida</strong> depois de <code>permitAll()</code> amplo demais (<code>&quot;/**&quot;</code>).</li>
-<li>Misturar <code>ROLE_</code> no lugar errado: <code>hasRole(&quot;ADMIN&quot;)</code> espera a authority <code>ROLE_ADMIN</code>; <code>hasAuthority(&quot;ADMIN&quot;)</code> espera exatamente <code>ADMIN</code> (tópico 7).</li>
-<li>Confiar <strong>só</strong> em esconder botões no front: o back-end tem que impor a regra.</li>
-<li>Achar que <code>/actuator/**</code> está protegido sem testar.</li>
-</ul>
-</section>
-<section class="box challenges">
-<h2 id="exercicios">Exercícios<a class="anchor" href="#exercicios" aria-label="Link para esta seção">#</a></h2>
-<ol>
-<li>Crie um projeto só com Web + Security, suba e <strong>leia a senha gerada no log</strong>. Acesse <code>/</code> e observe o redirecionamento ao login.</li>
-<li>Ative <code>logging.level.org.springframework.security=DEBUG</code> e liste os filtros da cadeia na ordem em que aparecem.</li>
-<li>Libere <code>/api/publico/**</code>, proteja o resto e confira com <code>curl</code> o status 200 / 401 / 403.</li>
-<li>Crie duas cadeias (<code>/api/**</code> stateless e o restante com formulário) e prove que cada rota cai na cadeia certa.</li>
-</ol>
-</section>
+<aside class="box box-erro"><p class="box-title"><span class="box-ico" aria-hidden="true">🚫</span><code>ignoring()</code> remove <strong>toda</strong> a segurança</p><div class="box-body">
+<p>O que é ignorado não passa por filtro nenhum — nem pelos cabeçalhos de proteção. Use só para arquivos realmente estáticos. Para o resto, <code>permitAll()</code>.</p>
+</div></aside>
+<aside class="box box-mapa"><p class="box-title"><span class="box-ico" aria-hidden="true">🗺️</span>Mapa mental</p><div class="box-body">
+<p>Spring Security é uma <strong>cadeia de filtros</strong> antes do <code>DispatcherServlet</code>.
+Primeiro identifica (autenticação), depois decide (autorização).
+Configuração por <code>SecurityFilterChain</code> com DSL de lambdas, terminando sempre em <code>authenticated()</code> ou <code>denyAll()</code>.
+Erro na cadeia não passa pelo advice: 401 e 403 precisam de tratamento próprio.</p>
+</div></aside>
+<section class="quiz" aria-label="Quiz"><div class="quiz-cab"><h2 id="quiz">Quiz: teste o que entendeu<a class="anchor" href="#quiz">#</a></h2><p class="quiz-sub">4 perguntas. Clique na alternativa que você acha certa.</p></div><ol class="q-lista"><li class="q-item"><p class="q-pergunta"><span>Por que uma exceção lançada em um filtro de segurança não chega ao <code>@RestControllerAdvice</code>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque os filtros rodam antes do <code>DispatcherServlet</code>, que é onde o tratamento de exceções do MVC começa</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Porque o advice só trata <code>RuntimeException</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque falta <code>@Order</code> no advice</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Porque o Spring Security desativa o advice</span></button></div><p class="q-fb" hidden>Daí a existência de <code>AuthenticationEntryPoint</code> e <code>AccessDeniedHandler</code>.</p></li><li class="q-item"><p class="q-pergunta"><span>O que acontece quando duas <code>SecurityFilterChain</code> casam com a mesma requisição?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Só a primeira, pela ordem de <code>@Order</code>, é aplicada</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>As regras das duas se somam</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>A aplicação não sobe</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Vale a mais restritiva</span></button></div><p class="q-fb" hidden>Por isso a cadeia mais específica precisa vir antes da genérica.</p></li><li class="q-item"><p class="q-pergunta"><span>Qual é o problema de terminar <code>authorizeHttpRequests</code> com <code>.anyRequest().permitAll()</code>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Qualquer rota nova nasce pública, inclusive por engano</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Nenhum, desde que as rotas anteriores estejam protegidas</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Impede o uso de <code>@PreAuthorize</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Desativa o CSRF</span></button></div><p class="q-fb" hidden>Negar por padrão faz a rota esquecida falhar de forma visível, em vez de ficar aberta.</p></li><li class="q-item"><p class="q-pergunta"><span>Qual é a diferença entre <code>web.ignoring()</code> e <code>permitAll()</code>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span><code>ignoring()</code> tira a rota da cadeia inteira; <code>permitAll()</code> a mantém, apenas sem exigir autenticação</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Nenhuma</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span><code>permitAll()</code> é mais rápido</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span><code>ignoring()</code> só funciona para imagens</span></button></div><p class="q-fb" hidden>Com <code>ignoring()</code>, nem os cabeçalhos de segurança são aplicados àquela resposta.</p></li></ol><p class="quiz-placar" hidden></p></section>
 
       <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-6.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
-<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/index.html"><span>Anterior</span><strong>Fase 6: visão geral</strong></a><a class="next" href="../fase-6/02-autenticacao-e-autorizacao.html"><span>Próxima</span><strong>2. Autenticação e autorização</strong></a></nav>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-6/index.html"><span>Anterior</span><strong>Fase 6: visão geral</strong></a><a class="next" href="../fase-6/02-autenticacao.html"><span>Próxima</span><strong>2. Autenticação</strong></a></nav>
     </article>
   </main>
-  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#ao-adicionar-o-starter-o-que-muda">Ao adicionar o starter, o que muda?</a></li><li class="l2"><a href="#tudo-e-uma-cadeia-de-filtros">Tudo é uma cadeia de filtros</a></li><li class="l2"><a href="#as-pecas-centrais">As peças centrais</a></li><li class="l2"><a href="#fluxo-de-um-login-por-usuario-e-senha">Fluxo de um login por usuário e senha</a></li><li class="l2"><a href="#configuracao-minima-moderna">Configuração mínima moderna</a></li><li class="l2"><a href="#mais-de-uma-cadeia-de-filtros">Mais de uma cadeia de filtros</a></li><li class="l2"><a href="#sessao-com-estado-ou-sem-estado">Sessão: com estado ou sem estado</a></li><li class="l2"><a href="#lendo-o-usuario-autenticado">Lendo o usuário autenticado</a></li><li class="l2"><a href="#mais-exemplos-na-pratica">Mais exemplos na prática</a></li><li class="l3"><a href="#uma-configuracao-de-api-comentada-linha-a-linha">Uma configuração de API, comentada linha a linha</a></li><li class="l3"><a href="#vendo-a-cadeia-de-filtros-de-verdade">Vendo a cadeia de filtros de verdade</a></li><li class="l3"><a href="#duas-cadeias-api-sem-estado-e-painel-com-formulario">Duas cadeias: API sem estado e painel com formulário</a></li><li class="l3"><a href="#liberando-recursos-estaticos-sem-passar-pela-cadeia">Liberando recursos estáticos sem passar pela cadeia</a></li><li class="l3"><a href="#usuarios-em-memoria-so-para-comecar">Usuários em memória, só para começar</a></li><li class="l3"><a href="#lendo-o-usuario-autenticado-em-qualquer-lugar">Lendo o usuário autenticado em qualquer lugar</a></li><li class="l3"><a href="#testando-a-cadeia">Testando a cadeia</a></li><li class="l2"><a href="#erros-comuns">Erros comuns</a></li><li class="l2"><a href="#exercicios">Exercícios</a></li></ul></div></aside>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-que-acontece-ao-adicionar-o-starter">O que acontece ao adicionar o starter</a></li><li class="l2"><a href="#a-cadeia-por-dentro">A cadeia, por dentro</a></li><li class="l2"><a href="#a-configuracao-moderna">A configuração moderna</a></li><li class="l2"><a href="#as-pecas">As peças</a></li><li class="l2"><a href="#mais-de-uma-cadeia">Mais de uma cadeia</a></li><li class="l2"><a href="#vendo-a-cadeia-real">Vendo a cadeia real</a></li><li class="l2"><a href="#recursos-estaticos">Recursos estáticos</a></li></ul></div></aside>
 </div>
 <div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
   <div class="sm-box">
