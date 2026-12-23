@@ -221,3 +221,39 @@
     else if (e.key === 'Enter' && results[sel]) { location.href = base + results[sel].u; closeSearch(); }
   });
 })();
+
+/* ---------- quiz interativo ---------- */
+(function () {
+  'use strict';
+  var quiz = document.querySelector('.quiz');
+  if (!quiz) return;
+  var itens = [].slice.call(quiz.querySelectorAll('.q-item'));
+  var placar = quiz.querySelector('.quiz-placar');
+  var respondidas = 0, acertos = 0;
+
+  itens.forEach(function (item) {
+    var alts = [].slice.call(item.querySelectorAll('.q-alt'));
+    var fb = item.querySelector('.q-fb');
+    alts.forEach(function (alt) {
+      alt.addEventListener('click', function () {
+        if (item.dataset.respondida) return;
+        item.dataset.respondida = '1';
+        var ok = alt.dataset.ok === '1';
+        respondidas++; if (ok) acertos++;
+        alts.forEach(function (a) {
+          a.disabled = true;
+          if (a.dataset.ok === '1') a.classList.add('certa');
+        });
+        if (!ok) alt.classList.add('errada');
+        if (fb && fb.textContent.trim()) fb.hidden = false;
+        if (placar) {
+          placar.hidden = false;
+          placar.textContent = acertos + ' de ' + respondidas + ' certas' +
+            (respondidas === itens.length
+              ? (acertos === itens.length ? ' — fase dominada.' : ' — revise as seções das que errou.')
+              : '');
+        }
+      });
+    });
+  });
+})();

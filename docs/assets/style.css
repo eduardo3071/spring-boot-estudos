@@ -491,3 +491,115 @@ html[data-style="next"] ::selection { background: #000; color: #fff; }
 html[data-style="next"][data-theme="dark"] ::selection { background: #fff; color: #000; }
 html[data-style="next"] .doc a { text-decoration: none; }
 html[data-style="next"] .doc p a:hover, html[data-style="next"] .doc li a:hover { text-decoration: underline; }
+
+/* ===================================================================
+   Componentes de aula: cabeçalho de arquivo, caixas, fluxo, anotação, quiz
+   =================================================================== */
+
+/* seções numeradas nas páginas de aula */
+article[data-kind="topic"] .doc-corpo, article[data-kind="topic"] { counter-reset: secao; }
+article[data-kind="topic"] h2 { display: flex; align-items: baseline; gap: 12px; }
+article[data-kind="topic"] .quiz h2 { display: block; }
+article[data-kind="topic"] h2:not(#quiz)::before {
+  counter-increment: secao; content: counter(secao);
+  flex: 0 0 auto; display: inline-grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 9px;
+  background: var(--accent-soft); color: var(--accent-ink);
+  font: 700 14px/1 var(--mono); letter-spacing: 0;
+}
+:root[data-theme="dark"] article[data-kind="topic"] h2::before { color: #ff8da7; }
+article[data-kind="topic"] .quiz h2::before { content: none; }
+
+/* cabeçalho do bloco de código com nome de arquivo */
+.code.com-arquivo .code-head { gap: 10px; padding-left: 14px; }
+.code-file {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 600 12.5px var(--mono); color: #c9d4e6;
+  padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,.07);
+}
+.code.com-arquivo .code-lang { flex: 0 0 auto; }
+.code-n { flex: 0 0 auto; font: 11.5px var(--mono); color: #7d8aa0; }
+@media (max-width: 560px) { .code-n { display: none; } }
+
+/* caixas */
+.box {
+  margin: 1.5em 0; padding: 14px 18px 2px;
+  border: 1px solid var(--line); border-left: 4px solid var(--c, var(--accent));
+  border-radius: 0 12px 12px 0; background: var(--bg-soft);
+}
+.box-title { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-weight: 700; color: var(--text); }
+.box-ico { font-size: 16px; line-height: 1; }
+.box-body > :first-child { margin-top: .4em; }
+.box-body > :last-child { margin-bottom: 14px; }
+.box-analogia  { --c: #8b5cf6; }
+.box-definicao { --c: #3b82f6; }
+.box-dica      { --c: #10b981; }
+.box-aviso     { --c: #f59e0b; }
+.box-erro      { --c: #ef4444; }
+.box-nota      { --c: #64748b; }
+.box-mapa      { --c: var(--accent); }
+.box-bastidor  { --c: #06b6d4; }
+.box-mapa { background: var(--accent-soft); }
+
+/* fluxo */
+.fluxo { margin: 1.5em 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-soft); }
+.fluxo-t { margin: 0 0 12px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-soft); }
+.fluxo-l { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.fl-passo {
+  display: flex; flex-direction: column; gap: 2px; flex: 1 1 130px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-elev);
+}
+.fl-passo strong { font-size: 13.5px; line-height: 1.3; }
+.fl-passo small { font-size: 12px; color: var(--text-soft); line-height: 1.35; }
+.fl-seta { align-self: center; color: var(--accent); font-weight: 700; }
+@media (max-width: 620px) { .fl-seta { transform: rotate(90deg); } .fluxo-l { flex-direction: column; } }
+
+/* anotação linha a linha */
+.anotacao { margin: -.6em 0 1.6em; padding: 14px 18px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; background: var(--bg-soft); }
+.an-t { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-soft); }
+.anotacao ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.anotacao li { display: flex; gap: 10px; align-items: baseline; margin: 0; font-size: 14.5px; line-height: 1.5; }
+.an-ln {
+  flex: 0 0 auto; min-width: 46px; text-align: center;
+  padding: 1px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-ink);
+  font: 600 12px var(--mono);
+}
+:root[data-theme="dark"] .an-ln { color: #ff8da7; }
+.an-txt code { font-size: .88em; }
+
+/* quiz */
+.quiz { margin: 3em 0 1em; padding: 24px 26px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg-soft); }
+.quiz h2 { margin: 0; border-top: 0; padding-top: 0; font-size: 22px; }
+.quiz-sub { margin: 6px 0 20px; color: var(--text-soft); font-size: 14.5px; }
+.q-lista { list-style: none; margin: 0; padding: 0; counter-reset: pergunta; }
+.q-item { margin: 0 0 24px; }
+.q-pergunta { margin: 0 0 10px; font-weight: 650; display: flex; gap: 10px; }
+.q-pergunta > span { flex: 1 1 auto; }
+.q-pergunta::before {
+  counter-increment: pergunta; content: counter(pergunta) ".";
+  color: var(--accent); font-weight: 700; flex: 0 0 auto;
+}
+.q-alts { display: grid; gap: 7px; }
+.q-alt {
+  display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg-elev); color: var(--text); font-size: 14.5px; line-height: 1.45;
+  transition: border-color .15s, background .15s;
+}
+.q-alt:hover:not(:disabled) { border-color: var(--accent); }
+.q-alt:disabled { cursor: default; }
+.q-letra {
+  flex: 0 0 auto; display: grid; place-items: center; width: 24px; height: 24px;
+  border-radius: 7px; background: var(--bg-soft); border: 1px solid var(--line);
+  font: 700 12px var(--mono); color: var(--text-soft);
+}
+.q-alt.certa { border-color: #10b981; background: rgba(16,185,129,.12); }
+.q-alt.certa .q-letra { background: #10b981; border-color: #10b981; color: #fff; }
+.q-alt.errada { border-color: #ef4444; background: rgba(239,68,68,.1); }
+.q-alt.errada .q-letra { background: #ef4444; border-color: #ef4444; color: #fff; }
+.q-fb {
+  margin: 10px 0 0; padding: 10px 14px; border-radius: 10px;
+  background: var(--bg-elev); border: 1px dashed var(--line);
+  font-size: 14px; color: var(--text-soft);
+}
+.quiz-placar { margin: 4px 0 16px; font-weight: 650; }

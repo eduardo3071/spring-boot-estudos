@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consumindo APIs com `RestClient` · Spring Boot Estudos</title>
+<meta name="description" content="Toda aplicação real conversa com outras. Esta aula monta um cliente HTTP que não derruba a sua API quando o serviço do outro lado cai.">
+<meta property="og:title" content="Consumindo APIs com `RestClient` · Spring Boot Estudos">
+<meta property="og:description" content="Toda aplicação real conversa com outras. Esta aula monta um cliente HTTP que não derruba a sua API quando o serviço do outro lado cai.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" class="lg-bg"/><ellipse cx="16" cy="16" rx="11" ry="4.6" fill="none" class="lg-orbit" stroke-width="1.6" transform="rotate(-30 16 16)"/><path d="M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6" fill="none" class="lg-leaf" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <div class="style-pick"><button class="icon-btn style-btn" type="button" aria-label="Escolher estilo visual" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4c.6.7.2 3.1-2.6 3.1z"/></svg></button>
+    <ul class="style-menu" hidden role="menu"><li class="sm-title">Estilo visual</li>
+      <li><button type="button" data-style="hibrido" role="menuitemradio"><b>Híbrido</b><small>React + NestJS + Next.js</small></button></li>
+      <li><button type="button" data-style="react" role="menuitemradio"><b>React</b><small>react.dev: ciano</small></button></li>
+      <li><button type="button" data-style="nest" role="menuitemradio"><b>NestJS</b><small>docs.nestjs.com: vermelho</small></button></li>
+      <li><button type="button" data-style="next" role="menuitemradio"><b>Next.js</b><small>nextjs.org/docs: monocromático</small></button></li>
+    </ul></div>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group" open><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link active" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-sql-avancado.html">1. SQL avançado</a></li><li><a class="side-link" href="../fase-5/02-modelagem-relacional.html">2. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/03-normalizacao.html">3. Normalização</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subqueries.html">4. Joins e Subqueries</a></li><li><a class="side-link" href="../fase-5/05-indices-e-otimizacao-de-consultas.html">5. Índices e otimização de consultas</a></li><li><a class="side-link" href="../fase-5/06-transactions-e-acid.html">6. Transactions e ACID</a></li><li><a class="side-link" href="../fase-5/07-postgresql.html">7. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/08-jdbc.html">8. JDBC</a></li><li><a class="side-link" href="../fase-5/09-jpa.html">9. JPA</a></li><li><a class="side-link" href="../fase-5/10-hibernate.html">10. Hibernate</a></li><li><a class="side-link" href="../fase-5/11-spring-data-jpa.html">11. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/12-jpql-e-criteria-api.html">12. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/13-migrations-com-flyway-ou-liquibase.html">13. Migrations com Flyway ou Liquibase</a></li><li><a class="side-link" href="../fase-5/14-redis-para-cache.html">14. Redis para cache</a></li><li><a class="side-link" href="../fase-5/15-spring-cache-abstraction.html">15. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc" data-kind="topic">
+<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 4</a><i>/</i><span>Consumindo APIs com `RestClient`</span></nav><p class="eyebrow">Fase 4 · Tópico 12 de 17</p><h1>Consumindo APIs com `RestClient`</h1></header>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#o-cliente-configurado-como-bean">O cliente, configurado como bean</a></li><li><a href="#chamadas">Chamadas</a></li><li><a href="#interface-declarativa">Interface declarativa</a></li><li><a href="#resiliencia-a-parte-que-separa-brinquedo-de-producao">Resiliência: a parte que separa brinquedo de produção</a></li><li><a href="#testando-sem-rede">Testando sem rede</a></li></ul></div>
+<p>Toda aplicação real conversa com outras. Esta aula monta um cliente HTTP que não derruba a sua API quando o serviço do outro lado cai.</p>
+<h2 id="o-cliente-configurado-como-bean">O cliente, configurado como bean<a class="anchor" href="#o-cliente-configurado-como-bean" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/cep/CepClientConfig.java">src/main/java/br/com/loja/cep/CepClientConfig.java</span><span class="code-lang">java</span><span class="code-n">23 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">CepClientConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">RestClient</span> <span class="hljs-title function_">viaCepClient</span><span class="hljs-params">(RestClient.Builder builder,
+                            <span class="hljs-meta">@Value(&quot;${app.viacep.url}&quot;)</span> String url)</span> {
+
+        <span class="hljs-type">var</span> <span class="hljs-variable">factory</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">SimpleClientHttpRequestFactory</span>();
+        factory.setConnectTimeout(Duration.ofSeconds(<span class="hljs-number">2</span>));       <span class="hljs-comment">// ① conectar</span>
+        factory.setReadTimeout(Duration.ofSeconds(<span class="hljs-number">3</span>));          <span class="hljs-comment">// ② esperar resposta</span>
+
+        <span class="hljs-keyword">return</span> builder
+            .baseUrl(url)
+            .requestFactory(factory)
+            .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+            .requestInterceptor((req, body, exec) -&gt; {          <span class="hljs-comment">// ③ propaga o correlation id</span>
+                <span class="hljs-type">String</span> <span class="hljs-variable">id</span> <span class="hljs-operator">=</span> MDC.get(<span class="hljs-string">&quot;correlationId&quot;</span>);
+                <span class="hljs-keyword">if</span> (id != <span class="hljs-literal">null</span>) req.getHeaders().add(<span class="hljs-string">&quot;X-Correlation-Id&quot;</span>, id);
+                <span class="hljs-keyword">return</span> exec.execute(req, body);
+            })
+            .build();
+    }
+}</code></pre></div>
+<div class="anotacao"><p class="an-t">Linha a linha</p><ul><li><span class="an-ln">8-9</span><span class="an-txt">SEM timeout, uma chamada pendurada segura a thread da sua API indefinidamente. É assim que uma falha externa vira indisponibilidade sua.</span></li><li><span class="an-ln">12</span><span class="an-txt">baseUrl centraliza o endereço; o resto do código usa caminhos relativos.</span></li><li><span class="an-ln">15-19</span><span class="an-txt">o interceptor carrega o rastro da requisição para o outro serviço, o que salva horas de investigação.</span></li></ul></div>
+<h2 id="chamadas">Chamadas<a class="anchor" href="#chamadas" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/cep/CepService.java">src/main/java/br/com/loja/cep/CepService.java</span><span class="code-lang">java</span><span class="code-n">37 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">CepService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> RestClient client;
+    <span class="hljs-type">public</span> <span class="hljs-title function_">CepService</span><span class="hljs-params">(RestClient viaCepClient)</span> { <span class="hljs-built_in">this</span>.client = viaCepClient; }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Endereco</span> <span class="hljs-title function_">porCep</span><span class="hljs-params">(String cep)</span> {
+        <span class="hljs-keyword">return</span> client.get()
+            .uri(<span class="hljs-string">&quot;/{cep}/json&quot;</span>, cep)                                   <span class="hljs-comment">// ① escapa o valor</span>
+            .retrieve()
+            .onStatus(HttpStatusCode::is4xxClientError,
+                (req, res) -&gt; { <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">CepInvalido</span>(cep); })
+            .onStatus(HttpStatusCode::is5xxServerError,
+                (req, res) -&gt; { <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ServicoIndisponivel</span>(<span class="hljs-string">&quot;ViaCEP&quot;</span>); })
+            .body(Endereco.class);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">ResponseEntity</span>&lt;Endereco&gt; <span class="hljs-title function_">comCabecalhos</span><span class="hljs-params">(String cep)</span> {
+        <span class="hljs-keyword">return</span> client.get().uri(<span class="hljs-string">&quot;/{cep}/json&quot;</span>, cep).retrieve().toEntity(Endereco.class);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">List</span>&lt;ProdutoDto&gt; <span class="hljs-title function_">listar</span><span class="hljs-params">(String categoria)</span> {
+        <span class="hljs-keyword">return</span> client.get()
+            .uri(u -&gt; u.path(<span class="hljs-string">&quot;/produtos&quot;</span>).queryParam(<span class="hljs-string">&quot;categoria&quot;</span>, categoria).build())
+            .retrieve()
+            .body(<span class="hljs-keyword">new</span> <span class="hljs-title class_">ParameterizedTypeReference</span>&lt;&gt;() {});              <span class="hljs-comment">// ② tipo genérico preservado</span>
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">CriacaoResposta</span> <span class="hljs-title function_">criar</span><span class="hljs-params">(PedidoRequest req)</span> {
+        <span class="hljs-keyword">return</span> client.post()
+            .uri(<span class="hljs-string">&quot;/pedidos&quot;</span>)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(req)
+            .retrieve()
+            .body(CriacaoResposta.class);
+    }
+}</code></pre></div>
+<h2 id="interface-declarativa">Interface declarativa<a class="anchor" href="#interface-declarativa" aria-label="Link para esta seção">#</a></h2>
+<p>Em vez de escrever as chamadas, declare a API e deixe o Spring implementar:</p>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/cep/ViaCepApi.java">src/main/java/br/com/loja/cep/ViaCepApi.java</span><span class="code-lang">java</span><span class="code-n">8 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">ViaCepApi</span> {
+
+    <span class="hljs-meta">@GetExchange(&quot;/{cep}/json&quot;)</span>
+    <span class="hljs-type">Endereco</span> <span class="hljs-title function_">porCep</span><span class="hljs-params">(<span class="hljs-meta">@PathVariable</span> String cep)</span>;
+
+    <span class="hljs-meta">@PostExchange(&quot;/pedidos&quot;)</span>
+    <span class="hljs-type">CriacaoResposta</span> <span class="hljs-title function_">criar</span><span class="hljs-params">(<span class="hljs-meta">@RequestBody</span> PedidoRequest req)</span>;
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/cep/CepClientConfig.java">src/main/java/br/com/loja/cep/CepClientConfig.java</span><span class="code-lang">java</span><span class="code-n">7 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Bean</span>
+<span class="hljs-type">ViaCepApi</span> <span class="hljs-title function_">viaCepApi</span><span class="hljs-params">(RestClient viaCepClient)</span> {
+    <span class="hljs-keyword">return</span> HttpServiceProxyFactory
+        .builderFor(RestClientAdapter.create(viaCepClient))
+        .build()
+        .createClient(ViaCepApi.class);
+}</code></pre></div>
+<aside class="box box-aviso"><p class="box-title"><span class="box-ico" aria-hidden="true">⚠️</span>Nomes mudam entre versões</p><div class="box-body">
+<p>A API de criação desse proxy (<code>builderFor</code>, <code>create</code>, <code>createClient</code>) mudou ao longo das versões do Spring Framework. Confira a assinatura na documentação da sua versão.</p>
+</div></aside>
+<h2 id="resiliencia-a-parte-que-separa-brinquedo-de-producao">Resiliência: a parte que separa brinquedo de produção<a class="anchor" href="#resiliencia-a-parte-que-separa-brinquedo-de-producao" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/cep/CepResiliente.java">src/main/java/br/com/loja/cep/CepResiliente.java</span><span class="code-lang">java</span><span class="code-n">19 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">CepResiliente</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">final</span> <span class="hljs-type">Logger</span> <span class="hljs-variable">log</span> <span class="hljs-operator">=</span> LoggerFactory.getLogger(CepResiliente.class);
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ViaCepApi api;
+
+    <span class="hljs-type">public</span> <span class="hljs-title function_">CepResiliente</span><span class="hljs-params">(ViaCepApi api)</span> { <span class="hljs-built_in">this</span>.api = api; }
+
+    <span class="hljs-meta">@Retry(name = &quot;viacep&quot;)</span>                                        <span class="hljs-comment">// ① tenta de novo em falha transitória</span>
+    <span class="hljs-meta">@CircuitBreaker(name = &quot;viacep&quot;, fallbackMethod = &quot;semEndereco&quot;)</span>  <span class="hljs-comment">// ② abre o circuito se insistir em falhar</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Endereco</span> <span class="hljs-title function_">porCep</span><span class="hljs-params">(String cep)</span> {
+        <span class="hljs-keyword">return</span> api.porCep(cep);
+    }
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">Endereco</span> <span class="hljs-title function_">semEndereco</span><span class="hljs-params">(String cep, Throwable causa)</span> {    <span class="hljs-comment">// ③ assinatura + Throwable</span>
+        log.warn(<span class="hljs-string">&quot;ViaCEP indisponível ({}); seguindo sem endereço&quot;</span>, causa.toString());
+        <span class="hljs-keyword">return</span> Endereco.vazio(cep);                                <span class="hljs-comment">// ④ degrada em vez de quebrar</span>
+    }
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="yaml"><div class="code-head"><span class="code-file" title="src/main/resources/application.yml">src/main/resources/application.yml</span><span class="code-lang">yaml</span><span class="code-n">13 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">resilience4j:</span>
+  <span class="hljs-attr">retry:</span>
+    <span class="hljs-attr">instances:</span>
+      <span class="hljs-attr">viacep:</span>
+        <span class="hljs-attr">max-attempts:</span> <span class="hljs-number">3</span>
+        <span class="hljs-attr">wait-duration:</span> <span class="hljs-string">200ms</span>
+        <span class="hljs-attr">exponential-backoff-multiplier:</span> <span class="hljs-number">2</span>
+  <span class="hljs-attr">circuitbreaker:</span>
+    <span class="hljs-attr">instances:</span>
+      <span class="hljs-attr">viacep:</span>
+        <span class="hljs-attr">sliding-window-size:</span> <span class="hljs-number">20</span>
+        <span class="hljs-attr">failure-rate-threshold:</span> <span class="hljs-number">50</span>          <span class="hljs-comment"># 50% de falhas abre o circuito</span>
+        <span class="hljs-attr">wait-duration-in-open-state:</span> <span class="hljs-string">30s</span></code></pre></div>
+<div class="fluxo"><p class="fluxo-t">O que o circuito faz</p><div class="fluxo-l"><span class="fl-passo"><strong>Fechado</strong><small>tudo passa</small></span><span class="fl-seta" aria-hidden="true">→</span><span class="fl-passo"><strong>Falhas</strong><small>taxa sobe</small></span><span class="fl-seta" aria-hidden="true">→</span><span class="fl-passo"><strong>Aberto</strong><small>falha rápido, sem chamar</small></span><span class="fl-seta" aria-hidden="true">→</span><span class="fl-passo"><strong>Meio-aberto</strong><small>deixa passar poucas</small></span><span class="fl-seta" aria-hidden="true">→</span><span class="fl-passo"><strong>Fechado</strong><small>voltou ao normal</small></span></div></div>
+<aside class="box box-bastidor"><p class="box-title"><span class="box-ico" aria-hidden="true">🔬</span>Por que &quot;falhar rápido&quot; ajuda o outro serviço</p><div class="box-body">
+<p>Quando um serviço está sobrecarregado, continuar enviando requisições piora a situação. O circuito aberto reduz a carga e dá chance de recuperação — e, de quebra, libera as threads da sua aplicação.</p>
+</div></aside>
+<h2 id="testando-sem-rede">Testando sem rede<a class="anchor" href="#testando-sem-rede" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/test/java/br/com/loja/cep/CepServiceTest.java">src/test/java/br/com/loja/cep/CepServiceTest.java</span><span class="code-lang">java</span><span class="code-n">23 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">class</span> <span class="hljs-title class_">CepServiceTest</span> {
+
+    <span class="hljs-keyword">private</span> MockRestServiceServer server;
+    <span class="hljs-keyword">private</span> CepService service;
+
+    <span class="hljs-meta">@BeforeEach</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">preparar</span><span class="hljs-params">()</span> {
+        RestClient.<span class="hljs-type">Builder</span> <span class="hljs-variable">builder</span> <span class="hljs-operator">=</span> RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        service = <span class="hljs-keyword">new</span> <span class="hljs-title class_">CepService</span>(builder.baseUrl(<span class="hljs-string">&quot;https://viacep.test/ws&quot;</span>).build());
+    }
+
+    <span class="hljs-meta">@Test</span>
+    <span class="hljs-type">void</span> <span class="hljs-title function_">devolveEnderecoDoCorpo</span><span class="hljs-params">()</span> {
+        server.expect(requestTo(<span class="hljs-string">&quot;https://viacep.test/ws/01310100/json&quot;</span>))
+              .andRespond(withSuccess(<span class="hljs-string">&quot;&quot;&quot;
+                  {&quot;cep&quot;:&quot;01310-100&quot;,&quot;logradouro&quot;:&quot;Av. Paulista&quot;,&quot;uf&quot;:&quot;SP&quot;}&quot;&quot;&quot;</span>,
+                  MediaType.APPLICATION_JSON));
+
+        assertThat(service.porCep(<span class="hljs-string">&quot;01310100&quot;</span>).logradouro()).isEqualTo(<span class="hljs-string">&quot;Av. Paulista&quot;</span>);
+        server.verify();
+    }
+}</code></pre></div>
+<aside class="box box-mapa"><p class="box-title"><span class="box-ico" aria-hidden="true">🗺️</span>Mapa mental</p><div class="box-body">
+<p><strong>Sempre</strong> configure timeouts: é a diferença entre uma dependência lenta e a sua API fora do ar.
+<code>RestClient</code> para chamadas explícitas; <strong>HTTP Interface</strong> quando a API é estável e você quer código declarativo.
+Tratar status é parte do contrato: 4xx é erro seu, 5xx é erro deles.
+Retry para falha transitória, circuito para falha persistente, <em>fallback</em> para degradar com dignidade.</p>
+</div></aside>
+<section class="quiz" aria-label="Quiz"><div class="quiz-cab"><h2 id="quiz">Quiz: teste o que entendeu<a class="anchor" href="#quiz">#</a></h2><p class="quiz-sub">4 perguntas. Clique na alternativa que você acha certa.</p></div><ol class="q-lista"><li class="q-item"><p class="q-pergunta"><span>Qual é o efeito de não definir <code>readTimeout</code> em um cliente HTTP?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Uma resposta que nunca chega segura a thread indefinidamente e pode esgotar o pool</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>A requisição falha imediatamente</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>O Spring aplica 30 segundos por padrão em todos os casos</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Apenas o log fica mais lento</span></button></div><p class="q-fb" hidden>Esgotamento de threads por dependência lenta é uma das causas mais comuns de indisponibilidade em cascata.</p></li><li class="q-item"><p class="q-pergunta"><span>Para que serve o estado &quot;meio-aberto&quot; de um circuit breaker?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="0"><span class="q-letra">A</span><span>Para enfileirar as requisições enquanto o serviço está fora</span></button><button class="q-alt" type="button" data-ok="1"><span class="q-letra">B</span><span>Para deixar passar algumas chamadas de teste e decidir se o serviço voltou</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Para dividir o tráfego entre duas instâncias</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Para registrar métricas sem bloquear chamadas</span></button></div><p class="q-fb" hidden>Se as chamadas de teste passam, o circuito fecha; se falham, ele abre de novo pelo período configurado.</p></li><li class="q-item"><p class="q-pergunta"><span>Quando o <em>fallback</em> de um circuit breaker é a melhor resposta?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Quando a funcionalidade pode ser degradada, como seguir sem o endereço preenchido</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Sempre, para nunca devolver erro ao cliente</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Apenas em chamadas de escrita</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Nunca: é melhor propagar a exceção</span></button></div><p class="q-fb" hidden>Para operações críticas (cobrar um cartão), um erro explícito é melhor que um resultado inventado.</p></li><li class="q-item"><p class="q-pergunta"><span>Qual ferramenta testa o cliente HTTP sem abrir conexão de rede?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="0"><span class="q-letra">A</span><span><code>@WebMvcTest</code></span></button><button class="q-alt" type="button" data-ok="1"><span class="q-letra">B</span><span><code>MockRestServiceServer</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span><code>Testcontainers</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span><code>MockMvc</code></span></button></div><p class="q-fb" hidden>Ele intercepta as requisições do <code>RestClient</code>/<code>RestTemplate</code> e responde com o que o teste definir.</p></li></ol><p class="quiz-placar" hidden></p></section>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-4.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-4/11-validacao-com-bean-validation.html"><span>Anterior</span><strong>11. Validação com Bean Validation</strong></a><a class="next" href="../fase-4/13-configuracao-externa.html"><span>Próxima</span><strong>13. Configuração externa</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#o-cliente-configurado-como-bean">O cliente, configurado como bean</a></li><li class="l2"><a href="#chamadas">Chamadas</a></li><li class="l2"><a href="#interface-declarativa">Interface declarativa</a></li><li class="l2"><a href="#resiliencia-a-parte-que-separa-brinquedo-de-producao">Resiliência: a parte que separa brinquedo de produção</a></li><li class="l2"><a href="#testando-sem-rede">Testando sem rede</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

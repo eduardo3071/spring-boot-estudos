@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import MarkdownIt from 'markdown-it';
 import taskLists from 'markdown-it-task-lists';
+import container from 'markdown-it-container';
 import hljs from 'highlight.js/lib/core';
 import java from 'highlight.js/lib/languages/java';
 import sql from 'highlight.js/lib/languages/sql';
@@ -57,15 +58,110 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 const strip = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const slugify = (s) => strip(s).toLowerCase().replace(/[`'"’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
+
+/* ----------------------------------------------------- quiz e anotações */
+
+/** ```quiz
+ *  P: pergunta
+ *  - alternativa errada
+ *  + alternativa certa
+ *  > explicação mostrada depois de responder
+ */
+let MD_INLINE = (t) => esc(t);
+
+function renderQuiz(fonte) {
+  const perguntas = [];
+  let atual = null;
+  for (const linha of fonte.split('\n')) {
+    const l = linha.trim();
+    if (!l) continue;
+    if (/^P:/i.test(l)) { atual = { q: l.slice(2).trim(), alts: [], fb: '' }; perguntas.push(atual); }
+    else if (!atual) continue;
+    else if (l.startsWith('+')) atual.alts.push({ txt: l.slice(1).trim(), ok: true });
+    else if (l.startsWith('-')) atual.alts.push({ txt: l.slice(1).trim(), ok: false });
+    else if (l.startsWith('>')) atual.fb += (atual.fb ? ' ' : '') + l.slice(1).trim();
+  }
+  if (!perguntas.length) return '';
+  const letras = 'ABCDEFGH';
+  const corpo = perguntas.map((p, i) => {
+    const alts = p.alts.map((a, k) =>
+      `<button class="q-alt" type="button" data-ok="${a.ok ? 1 : 0}"><span class="q-letra">${letras[k]}</span><span>${MD_INLINE(a.txt)}</span></button>`).join('');
+    return `<li class="q-item"><p class="q-pergunta"><span>${MD_INLINE(p.q)}</span></p><div class="q-alts">${alts}</div>` +
+      `<p class="q-fb" hidden>${MD_INLINE(p.fb)}</p></li>`;
+  }).join('');
+  return `<section class="quiz" aria-label="Quiz"><div class="quiz-cab"><h2 id="quiz">Quiz: teste o que entendeu<a class="anchor" href="#quiz">#</a></h2>` +
+    `<p class="quiz-sub">${perguntas.length} perguntas. Clique na alternativa que você acha certa.</p></div>` +
+    `<ol class="q-lista">${corpo}</ol><p class="quiz-placar" hidden></p></section>\n`;
+}
+
+/** ```anotacao
+ *  3-5: o que essas linhas fazem
+ *  9: ...
+ */
+function renderAnotacao(fonte) {
+  const itens = fonte.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    const m = l.match(/^([\d\s,–-]+|[^:]{1,28}):\s*(.*)$/);
+    if (!m) return `<li><span class="an-txt">${MD_INLINE(l)}</span></li>`;
+    return `<li><span class="an-ln">${esc(m[1].trim())}</span><span class="an-txt">${MD_INLINE(m[2])}</span></li>`;
+  }).join('');
+  return `<div class="anotacao"><p class="an-t">Linha a linha</p><ul>${itens}</ul></div>\n`;
+}
+
 /* --------------------------------------------------------------- markdown */
 
 function makeMd() {
   const md = new MarkdownIt({ html: false, linkify: true, typographer: false, breaks: false });
   md.use(taskLists, { enabled: true, label: true });
+  MD_INLINE = (t) => md.renderInline(String(t));
+
+  const CAIXAS = {
+    analogia:  { icone: '🔎', rotulo: 'Analogia' },
+    definicao: { icone: '📖', rotulo: 'Definição' },
+    dica:      { icone: '💡', rotulo: 'Dica' },
+    aviso:     { icone: '⚠️', rotulo: 'Atenção' },
+    erro:      { icone: '🚫', rotulo: 'Erro comum' },
+    nota:      { icone: '📌', rotulo: 'Nota' },
+    mapa:      { icone: '🗺️', rotulo: 'Mapa mental' },
+    bastidor:  { icone: '🔬', rotulo: 'Nos bastidores' }
+  };
+  for (const [nome, cfg] of Object.entries(CAIXAS)) {
+    md.use(container, nome, {
+      render(tokens, idx) {
+        if (tokens[idx].nesting === 1) {
+          const titulo = tokens[idx].info.trim().slice(nome.length).trim() || cfg.rotulo;
+          return `<aside class="box box-${nome}"><p class="box-title"><span class="box-ico" aria-hidden="true">${cfg.icone}</span>${esc(titulo)}</p><div class="box-body">\n`;
+        }
+        return '</div></aside>\n';
+      }
+    });
+  }
+
+  // :::fluxo  — etapas encadeadas; cada item de lista vira um passo "Rótulo | detalhe"
+  md.use(container, 'fluxo', {
+    render(tokens, idx) {
+      if (tokens[idx].nesting !== 1) return '';
+      let i = idx + 1, bruto = [];
+      while (i < tokens.length && !(tokens[i].type === 'container_fluxo_close')) {
+        if (tokens[i].type === 'inline') { bruto.push(tokens[i].content); tokens[i].children = []; tokens[i].content = ''; }
+        tokens[i].hidden = true; i++;
+      }
+      const passos = bruto.join('\n').split('\n').map((x) => x.trim()).filter(Boolean);
+      const titulo = tokens[idx].info.trim().slice(5).trim();
+      const html = passos.map((p, k) => {
+        const [rotulo, detalhe = ''] = p.split('|').map((x) => x.trim());
+        return (k ? '<span class="fl-seta" aria-hidden="true">→</span>' : '') +
+          `<span class="fl-passo"><strong>${esc(rotulo)}</strong>${detalhe ? `<small>${esc(detalhe)}</small>` : ''}</span>`;
+      }).join('');
+      return `<div class="fluxo">${titulo ? `<p class="fluxo-t">${esc(titulo)}</p>` : ''}<div class="fluxo-l">${html}</div></div>\n`;
+    }
+  });
 
   md.renderer.rules.fence = (tokens, idx) => {
     const t = tokens[idx];
-    const lang = (t.info || '').trim().split(/\s+/)[0].toLowerCase();
+    const info = (t.info || '').trim();
+    const lang = info.split(/\s+/)[0].toLowerCase();
+    if (lang === 'quiz') return renderQuiz(t.content);
+    if (lang === 'anotacao') return renderAnotacao(t.content);
     const alias = { html: 'xml', yml: 'yaml', sh: 'bash', shell: 'bash', props: 'properties' }[lang] || lang;
     let body;
     if (alias && hljs.getLanguage(alias)) {
@@ -74,7 +170,12 @@ function makeMd() {
       body = esc(t.content.replace(/\n$/, ''));
     }
     const label = lang && lang !== 'text' ? lang : 'texto';
-    return `<div class="code" data-lang="${esc(label)}"><div class="code-head"><span class="code-lang">${esc(label)}</span>` +
+    const tituloArq = (info.match(/title="([^"]+)"/) || [])[1];
+    const nLinhas = t.content.replace(/\n$/, '').split('\n').length;
+    const cabecalho = tituloArq
+      ? `<span class="code-file" title="${esc(tituloArq)}">${esc(tituloArq)}</span><span class="code-lang">${esc(label)}</span><span class="code-n">${nLinhas} linhas</span>`
+      : `<span class="code-lang">${esc(label)}</span>`;
+    return `<div class="code${tituloArq ? ' com-arquivo' : ''}" data-lang="${esc(label)}"><div class="code-head">${cabecalho}` +
       `<button class="copy" type="button" aria-label="Copiar código">Copiar</button></div>` +
       `<pre><code class="hljs language-${esc(alias || 'text')}">${body}</code></pre></div>\n`;
   };
@@ -231,7 +332,7 @@ function sidebarHtml(phases, root, currentUrl) {
   return `${home}${groups}`;
 }
 
-function layout({ root, url, title, description, sidebar, main, toc, prev, next, sourceFile, hero }) {
+function layout({ root, url, title, description, sidebar, main, toc, prev, next, sourceFile, hero, kind }) {
   const tocHtml = toc && toc.length
     ? `<aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul>${toc.map((t) => `<li class="l${t.level}"><a href="#${t.id}">${esc(t.text)}</a></li>`).join('')}</ul></div></aside>`
     : '<aside class="toc"></aside>';
@@ -275,7 +376,7 @@ function layout({ root, url, title, description, sidebar, main, toc, prev, next,
   <aside class="sidebar" id="sidebar" aria-label="Menu"><nav>${sidebar}</nav></aside>
   <div class="scrim"></div>
   <main class="main" id="conteudo">
-    <article class="doc">
+    <article class="doc" data-kind="${kind || ''}">
 ${hero || ''}
 ${main}
       <footer class="doc-foot">${src}<span class="upd">Atualizado em ${UPDATED.split('-').reverse().join('/')}</span></footer>
@@ -380,7 +481,7 @@ function main() {
         : '';
       writeFileSync(join(OUT, url), layout({
         root: '../', url, title: pg.title, description: desc,
-        sidebar: sidebarFor(url), main: learnHtml + r.html, toc: r.toc, prev, next, sourceFile: cfg.file,
+        sidebar: sidebarFor(url), main: learnHtml + r.html, toc: r.toc, prev, next, sourceFile: cfg.file, kind: pg.kind,
         hero: heroHtml({ eyebrow, title: pg.title, lead: null, crumbs: [{ label: 'Início', url: '../index.html' }, { label: `Fase ${cfg.n}`, url: 'index.html' }, { label: pg.short }] })
       }));
       addIndex(pg.title, `Fase ${cfg.n}`, url, r.sections.map((s, i) => (i === 0 ? { ...s, h: '' } : s)));
