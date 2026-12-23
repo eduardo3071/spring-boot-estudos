@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JPQL e Criteria API · Spring Boot Estudos</title>
+<meta name="description" content="JPQL é SQL que pensa em objetos. A Criteria API é a mesma consulta montada em Java, útil quando os filtros só existem em tempo de execução.">
+<meta property="og:title" content="JPQL e Criteria API · Spring Boot Estudos">
+<meta property="og:description" content="JPQL é SQL que pensa em objetos. A Criteria API é a mesma consulta montada em Java, útil quando os filtros só existem em tempo de execução.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" class="lg-bg"/><ellipse cx="16" cy="16" rx="11" ry="4.6" fill="none" class="lg-orbit" stroke-width="1.6" transform="rotate(-30 16 16)"/><path d="M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6" fill="none" class="lg-leaf" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <div class="style-pick"><button class="icon-btn style-btn" type="button" aria-label="Escolher estilo visual" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4c.6.7.2 3.1-2.6 3.1z"/></svg></button>
+    <ul class="style-menu" hidden role="menu"><li class="sm-title">Estilo visual</li>
+      <li><button type="button" data-style="hibrido" role="menuitemradio"><b>Híbrido</b><small>React + NestJS + Next.js</small></button></li>
+      <li><button type="button" data-style="react" role="menuitemradio"><b>React</b><small>react.dev: ciano</small></button></li>
+      <li><button type="button" data-style="nest" role="menuitemradio"><b>NestJS</b><small>docs.nestjs.com: vermelho</small></button></li>
+      <li><button type="button" data-style="next" role="menuitemradio"><b>Next.js</b><small>nextjs.org/docs: monocromático</small></button></li>
+    </ul></div>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link active" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc" data-kind="topic">
+<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 5</a><i>/</i><span>JPQL e Criteria API</span></nav><p class="eyebrow">Fase 5 · Tópico 17 de 20</p><h1>JPQL e Criteria API</h1></header>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#jpql-pensa-em-entidades">JPQL pensa em entidades</a></li><li><a href="#receituario">Receituário</a></li><li><a href="#consulta-nomeada-erro-de-sintaxe-na-subida">Consulta nomeada: erro de sintaxe na subida</a></li><li><a href="#criteria-api-filtros-que-so-existem-em-tempo-de-execucao">Criteria API: filtros que só existem em tempo de execução</a></li><li><a href="#specification-a-criteria-com-cara-de-spring">Specification: a Criteria com cara de Spring</a></li><li><a href="#metamodel-strings-viram-constantes-verificadas">Metamodel: strings viram constantes verificadas</a></li><li><a href="#qual-usar">Qual usar?</a></li></ul></div>
+<p>JPQL é SQL que pensa em objetos. A Criteria API é a mesma consulta montada em Java, útil quando os filtros só existem em tempo de execução.</p>
+<h2 id="jpql-pensa-em-entidades">JPQL pensa em entidades<a class="anchor" href="#jpql-pensa-em-entidades" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="sql"><div class="code-head"><span class="code-file" title="SQL — tabelas e colunas">SQL — tabelas e colunas</span><span class="code-lang">sql</span><span class="code-n">1 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-sql"><span class="hljs-keyword">select</span> p.<span class="hljs-operator">*</span> <span class="hljs-keyword">from</span> pedido p <span class="hljs-keyword">join</span> cliente c <span class="hljs-keyword">on</span> c.id <span class="hljs-operator">=</span> p.cliente_id <span class="hljs-keyword">where</span> c.estado <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;SP&#x27;</span>;</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="JPQL — entidades e atributos">JPQL — entidades e atributos</span><span class="code-lang">java</span><span class="code-n">1 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">select p from Pedido p join p.cliente c where c.estado = <span class="hljs-string">&#x27;SP&#x27;</span></code></pre></div>
+<h2 id="receituario">Receituário<a class="anchor" href="#receituario" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/exemplo/ReceituarioJpql.java">src/main/java/br/com/loja/exemplo/ReceituarioJpql.java</span><span class="code-lang">java</span><span class="code-n">36 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// parâmetros nomeados</span>
+em.createQuery(<span class="hljs-string">&quot;select p from Produto p where p.preco &gt; :min&quot;</span>, Produto.class)
+  .setParameter(<span class="hljs-string">&quot;min&quot;</span>, <span class="hljs-keyword">new</span> <span class="hljs-title class_">BigDecimal</span>(<span class="hljs-string">&quot;100&quot;</span>))
+  .getResultList();
+
+<span class="hljs-comment">// join fetch — evita N+1</span>
+select distinct p from Pedido p join fetch p.itens i join fetch i.produto where p.id = :id
+
+<span class="hljs-comment">// left join com condição extra</span>
+select c from Cliente c left join c.pedidos p with p.status = <span class="hljs-string">&#x27;PAGO&#x27;</span>
+
+<span class="hljs-comment">// agregação</span>
+select c.estado, count(p), sum(p.total) from Pedido p join p.cliente c
+group by c.estado <span class="hljs-type">having</span> <span class="hljs-title function_">sum</span><span class="hljs-params">(p.total)</span> &gt; <span class="hljs-number">1000</span>
+
+<span class="hljs-comment">// subconsulta</span>
+select p from Produto p where p.preco &gt; (<span class="hljs-type">select</span> <span class="hljs-title function_">avg</span><span class="hljs-params">(p2.preco)</span> from Produto p2)
+
+<span class="hljs-comment">// exists</span>
+select c from Cliente c <span class="hljs-type">where</span> <span class="hljs-title function_">exists</span> <span class="hljs-params">(select <span class="hljs-number">1</span> from Pedido p where p.cliente = c and p.total &gt; <span class="hljs-number">500</span>)</span>
+
+<span class="hljs-comment">// funções</span>
+<span class="hljs-type">select</span> <span class="hljs-title function_">upper</span><span class="hljs-params">(p.nome)</span>, length(p.nome), concat(p.sku, <span class="hljs-string">&#x27;-&#x27;</span>, p.nome),
+       coalesce(p.descricao, <span class="hljs-string">&#x27;sem descrição&#x27;</span>), size(ped.itens), current_timestamp
+from Produto p
+
+<span class="hljs-comment">// construtor (projeção)</span>
+select <span class="hljs-keyword">new</span> <span class="hljs-title class_">br</span>.com.loja.produto.ProdutoDto(p.id, p.nome, p.preco) from Produto p
+
+<span class="hljs-comment">// case</span>
+select <span class="hljs-keyword">case</span> <span class="hljs-keyword">when</span> p.preco &gt; <span class="hljs-number">100</span> then <span class="hljs-string">&#x27;caro&#x27;</span> <span class="hljs-keyword">when</span> p.preco &gt; <span class="hljs-number">50</span> then <span class="hljs-string">&#x27;medio&#x27;</span> <span class="hljs-keyword">else</span> <span class="hljs-string">&#x27;barato&#x27;</span> end
+from Produto p
+
+<span class="hljs-comment">// herança</span>
+select p from Pagamento p <span class="hljs-type">where</span> <span class="hljs-title function_">type</span><span class="hljs-params">(p)</span> = PagamentoPix
+<span class="hljs-type">select</span> <span class="hljs-title function_">treat</span><span class="hljs-params">(p as PagamentoCartao)</span>.bandeira from Pagamento p <span class="hljs-type">where</span> <span class="hljs-title function_">type</span><span class="hljs-params">(p)</span> = PagamentoCartao</code></pre></div>
+<h2 id="consulta-nomeada-erro-de-sintaxe-na-subida">Consulta nomeada: erro de sintaxe na subida<a class="anchor" href="#consulta-nomeada-erro-de-sintaxe-na-subida" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/produto/Produto.java">src/main/java/br/com/loja/produto/Produto.java</span><span class="code-lang">java</span><span class="code-n">4 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@NamedQuery(name = &quot;Produto.ativosPorCategoria&quot;,
+            query = &quot;select p from Produto p where p.ativo and p.categoria.id = :id&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Produto</span> { }</code></pre></div>
+<div class="code" data-lang="java"><div class="code-head"><span class="code-lang">java</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-variable">lista</span> <span class="hljs-operator">=</span> em.createNamedQuery(<span class="hljs-string">&quot;Produto.ativosPorCategoria&quot;</span>, Produto.class)
+                        .setParameter(<span class="hljs-string">&quot;id&quot;</span>, <span class="hljs-number">1L</span>)
+                        .getResultList();</code></pre></div>
+<aside class="box box-dica"><p class="box-title"><span class="box-ico" aria-hidden="true">💡</span>A vantagem está no momento do erro</p><div class="box-body">
+<p>Consultas nomeadas são validadas <strong>ao iniciar a aplicação</strong>. Um erro de digitação aparece no deploy, não na primeira chamada em produção.</p>
+</div></aside>
+<h2 id="criteria-api-filtros-que-so-existem-em-tempo-de-execucao">Criteria API: filtros que só existem em tempo de execução<a class="anchor" href="#criteria-api-filtros-que-so-existem-em-tempo-de-execucao" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/produto/ProdutoCriteriaRepository.java">src/main/java/br/com/loja/produto/ProdutoCriteriaRepository.java</span><span class="code-lang">java</span><span class="code-n">34 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Repository</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoCriteriaRepository</span> {
+
+    <span class="hljs-meta">@PersistenceContext</span>
+    <span class="hljs-keyword">private</span> EntityManager em;
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">List</span>&lt;Produto&gt; <span class="hljs-title function_">buscar</span><span class="hljs-params">(FiltroProduto f, <span class="hljs-type">int</span> pagina, <span class="hljs-type">int</span> tamanho)</span> {
+        <span class="hljs-type">CriteriaBuilder</span> <span class="hljs-variable">cb</span> <span class="hljs-operator">=</span> em.getCriteriaBuilder();
+        <span class="hljs-type">CriteriaQuery</span>&lt;Produto&gt; <span class="hljs-variable">cq</span> <span class="hljs-operator">=</span> cb.createQuery(Produto.class);
+        <span class="hljs-type">Root</span>&lt;Produto&gt; <span class="hljs-variable">produto</span> <span class="hljs-operator">=</span> cq.from(Produto.class);
+
+        <span class="hljs-type">List</span>&lt;Predicate&gt; <span class="hljs-variable">filtros</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;&gt;();
+        filtros.add(cb.isTrue(produto.get(<span class="hljs-string">&quot;ativo&quot;</span>)));
+
+        <span class="hljs-keyword">if</span> (f.termo() != <span class="hljs-literal">null</span> &amp;&amp; !f.termo().isBlank()) {
+            filtros.add(cb.like(cb.lower(produto.get(<span class="hljs-string">&quot;nome&quot;</span>)), <span class="hljs-string">&quot;%&quot;</span> + f.termo().toLowerCase() + <span class="hljs-string">&quot;%&quot;</span>));
+        }
+        <span class="hljs-keyword">if</span> (f.categoriaId() != <span class="hljs-literal">null</span>) {
+            <span class="hljs-type">Join</span>&lt;Produto, Categoria&gt; <span class="hljs-variable">cat</span> <span class="hljs-operator">=</span> produto.join(<span class="hljs-string">&quot;categoria&quot;</span>);
+            filtros.add(cb.equal(cat.get(<span class="hljs-string">&quot;id&quot;</span>), f.categoriaId()));
+        }
+        <span class="hljs-keyword">if</span> (f.precoMin() != <span class="hljs-literal">null</span>) {
+            filtros.add(cb.greaterThanOrEqualTo(produto.get(<span class="hljs-string">&quot;preco&quot;</span>), f.precoMin()));
+        }
+
+        cq.where(cb.and(filtros.toArray(Predicate[]::<span class="hljs-keyword">new</span>)))
+          .orderBy(cb.asc(produto.get(<span class="hljs-string">&quot;nome&quot;</span>)));
+
+        <span class="hljs-keyword">return</span> em.createQuery(cq)
+                 .setFirstResult(pagina * tamanho)
+                 .setMaxResults(tamanho)
+                 .getResultList();
+    }
+}</code></pre></div>
+<div class="anotacao"><p class="an-t">Linha a linha</p><ul><li><span class="an-ln">14</span><span class="an-txt">a lista de predicados é o coração do padrão: cada filtro opcional acrescenta (ou não) uma condição.</span></li><li><span class="an-ln">17-19</span><span class="an-txt">nenhum <code>if</code> concatenando string, então não há risco de injeção nem de SQL quebrado.</span></li><li><span class="an-ln">21-23</span><span class="an-txt">o join só é criado quando o filtro existe. Com string, seria preciso montar o from condicionalmente.</span></li><li><span class="an-ln">30</span><span class="an-txt"><code>Predicate[]::new</code> converte a lista para o array que o <code>and</code> espera.</span></li></ul></div>
+<h2 id="specification-a-criteria-com-cara-de-spring"><code>Specification</code>: a Criteria com cara de Spring<a class="anchor" href="#specification-a-criteria-com-cara-de-spring" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/produto/ProdutoSpecs.java">src/main/java/br/com/loja/produto/ProdutoSpecs.java</span><span class="code-lang">java</span><span class="code-n">23 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">final</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoSpecs</span> {
+
+    <span class="hljs-type">private</span> <span class="hljs-title function_">ProdutoSpecs</span><span class="hljs-params">()</span> {}
+
+    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">Specification</span>&lt;Produto&gt; <span class="hljs-title function_">nomeContem</span><span class="hljs-params">(String termo)</span> {
+        <span class="hljs-keyword">return</span> (root, q, cb) -&gt; (termo == <span class="hljs-literal">null</span> || termo.isBlank())
+            ? <span class="hljs-literal">null</span>                                             <span class="hljs-comment">// ① null = filtro ignorado</span>
+            : cb.like(cb.lower(root.get(<span class="hljs-string">&quot;nome&quot;</span>)), <span class="hljs-string">&quot;%&quot;</span> + termo.toLowerCase() + <span class="hljs-string">&quot;%&quot;</span>);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">Specification</span>&lt;Produto&gt; <span class="hljs-title function_">daCategoria</span><span class="hljs-params">(Long id)</span> {
+        <span class="hljs-keyword">return</span> (root, q, cb) -&gt; id == <span class="hljs-literal">null</span> ? <span class="hljs-literal">null</span> : cb.equal(root.get(<span class="hljs-string">&quot;categoria&quot;</span>).get(<span class="hljs-string">&quot;id&quot;</span>), id);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">Specification</span>&lt;Produto&gt; <span class="hljs-title function_">precoEntre</span><span class="hljs-params">(BigDecimal min, BigDecimal max)</span> {
+        <span class="hljs-keyword">return</span> (root, q, cb) -&gt; {
+            <span class="hljs-keyword">if</span> (min == <span class="hljs-literal">null</span> &amp;&amp; max == <span class="hljs-literal">null</span>) <span class="hljs-keyword">return</span> <span class="hljs-literal">null</span>;
+            <span class="hljs-keyword">if</span> (min == <span class="hljs-literal">null</span>) <span class="hljs-keyword">return</span> cb.lessThanOrEqualTo(root.get(<span class="hljs-string">&quot;preco&quot;</span>), max);
+            <span class="hljs-keyword">if</span> (max == <span class="hljs-literal">null</span>) <span class="hljs-keyword">return</span> cb.greaterThanOrEqualTo(root.get(<span class="hljs-string">&quot;preco&quot;</span>), min);
+            <span class="hljs-keyword">return</span> cb.between(root.get(<span class="hljs-string">&quot;preco&quot;</span>), min, max);
+        };
+    }
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/produto/ProdutoRepository.java">src/main/java/br/com/loja/produto/ProdutoRepository.java</span><span class="code-lang">java</span><span class="code-n">2 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">ProdutoRepository</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">JpaRepository</span>&lt;Produto, Long&gt;,
+                                           JpaSpecificationExecutor&lt;Produto&gt; {}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/produto/ProdutoService.java">src/main/java/br/com/loja/produto/ProdutoService.java</span><span class="code-lang">java</span><span class="code-n">6 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-type">Page</span>&lt;ProdutoDto&gt; <span class="hljs-title function_">buscar</span><span class="hljs-params">(FiltroProduto f, Pageable pageable)</span> {
+    <span class="hljs-type">Specification</span>&lt;Produto&gt; <span class="hljs-variable">spec</span> <span class="hljs-operator">=</span> ProdutoSpecs.nomeContem(f.termo())
+        .and(ProdutoSpecs.daCategoria(f.categoriaId()))
+        .and(ProdutoSpecs.precoEntre(f.precoMin(), f.precoMax()));
+    <span class="hljs-keyword">return</span> repo.findAll(spec, pageable).map(ProdutoDto::de);
+}</code></pre></div>
+<aside class="box box-nota"><p class="box-title"><span class="box-ico" aria-hidden="true">📌</span>A composição mudou entre versões</p><div class="box-body">
+<p>A forma de combinar (<code>Specification.where(...)</code>, métodos estáticos <code>allOf</code>/<code>anyOf</code>) variou ao longo das versões do Spring Data. Confira a documentação da sua.</p>
+</div></aside>
+<h2 id="metamodel-strings-viram-constantes-verificadas">Metamodel: strings viram constantes verificadas<a class="anchor" href="#metamodel-strings-viram-constantes-verificadas" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="xml"><div class="code-head"><span class="code-file" title="pom.xml">pom.xml</span><span class="code-lang">xml</span><span class="code-n">5 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">dependency</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">groupId</span>&gt;</span>org.hibernate.orm<span class="hljs-tag">&lt;/<span class="hljs-name">groupId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">artifactId</span>&gt;</span>hibernate-jpamodelgen<span class="hljs-tag">&lt;/<span class="hljs-name">artifactId</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">scope</span>&gt;</span>provided<span class="hljs-tag">&lt;/<span class="hljs-name">scope</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">dependency</span>&gt;</span></code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="com o metamodel gerado">com o metamodel gerado</span><span class="code-lang">java</span><span class="code-n">2 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java">filtros.add(cb.equal(produto.get(Produto_.categoria).get(Categoria_.id), f.categoriaId()));
+<span class="hljs-comment">// renomear o atributo quebra a COMPILAÇÃO, não a execução</span></code></pre></div>
+<h2 id="qual-usar">Qual usar?<a class="anchor" href="#qual-usar" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Precisa de</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Consulta fixa e simples</td>
+<td><strong>Query method</strong> (nome do método)</td>
+</tr>
+<tr>
+<td>Consulta fixa, mais elaborada</td>
+<td><strong><code>@Query</code> com JPQL</strong></td>
+</tr>
+<tr>
+<td>Filtro <strong>dinâmico</strong> com muitos campos opcionais</td>
+<td><strong>Specification</strong></td>
+</tr>
+<tr>
+<td>Montagem programática complexa</td>
+<td><strong>Criteria API</strong></td>
+</tr>
+<tr>
+<td>Recurso do banco (janela, CTE, <code>jsonb</code>)</td>
+<td><strong>SQL nativo</strong></td>
+</tr>
+<tr>
+<td>Relatório pesado</td>
+<td><strong>JDBC</strong> (aula 10) ou view</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="box box-mapa"><p class="box-title"><span class="box-ico" aria-hidden="true">🗺️</span>Mapa mental</p><div class="box-body">
+<p>JPQL fala de entidades e atributos; SQL nativo fala de tabelas e colunas.
+Consulta nomeada falha na subida — use para as críticas.
+Filtro dinâmico é o território de <code>Specification</code>: cada filtro é uma função que pode devolver <code>null</code>.
+Metamodel troca string por constante verificada na compilação.</p>
+</div></aside>
+<section class="quiz" aria-label="Quiz"><div class="quiz-cab"><h2 id="quiz">Quiz: teste o que entendeu<a class="anchor" href="#quiz">#</a></h2><p class="quiz-sub">4 perguntas. Clique na alternativa que você acha certa.</p></div><ol class="q-lista"><li class="q-item"><p class="q-pergunta"><span>Em JPQL, <code>select p from Pedido p join p.cliente c</code> referencia o quê?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>O atributo <code>cliente</code> da entidade <code>Pedido</code>, não a tabela</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>A tabela <code>cliente</code> diretamente</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Uma subconsulta implícita</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Um alias definido em <code>@Table</code></span></button></div><p class="q-fb" hidden>JPQL navega pelo modelo de objetos; o SQL correspondente é gerado pelo provedor.</p></li><li class="q-item"><p class="q-pergunta"><span>Qual é a vantagem de uma <code>@NamedQuery</code> sobre uma <code>@Query</code> comum?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>É validada na inicialização da aplicação, então erros de sintaxe aparecem no deploy</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>É mais rápida em tempo de execução</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Permite SQL nativo</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Dispensa parâmetros</span></button></div><p class="q-fb" hidden>Para consultas críticas, descobrir o erro no deploy vale mais que a conveniência da <code>@Query</code> inline.</p></li><li class="q-item"><p class="q-pergunta"><span>Em uma <code>Specification</code>, o que significa devolver <code>null</code> no <code>toPredicate</code>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Que aquele filtro não se aplica e deve ser ignorado na composição</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Que a consulta não devolve resultados</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Que houve erro de validação</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Que o filtro usa o valor padrão</span></button></div><p class="q-fb" hidden>É o que permite escrever filtros opcionais sem <code>if</code> espalhado pelo serviço.</p></li><li class="q-item"><p class="q-pergunta"><span>Para que serve o metamodel gerado pelo <code>hibernate-jpamodelgen</code>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Substituir nomes de atributos em texto por constantes verificadas na compilação</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Gerar as entidades a partir do banco</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Criar os repositórios automaticamente</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Otimizar o SQL gerado</span></button></div><p class="q-fb" hidden>Renomear um campo deixa de ser uma caça a strings espalhadas pelo projeto.</p></li></ol><p class="quiz-placar" hidden></p></section>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-5.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/16-projecoes.html"><span>Anterior</span><strong>16. Projeções</strong></a><a class="next" href="../fase-5/18-migrations-com-flyway.html"><span>Próxima</span><strong>18. Migrations com Flyway</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#jpql-pensa-em-entidades">JPQL pensa em entidades</a></li><li class="l2"><a href="#receituario">Receituário</a></li><li class="l2"><a href="#consulta-nomeada-erro-de-sintaxe-na-subida">Consulta nomeada: erro de sintaxe na subida</a></li><li class="l2"><a href="#criteria-api-filtros-que-so-existem-em-tempo-de-execucao">Criteria API: filtros que só existem em tempo de execução</a></li><li class="l2"><a href="#specification-a-criteria-com-cara-de-spring">Specification: a Criteria com cara de Spring</a></li><li class="l2"><a href="#metamodel-strings-viram-constantes-verificadas">Metamodel: strings viram constantes verificadas</a></li><li class="l2"><a href="#qual-usar">Qual usar?</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

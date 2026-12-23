@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relacionamentos na JPA · Spring Boot Estudos</title>
+<meta name="description" content="Relacionamento mal mapeado é a origem de consultas misteriosas, memória alta e dados órfãos. Esta aula cobre os quatro tipos, o lado dono e os métodos de conveniência.">
+<meta property="og:title" content="Relacionamentos na JPA · Spring Boot Estudos">
+<meta property="og:description" content="Relacionamento mal mapeado é a origem de consultas misteriosas, memória alta e dados órfãos. Esta aula cobre os quatro tipos, o lado dono e os métodos de conveniência.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" class="lg-bg"/><ellipse cx="16" cy="16" rx="11" ry="4.6" fill="none" class="lg-orbit" stroke-width="1.6" transform="rotate(-30 16 16)"/><path d="M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6" fill="none" class="lg-leaf" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <div class="style-pick"><button class="icon-btn style-btn" type="button" aria-label="Escolher estilo visual" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4c.6.7.2 3.1-2.6 3.1z"/></svg></button>
+    <ul class="style-menu" hidden role="menu"><li class="sm-title">Estilo visual</li>
+      <li><button type="button" data-style="hibrido" role="menuitemradio"><b>Híbrido</b><small>React + NestJS + Next.js</small></button></li>
+      <li><button type="button" data-style="react" role="menuitemradio"><b>React</b><small>react.dev: ciano</small></button></li>
+      <li><button type="button" data-style="nest" role="menuitemradio"><b>NestJS</b><small>docs.nestjs.com: vermelho</small></button></li>
+      <li><button type="button" data-style="next" role="menuitemradio"><b>Next.js</b><small>nextjs.org/docs: monocromático</small></button></li>
+    </ul></div>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link active" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc" data-kind="topic">
+<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 5</a><i>/</i><span>Relacionamentos na JPA</span></nav><p class="eyebrow">Fase 5 · Tópico 12 de 20</p><h1>Relacionamentos na JPA</h1></header>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#manytoone-o-mais-comum">@ManyToOne: o mais comum</a></li><li><a href="#onetomany-com-cascata-e-remocao-de-orfaos">@OneToMany com cascata e remoção de órfãos</a></li><li><a href="#onetoone">@OneToOne</a></li><li><a href="#manytomany-e-quando-evita-lo">@ManyToMany e quando evitá-lo</a></li><li><a href="#chave-composta-em-relacao-1-n">Chave composta em relação 1:N</a></li><li><a href="#cascata-o-que-cada-valor-faz">Cascata: o que cada valor faz</a></li></ul></div>
+<p>Relacionamento mal mapeado é a origem de consultas misteriosas, memória alta e dados órfãos. Esta aula cobre os quatro tipos, o lado dono e os métodos de conveniência.</p>
+<h2 id="manytoone-o-mais-comum"><code>@ManyToOne</code>: o mais comum<a class="anchor" href="#manytoone-o-mais-comum" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/pedido/Pedido.java">src/main/java/br/com/loja/pedido/Pedido.java</span><span class="code-lang">java</span><span class="code-n">11 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@Table(name = &quot;pedido&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Pedido</span> {
+
+    <span class="hljs-meta">@Id</span> <span class="hljs-meta">@GeneratedValue(strategy = GenerationType.IDENTITY)</span>
+    <span class="hljs-keyword">private</span> Long id;
+
+    <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY, optional = false)</span>     <span class="hljs-comment">// ① LAZY sempre</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;cliente_id&quot;)</span>
+    <span class="hljs-keyword">private</span> Cliente cliente;
+}</code></pre></div>
+<aside class="box box-erro"><p class="box-title"><span class="box-ico" aria-hidden="true">🚫</span>O padrão de `@ManyToOne` é EAGER, e isso é quase sempre errado</p><div class="box-body">
+<p>Carregar um pedido traz o cliente junto, mesmo quando você só queria o total. Em uma lista de 100 pedidos, são 100 consultas extras. <strong>Marque <code>LAZY</code> em todo <code>@ManyToOne</code> e <code>@OneToOne</code></strong> e carregue sob demanda com <code>join fetch</code>.</p>
+</div></aside>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Anotação</th>
+<th>Padrão de carregamento</th>
+<th>O que usar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@ManyToOne</code></td>
+<td>EAGER</td>
+<td><strong>LAZY</strong></td>
+</tr>
+<tr>
+<td><code>@OneToOne</code></td>
+<td>EAGER</td>
+<td><strong>LAZY</strong></td>
+</tr>
+<tr>
+<td><code>@OneToMany</code></td>
+<td>LAZY</td>
+<td>LAZY (já correto)</td>
+</tr>
+<tr>
+<td><code>@ManyToMany</code></td>
+<td>LAZY</td>
+<td>LAZY (já correto)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="onetomany-com-cascata-e-remocao-de-orfaos"><code>@OneToMany</code> com cascata e remoção de órfãos<a class="anchor" href="#onetomany-com-cascata-e-remocao-de-orfaos" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/pedido/Pedido.java">src/main/java/br/com/loja/pedido/Pedido.java</span><span class="code-lang">java</span><span class="code-n">17 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@OneToMany(mappedBy = &quot;pedido&quot;,                   // ① o DONO é o outro lado
+           cascade = CascadeType.ALL,             // ② salvar o pedido salva os itens
+           orphanRemoval = true)</span>                  <span class="hljs-comment">// ③ item removido da lista é apagado</span>
+<span class="hljs-keyword">private</span> <span class="hljs-type">List</span>&lt;ItemPedido&gt; <span class="hljs-variable">itens</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;&gt;();
+
+<span class="hljs-comment">// métodos de conveniência: mantêm os DOIS lados em sincronia</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">adicionar</span><span class="hljs-params">(Produto produto, <span class="hljs-type">int</span> quantidade)</span> {
+    <span class="hljs-type">ItemPedido</span> <span class="hljs-variable">item</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ItemPedido</span>(<span class="hljs-built_in">this</span>, produto, quantidade, produto.getPreco());
+    itens.add(item);
+}
+
+<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">remover</span><span class="hljs-params">(ItemPedido item)</span> {
+    itens.remove(item);
+    item.setPedido(<span class="hljs-literal">null</span>);
+}
+
+<span class="hljs-keyword">public</span> <span class="hljs-type">List</span>&lt;ItemPedido&gt; <span class="hljs-title function_">getItens</span><span class="hljs-params">()</span> { <span class="hljs-keyword">return</span> Collections.unmodifiableList(itens); }</code></pre></div>
+<div class="anotacao"><p class="an-t">Linha a linha</p><ul><li><span class="an-ln">mappedBy</span><span class="an-txt">diz que a FK está na tabela do outro lado. Sem isso, o Hibernate criaria uma tabela de ligação.</span></li><li><span class="an-ln">cascade = ALL</span><span class="an-txt">inclui PERSIST, MERGE, REMOVE, REFRESH e DETACH. Use com cuidado em relações que não são de composição.</span></li><li><span class="an-ln">orphanRemoval</span><span class="an-txt">diferente de cascade REMOVE — apaga o filho quando ele sai da coleção, não só quando o pai é apagado.</span></li><li><span class="an-ln">getItens</span><span class="an-txt">devolver a lista interna permite que alguém a altere por fora, furando os métodos de conveniência.</span></li></ul></div>
+<aside class="box box-definicao"><p class="box-title"><span class="box-ico" aria-hidden="true">📖</span>Lado dono</p><div class="box-body">
+<p>O lado dono é o que tem a coluna de chave estrangeira. <strong>Só ele</strong> é considerado na hora de gravar. Alterar apenas o lado inverso (a coleção) sem ajustar o dono resulta em mudança que não vai para o banco — daí os métodos de conveniência.</p>
+</div></aside>
+<h2 id="onetoone"><code>@OneToOne</code><a class="anchor" href="#onetoone" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/usuario/Perfil.java">src/main/java/br/com/loja/usuario/Perfil.java</span><span class="code-lang">java</span><span class="code-n">13 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Perfil</span> {
+
+    <span class="hljs-meta">@Id</span>
+    <span class="hljs-keyword">private</span> Long id;                     <span class="hljs-comment">// mesma PK do usuário</span>
+
+    <span class="hljs-meta">@MapsId</span>                              <span class="hljs-comment">// ① a PK é também FK</span>
+    <span class="hljs-meta">@OneToOne(fetch = FetchType.LAZY, optional = false)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;usuario_id&quot;)</span>
+    <span class="hljs-keyword">private</span> Usuario usuario;
+
+    <span class="hljs-keyword">private</span> String bio;
+}</code></pre></div>
+<aside class="box box-aviso"><p class="box-title"><span class="box-ico" aria-hidden="true">⚠️</span>`@OneToOne` com LAZY no lado inverso não funciona bem</p><div class="box-body">
+<p>Se o <code>Usuario</code> tem <code>@OneToOne(mappedBy = &quot;usuario&quot;, fetch = LAZY) Perfil perfil</code>, o Hibernate precisa saber se existe perfil para decidir entre proxy e <code>null</code> — e acaba consultando mesmo assim. Com <code>@MapsId</code> no lado dono, como acima, o problema desaparece.</p>
+</div></aside>
+<h2 id="manytomany-e-quando-evita-lo"><code>@ManyToMany</code> e quando evitá-lo<a class="anchor" href="#manytomany-e-quando-evita-lo" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/produto/Produto.java">src/main/java/br/com/loja/produto/Produto.java</span><span class="code-lang">java</span><span class="code-n">5 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@ManyToMany</span>
+<span class="hljs-meta">@JoinTable(name = &quot;produto_tag&quot;,
+    joinColumns = @JoinColumn(name = &quot;produto_id&quot;),
+    inverseJoinColumns = @JoinColumn(name = &quot;tag_id&quot;))</span>
+<span class="hljs-keyword">private</span> <span class="hljs-type">Set</span>&lt;Tag&gt; <span class="hljs-variable">tags</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">HashSet</span>&lt;&gt;();          <span class="hljs-comment">// Set, não List</span></code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/matricula/Matricula.java">src/main/java/br/com/loja/matricula/Matricula.java</span><span class="code-lang">java</span><span class="code-n">16 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// quando a relação tem atributos, ela vira entidade</span>
+<span class="hljs-meta">@Entity</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Matricula</span> {
+
+    <span class="hljs-meta">@EmbeddedId</span>
+    <span class="hljs-keyword">private</span> MatriculaId id;
+
+    <span class="hljs-meta">@MapsId(&quot;alunoId&quot;)</span> <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;aluno_id&quot;)</span> <span class="hljs-keyword">private</span> Aluno aluno;
+
+    <span class="hljs-meta">@MapsId(&quot;turmaId&quot;)</span> <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;turma_id&quot;)</span> <span class="hljs-keyword">private</span> Turma turma;
+
+    <span class="hljs-keyword">private</span> LocalDate dataMatricula;
+    <span class="hljs-keyword">private</span> BigDecimal nota;
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/matricula/MatriculaId.java">src/main/java/br/com/loja/matricula/MatriculaId.java</span><span class="code-lang">java</span><span class="code-n">2 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Embeddable</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">record</span> <span class="hljs-title class_">MatriculaId</span><span class="hljs-params">(Long alunoId, Long turmaId)</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">Serializable</span> {}</code></pre></div>
+<aside class="box box-dica"><p class="box-title"><span class="box-ico" aria-hidden="true">💡</span>`Set` em vez de `List` em `@ManyToMany`</p><div class="box-body">
+<p>Com <code>List</code>, o Hibernate apaga todas as linhas da tabela de ligação e reinsere a cada alteração. Com <code>Set</code>, ele faz apenas o <code>delete</code> ou <code>insert</code> necessário.</p>
+</div></aside>
+<h2 id="chave-composta-em-relacao-1-n">Chave composta em relação 1:N<a class="anchor" href="#chave-composta-em-relacao-1-n" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/pedido/ItemPedido.java">src/main/java/br/com/loja/pedido/ItemPedido.java</span><span class="code-lang">java</span><span class="code-n">36 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Entity</span>
+<span class="hljs-meta">@Table(name = &quot;item_pedido&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ItemPedido</span> {
+
+    <span class="hljs-meta">@EmbeddedId</span>
+    <span class="hljs-keyword">private</span> ItemPedidoId id;
+
+    <span class="hljs-meta">@MapsId(&quot;pedidoId&quot;)</span>
+    <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;pedido_id&quot;)</span>
+    <span class="hljs-keyword">private</span> Pedido pedido;
+
+    <span class="hljs-meta">@MapsId(&quot;produtoId&quot;)</span>
+    <span class="hljs-meta">@ManyToOne(fetch = FetchType.LAZY)</span>
+    <span class="hljs-meta">@JoinColumn(name = &quot;produto_id&quot;)</span>
+    <span class="hljs-keyword">private</span> Produto produto;
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">int</span> quantidade;
+
+    <span class="hljs-meta">@Column(name = &quot;preco_unitario&quot;, nullable = false, precision = 12, scale = 2)</span>
+    <span class="hljs-keyword">private</span> BigDecimal precoUnitario;
+
+    <span class="hljs-type">protected</span> <span class="hljs-title function_">ItemPedido</span><span class="hljs-params">()</span> {}
+
+    ItemPedido(Pedido pedido, Produto produto, <span class="hljs-type">int</span> quantidade, BigDecimal preco) {
+        <span class="hljs-built_in">this</span>.id = <span class="hljs-keyword">new</span> <span class="hljs-title class_">ItemPedidoId</span>(pedido.getId(), produto.getId());
+        <span class="hljs-built_in">this</span>.pedido = pedido;
+        <span class="hljs-built_in">this</span>.produto = produto;
+        <span class="hljs-built_in">this</span>.quantidade = quantidade;
+        <span class="hljs-built_in">this</span>.precoUnitario = preco;
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">BigDecimal</span> <span class="hljs-title function_">subtotal</span><span class="hljs-params">()</span> {
+        <span class="hljs-keyword">return</span> precoUnitario.multiply(BigDecimal.valueOf(quantidade));
+    }
+}</code></pre></div>
+<h2 id="cascata-o-que-cada-valor-faz">Cascata: o que cada valor faz<a class="anchor" href="#cascata-o-que-cada-valor-faz" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Valor</th>
+<th>Efeito</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PERSIST</code></td>
+<td>Salvar o pai salva os filhos novos</td>
+</tr>
+<tr>
+<td><code>MERGE</code></td>
+<td>Atualizar o pai atualiza os filhos</td>
+</tr>
+<tr>
+<td><code>REMOVE</code></td>
+<td>Apagar o pai apaga os filhos</td>
+</tr>
+<tr>
+<td><code>REFRESH</code></td>
+<td>Recarregar o pai recarrega os filhos</td>
+</tr>
+<tr>
+<td><code>DETACH</code></td>
+<td>Desanexar o pai desanexa os filhos</td>
+</tr>
+<tr>
+<td><code>ALL</code></td>
+<td>Todos os acima</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="box box-aviso"><p class="box-title"><span class="box-ico" aria-hidden="true">⚠️</span>Cascata só em composição</p><div class="box-body">
+<p>Pedido e itens: o item não existe sem o pedido, então <code>ALL</code> faz sentido. Produto e categoria: a categoria existe sozinha, e <code>CascadeType.REMOVE</code> ali apagaria a categoria ao apagar um produto.</p>
+</div></aside>
+<aside class="box box-mapa"><p class="box-title"><span class="box-ico" aria-hidden="true">🗺️</span>Mapa mental</p><div class="box-body">
+<p>Todo <code>@ManyToOne</code> e <code>@OneToOne</code> em <strong>LAZY</strong>.
+<code>mappedBy</code> marca o lado inverso; quem grava é o <strong>dono</strong> (quem tem a FK).
+Métodos de conveniência mantêm os dois lados coerentes — e a coleção exposta é imutável.
+<code>cascade</code> e <code>orphanRemoval</code> só onde há composição real.
+<code>Set</code> em <code>@ManyToMany</code>; relação com atributos vira entidade.</p>
+</div></aside>
+<section class="quiz" aria-label="Quiz"><div class="quiz-cab"><h2 id="quiz">Quiz: teste o que entendeu<a class="anchor" href="#quiz">#</a></h2><p class="quiz-sub">4 perguntas. Clique na alternativa que você acha certa.</p></div><ol class="q-lista"><li class="q-item"><p class="q-pergunta"><span>Você adiciona um item à lista <code>pedido.getItens()</code> e salva o pedido, mas o item não aparece no banco. Qual é a causa provável?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>O lado dono (<code>item.pedido</code>) não foi preenchido: a FK está na tabela do item</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Faltou <code>@Transactional</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Faltou <code>flush()</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>A cascata está configurada errada</span></button></div><p class="q-fb" hidden>É exatamente o problema que os métodos de conveniência resolvem, preenchendo os dois lados.</p></li><li class="q-item"><p class="q-pergunta"><span>Por que marcar <code>@ManyToOne(fetch = LAZY)</code> se o padrão já funciona?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque o padrão é EAGER e carrega o relacionamento em toda consulta, mesmo quando não é usado</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Porque LAZY é mais seguro em transações</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque EAGER não funciona com <code>@JoinColumn</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Porque LAZY evita <code>NullPointerException</code></span></button></div><p class="q-fb" hidden>Em listas, o EAGER se transforma em uma consulta extra por linha.</p></li><li class="q-item"><p class="q-pergunta"><span>Qual é a diferença entre <code>CascadeType.REMOVE</code> e <code>orphanRemoval = true</code>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span><code>REMOVE</code> apaga os filhos quando o pai é apagado; <code>orphanRemoval</code> também apaga quando o filho sai da coleção</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>São sinônimos</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span><code>orphanRemoval</code> só funciona em <code>@ManyToMany</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span><code>REMOVE</code> não apaga nada no banco</span></button></div><p class="q-fb" hidden><code>orphanRemoval</code> é o que permite <code>pedido.getItens().remove(item)</code> resultar em <code>delete</code>.</p></li><li class="q-item"><p class="q-pergunta"><span>Por que preferir <code>Set</code> a <code>List</code> em <code>@ManyToMany</code>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque com <code>List</code> o Hibernate reescreve todas as linhas da tabela de ligação a cada alteração</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Porque <code>List</code> não aceita <code>@JoinTable</code></span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque <code>Set</code> preserva a ordem</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Porque <code>List</code> exige <code>@OrderColumn</code> obrigatoriamente</span></button></div><p class="q-fb" hidden>Em uma relação com centenas de associações, a diferença é visível.</p></li></ol><p class="quiz-placar" hidden></p></section>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-5.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/11-jpa.html"><span>Anterior</span><strong>11. JPA</strong></a><a class="next" href="../fase-5/13-hibernate.html"><span>Próxima</span><strong>13. Hibernate</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#manytoone-o-mais-comum">@ManyToOne: o mais comum</a></li><li class="l2"><a href="#onetomany-com-cascata-e-remocao-de-orfaos">@OneToMany com cascata e remoção de órfãos</a></li><li class="l2"><a href="#onetoone">@OneToOne</a></li><li class="l2"><a href="#manytomany-e-quando-evita-lo">@ManyToMany e quando evitá-lo</a></li><li class="l2"><a href="#chave-composta-em-relacao-1-n">Chave composta em relação 1:N</a></li><li class="l2"><a href="#cascata-o-que-cada-valor-faz">Cascata: o que cada valor faz</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

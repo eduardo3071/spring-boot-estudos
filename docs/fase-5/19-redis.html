@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="pt-BR" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redis: cache e estruturas em memória · Spring Boot Estudos</title>
+<meta name="description" content="Cache não é mágica: é uma troca entre atualidade e velocidade. Esta aula cobre o Redis como ferramenta e os três problemas clássicos de quem usa cache sem planejar.">
+<meta property="og:title" content="Redis: cache e estruturas em memória · Spring Boot Estudos">
+<meta property="og:description" content="Cache não é mágica: é uma troca entre atualidade e velocidade. Esta aula cobre o Redis como ferramenta e os três problemas clássicos de quem usa cache sem planejar.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314171c'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.6' fill='none' stroke='%2358c4dc' stroke-width='1.6' transform='rotate(-30 16 16)'/%3E%3Cpath d='M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6' fill='none' stroke='%23ff4d73' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme'),y=localStorage.getItem('style');if(t)d.dataset.theme=t;d.dataset.style=y||'hibrido';}catch(e){document.documentElement.dataset.style='hibrido';}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <button class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="../index.html"><span class="mark"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" class="lg-bg"/><ellipse cx="16" cy="16" rx="11" ry="4.6" fill="none" class="lg-orbit" stroke-width="1.6" transform="rotate(-30 16 16)"/><path d="M10 21c7 1.8 12-1.6 12-9.5-5.2.8-8.6 3.4-8.6 6.6" fill="none" class="lg-leaf" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="brand-t">Spring Boot <b>Estudos</b></span></a>
+  <nav class="top-links" aria-label="Fases"><a href="../fase-4/index.html">Fase 4</a><a href="../fase-5/index.html">Fase 5</a><a href="../fase-6/index.html">Fase 6</a></nav>
+  <button class="search-btn" type="button" aria-label="Buscar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Alternar tema"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <div class="style-pick"><button class="icon-btn style-btn" type="button" aria-label="Escolher estilo visual" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4c.6.7.2 3.1-2.6 3.1z"/></svg></button>
+    <ul class="style-menu" hidden role="menu"><li class="sm-title">Estilo visual</li>
+      <li><button type="button" data-style="hibrido" role="menuitemradio"><b>Híbrido</b><small>React + NestJS + Next.js</small></button></li>
+      <li><button type="button" data-style="react" role="menuitemradio"><b>React</b><small>react.dev: ciano</small></button></li>
+      <li><button type="button" data-style="nest" role="menuitemradio"><b>NestJS</b><small>docs.nestjs.com: vermelho</small></button></li>
+      <li><button type="button" data-style="next" role="menuitemradio"><b>Next.js</b><small>nextjs.org/docs: monocromático</small></button></li>
+    </ul></div>
+  <a class="icon-btn gh" href="https://github.com/eduardo3071/spring-boot-estudos" target="_blank" rel="noopener" aria-label="Repositório no GitHub"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg></a>
+</header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu"><nav><a class="side-link home" href="../index.html">Início</a><details class="group"><summary><span class="g-num">Fase 4</span><span class="g-title">Spring Framework e Spring Boot</span></summary><ul><li><a class="side-link" href="../fase-4/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-4/01-inversao-de-controle-e-injecao-de-dependencia.html">1. Inversão de controle e injeção de dependência</a></li><li><a class="side-link" href="../fase-4/02-beans.html">2. Beans</a></li><li><a class="side-link" href="../fase-4/03-classes-de-configuracao-e-beans-explicitos.html">3. Classes de configuração e beans explícitos</a></li><li><a class="side-link" href="../fase-4/04-spring-boot.html">4. Spring Boot</a></li><li><a class="side-link" href="../fase-4/05-subida-runners-e-empacotamento.html">5. Subida, runners e empacotamento</a></li><li><a class="side-link" href="../fase-4/06-spring-mvc.html">6. Spring MVC</a></li><li><a class="side-link" href="../fase-4/07-controllers-e-rotas.html">7. Controllers e rotas</a></li><li><a class="side-link" href="../fase-4/08-recebendo-dados.html">8. Recebendo dados</a></li><li><a class="side-link" href="../fase-4/09-devolvendo-dados.html">9. Devolvendo dados</a></li><li><a class="side-link" href="../fase-4/10-tratamento-de-erros-com-problem-details.html">10. Tratamento de erros com Problem Details</a></li><li><a class="side-link" href="../fase-4/11-validacao-com-bean-validation.html">11. Validação com Bean Validation</a></li><li><a class="side-link" href="../fase-4/12-consumindo-apis-com-restclient.html">12. Consumindo APIs com `RestClient`</a></li><li><a class="side-link" href="../fase-4/13-configuracao-externa.html">13. Configuração externa</a></li><li><a class="side-link" href="../fase-4/14-perfis.html">14. Perfis</a></li><li><a class="side-link" href="../fase-4/15-eventos.html">15. Eventos</a></li><li><a class="side-link" href="../fase-4/16-aop.html">16. AOP</a></li><li><a class="side-link" href="../fase-4/17-actuator.html">17. Actuator</a></li><li><a class="side-link" href="../fase-4/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-4/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-4/checklist.html">Checklist de domínio</a></li></ul></details><details class="group" open><summary><span class="g-num">Fase 5</span><span class="g-title">Banco de dados e persistência</span></summary><ul><li><a class="side-link" href="../fase-5/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-5/01-modelagem-relacional.html">1. Modelagem relacional</a></li><li><a class="side-link" href="../fase-5/02-normalizacao.html">2. Normalização</a></li><li><a class="side-link" href="../fase-5/03-sql-que-voce-vai-usar-todo-dia.html">3. SQL que você vai usar todo dia</a></li><li><a class="side-link" href="../fase-5/04-joins-e-subconsultas.html">4. Joins e subconsultas</a></li><li><a class="side-link" href="../fase-5/05-indices-e-leitura-de-planos.html">5. Índices e leitura de planos</a></li><li><a class="side-link" href="../fase-5/06-transacoes-e-acid.html">6. Transações e ACID</a></li><li><a class="side-link" href="../fase-5/07-concorrencia.html">7. Concorrência</a></li><li><a class="side-link" href="../fase-5/08-postgresql.html">8. PostgreSQL</a></li><li><a class="side-link" href="../fase-5/09-pool-de-conexoes.html">9. Pool de conexões</a></li><li><a class="side-link" href="../fase-5/10-jdbc-e-jdbcclient.html">10. JDBC e `JdbcClient`</a></li><li><a class="side-link" href="../fase-5/11-jpa.html">11. JPA</a></li><li><a class="side-link" href="../fase-5/12-relacionamentos-na-jpa.html">12. Relacionamentos na JPA</a></li><li><a class="side-link" href="../fase-5/13-hibernate.html">13. Hibernate</a></li><li><a class="side-link" href="../fase-5/14-o-problema-n-1.html">14. O problema N+1</a></li><li><a class="side-link" href="../fase-5/15-spring-data-jpa.html">15. Spring Data JPA</a></li><li><a class="side-link" href="../fase-5/16-projecoes.html">16. Projeções</a></li><li><a class="side-link" href="../fase-5/17-jpql-e-criteria-api.html">17. JPQL e Criteria API</a></li><li><a class="side-link" href="../fase-5/18-migrations-com-flyway.html">18. Migrations com Flyway</a></li><li><a class="side-link active" href="../fase-5/19-redis.html">19. Redis</a></li><li><a class="side-link" href="../fase-5/20-spring-cache-abstraction.html">20. Spring Cache Abstraction</a></li><li><a class="side-link" href="../fase-5/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-5/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-5/checklist.html">Checklist de domínio</a></li></ul></details><details class="group"><summary><span class="g-num">Fase 6</span><span class="g-title">Segurança de aplicações</span></summary><ul><li><a class="side-link" href="../fase-6/index.html">Visão geral</a></li><li><a class="side-link" href="../fase-6/01-spring-security.html">1. Spring Security</a></li><li><a class="side-link" href="../fase-6/02-autenticacao-e-autorizacao.html">2. Autenticação e autorização</a></li><li><a class="side-link" href="../fase-6/03-password-hashing-e-bcrypt.html">3. Password hashing e BCrypt</a></li><li><a class="side-link" href="../fase-6/04-jwt.html">4. JWT</a></li><li><a class="side-link" href="../fase-6/05-oauth-2-0.html">5. OAuth 2.0</a></li><li><a class="side-link" href="../fase-6/06-openid-connect-oidc.html">6. OpenID Connect (OIDC)</a></li><li><a class="side-link" href="../fase-6/07-rbac.html">7. RBAC</a></li><li><a class="side-link" href="../fase-6/08-controle-de-permissoes.html">8. Controle de permissões</a></li><li><a class="side-link" href="../fase-6/09-cors-e-csrf.html">9. CORS e CSRF</a></li><li><a class="side-link" href="../fase-6/10-seguranca-de-apis.html">10. Segurança de APIs</a></li><li><a class="side-link" href="../fase-6/11-protecao-contra-vulnerabilidades-comuns-owasp.html">11. Proteção contra vulnerabilidades comuns (OWASP)</a></li><li><a class="side-link" href="../fase-6/pratica.html">Prática guiada</a></li><li><a class="side-link" href="../fase-6/projeto-integrador.html">Projeto integrador</a></li><li><a class="side-link" href="../fase-6/checklist.html">Checklist de domínio</a></li></ul></details></nav></aside>
+  <div class="scrim"></div>
+  <main class="main" id="conteudo">
+    <article class="doc" data-kind="topic">
+<header class="hero-doc"><nav class="crumbs" aria-label="Trilha de navegação"><a href="../index.html">Início</a><i>/</i><a href="index.html">Fase 5</a><i>/</i><span>Redis</span></nav><p class="eyebrow">Fase 5 · Tópico 19 de 20</p><h1>Redis: cache e estruturas em memória</h1></header>
+<div class="learn"><p class="learn-t">Você vai aprender</p><ul><li><a href="#subindo-e-explorando">Subindo e explorando</a></li><li><a href="#as-estruturas-e-para-que-servem">As estruturas e para que servem</a></li><li><a href="#configuracao-no-spring">Configuração no Spring</a></li><li><a href="#uso-direto">Uso direto</a></li><li><a href="#padroes-de-cache">Padrões de cache</a></li><li><a href="#chaves-e-ttl">Chaves e TTL</a></li><li><a href="#os-tres-problemas-classicos">Os três problemas clássicos</a></li><li><a href="#rate-limit-e-lock-distribuido">Rate limit e lock distribuído</a></li></ul></div>
+<p>Cache não é mágica: é uma troca entre atualidade e velocidade. Esta aula cobre o Redis como ferramenta e os três problemas clássicos de quem usa cache sem planejar.</p>
+<h2 id="subindo-e-explorando">Subindo e explorando<a class="anchor" href="#subindo-e-explorando" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="yaml"><div class="code-head"><span class="code-file" title="docker-compose.yml">docker-compose.yml</span><span class="code-lang">yaml</span><span class="code-n">6 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">services:</span>
+  <span class="hljs-attr">redis:</span>
+    <span class="hljs-attr">image:</span> <span class="hljs-string">redis:7-alpine</span>
+    <span class="hljs-attr">command:</span> [<span class="hljs-string">&quot;redis-server&quot;</span>, <span class="hljs-string">&quot;--appendonly&quot;</span>, <span class="hljs-string">&quot;yes&quot;</span>,
+              <span class="hljs-string">&quot;--maxmemory&quot;</span>, <span class="hljs-string">&quot;256mb&quot;</span>, <span class="hljs-string">&quot;--maxmemory-policy&quot;</span>, <span class="hljs-string">&quot;allkeys-lru&quot;</span>]
+    <span class="hljs-attr">ports:</span> [<span class="hljs-string">&quot;6379:6379&quot;</span>]</code></pre></div>
+<div class="code com-arquivo" data-lang="texto"><div class="code-head"><span class="code-file" title="redis-cli">redis-cli</span><span class="code-lang">texto</span><span class="code-n">7 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">SET produto:7 '{&quot;nome&quot;:&quot;Mouse&quot;}' EX 300      # com expiração de 300 s
+GET produto:7
+TTL produto:7                                 # tempo restante
+DEL produto:7
+INCR visitas:home                             # contador atômico
+SCAN 0 MATCH produto:* COUNT 100              # use SCAN, nunca KEYS, em produção
+INFO memory</code></pre></div>
+<aside class="box box-aviso"><p class="box-title"><span class="box-ico" aria-hidden="true">⚠️</span>`KEYS *` trava o Redis</p><div class="box-body">
+<p>O Redis é de thread única: <code>KEYS</code> percorre todo o espaço de chaves bloqueando tudo. Em produção, <code>SCAN</code> é a única opção.</p>
+</div></aside>
+<h2 id="as-estruturas-e-para-que-servem">As estruturas e para que servem<a class="anchor" href="#as-estruturas-e-para-que-servem" aria-label="Link para esta seção">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Estrutura</th>
+<th>Comandos</th>
+<th>Uso típico</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>String</td>
+<td><code>SET</code>, <code>GET</code>, <code>INCR</code></td>
+<td>Cache simples, contador, lock</td>
+</tr>
+<tr>
+<td>Hash</td>
+<td><code>HSET</code>, <code>HGETALL</code></td>
+<td>Objeto com campos atualizáveis</td>
+</tr>
+<tr>
+<td>List</td>
+<td><code>LPUSH</code>, <code>BRPOP</code></td>
+<td>Fila simples</td>
+</tr>
+<tr>
+<td>Set</td>
+<td><code>SADD</code>, <code>SINTER</code></td>
+<td>Conjunto, deduplicação</td>
+</tr>
+<tr>
+<td>Sorted Set</td>
+<td><code>ZADD</code>, <code>ZREVRANGE</code></td>
+<td>Ranking, fila com prioridade</td>
+</tr>
+<tr>
+<td>Stream</td>
+<td><code>XADD</code>, <code>XREADGROUP</code></td>
+<td>Log de eventos</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="configuracao-no-spring">Configuração no Spring<a class="anchor" href="#configuracao-no-spring" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="yaml"><div class="code-head"><span class="code-file" title="src/main/resources/application.yml">src/main/resources/application.yml</span><span class="code-lang">yaml</span><span class="code-n">8 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-yaml"><span class="hljs-attr">spring:</span>
+  <span class="hljs-attr">data:</span>
+    <span class="hljs-attr">redis:</span>
+      <span class="hljs-attr">host:</span> <span class="hljs-string">${REDIS_HOST:localhost}</span>
+      <span class="hljs-attr">port:</span> <span class="hljs-number">6379</span>
+      <span class="hljs-attr">timeout:</span> <span class="hljs-string">2s</span>
+      <span class="hljs-attr">lettuce:</span>
+        <span class="hljs-attr">pool:</span> { <span class="hljs-attr">max-active:</span> <span class="hljs-number">16</span>, <span class="hljs-attr">max-idle:</span> <span class="hljs-number">8</span>, <span class="hljs-attr">min-idle:</span> <span class="hljs-number">2</span> }</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/config/RedisConfig.java">src/main/java/br/com/loja/config/RedisConfig.java</span><span class="code-lang">java</span><span class="code-n">15 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Configuration</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">RedisConfig</span> {
+
+    <span class="hljs-meta">@Bean</span>
+    <span class="hljs-type">RedisTemplate</span>&lt;String, Object&gt; <span class="hljs-title function_">redisTemplate</span><span class="hljs-params">(RedisConnectionFactory factory, ObjectMapper mapper)</span> {
+        <span class="hljs-type">var</span> <span class="hljs-variable">template</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">RedisTemplate</span>&lt;String, Object&gt;();
+        template.setConnectionFactory(factory);
+        template.setKeySerializer(<span class="hljs-keyword">new</span> <span class="hljs-title class_">StringRedisSerializer</span>());        <span class="hljs-comment">// ① legível no redis-cli</span>
+        template.setHashKeySerializer(<span class="hljs-keyword">new</span> <span class="hljs-title class_">StringRedisSerializer</span>());
+        <span class="hljs-type">var</span> <span class="hljs-variable">json</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">GenericJackson2JsonRedisSerializer</span>(mapper);
+        template.setValueSerializer(json);
+        template.setHashValueSerializer(json);
+        <span class="hljs-keyword">return</span> template;
+    }
+}</code></pre></div>
+<aside class="box box-nota"><p class="box-title"><span class="box-ico" aria-hidden="true">📌</span>Serializador padrão</p><div class="box-body">
+<p>O padrão é o JDK, que grava bytes ilegíveis e acopla o cache à classe Java. Troque por JSON. No Spring Boot 4 com Jackson 3, confira o nome da classe de serialização na documentação.</p>
+</div></aside>
+<h2 id="uso-direto">Uso direto<a class="anchor" href="#uso-direto" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/produto/ProdutoCacheService.java">src/main/java/br/com/loja/produto/ProdutoCacheService.java</span><span class="code-lang">java</span><span class="code-n">32 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-meta">@Service</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ProdutoCacheService</span> {
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> RedisTemplate&lt;String, Object&gt; redis;
+    <span class="hljs-type">public</span> <span class="hljs-title function_">ProdutoCacheService</span><span class="hljs-params">(RedisTemplate&lt;String, Object&gt; redis)</span> { <span class="hljs-built_in">this</span>.redis = redis; }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">guardar</span><span class="hljs-params">(Produto p)</span> {
+        redis.opsForValue().set(chave(p.getId()), p, ttlComJitter());
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Optional</span>&lt;Produto&gt; <span class="hljs-title function_">buscar</span><span class="hljs-params">(Long id)</span> {
+        <span class="hljs-keyword">return</span> Optional.ofNullable((Produto) redis.opsForValue().get(chave(id)));
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">long</span> <span class="hljs-title function_">incrementarVisitas</span><span class="hljs-params">(Long id)</span> {
+        <span class="hljs-keyword">return</span> redis.opsForValue().increment(<span class="hljs-string">&quot;loja:produto:visitas:&quot;</span> + id);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">pontuar</span><span class="hljs-params">(String usuario, <span class="hljs-type">double</span> pontos)</span> {
+        redis.opsForZSet().incrementScore(<span class="hljs-string">&quot;loja:ranking:mensal&quot;</span>, usuario, pontos);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Set</span>&lt;Object&gt; <span class="hljs-title function_">top10</span><span class="hljs-params">()</span> {
+        <span class="hljs-keyword">return</span> redis.opsForZSet().reverseRange(<span class="hljs-string">&quot;loja:ranking:mensal&quot;</span>, <span class="hljs-number">0</span>, <span class="hljs-number">9</span>);
+    }
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">String</span> <span class="hljs-title function_">chave</span><span class="hljs-params">(Long id)</span> { <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;loja:produto:&quot;</span> + id; }
+
+    <span class="hljs-keyword">private</span> <span class="hljs-type">Duration</span> <span class="hljs-title function_">ttlComJitter</span><span class="hljs-params">()</span> {                         <span class="hljs-comment">// ① evita avalanche</span>
+        <span class="hljs-keyword">return</span> Duration.ofMinutes(<span class="hljs-number">10</span>).plusSeconds(ThreadLocalRandom.current().nextInt(<span class="hljs-number">120</span>));
+    }
+}</code></pre></div>
+<h2 id="padroes-de-cache">Padrões de cache<a class="anchor" href="#padroes-de-cache" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/produto/ProdutoService.java">src/main/java/br/com/loja/produto/ProdutoService.java</span><span class="code-lang">java</span><span class="code-n">16 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// cache-aside: a aplicação controla (o mais comum)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">Produto</span> <span class="hljs-title function_">porId</span><span class="hljs-params">(Long id)</span> {
+    <span class="hljs-keyword">return</span> cache.buscar(id).orElseGet(() -&gt; {
+        <span class="hljs-type">Produto</span> <span class="hljs-variable">p</span> <span class="hljs-operator">=</span> repo.findById(id).orElseThrow();
+        cache.guardar(p);
+        <span class="hljs-keyword">return</span> p;
+    });
+}
+
+<span class="hljs-comment">// write-through: grava no banco e no cache</span>
+<span class="hljs-meta">@Transactional</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">Produto</span> <span class="hljs-title function_">salvar</span><span class="hljs-params">(Produto p)</span> { <span class="hljs-type">Produto</span> <span class="hljs-variable">salvo</span> <span class="hljs-operator">=</span> repo.save(p); cache.guardar(salvo); <span class="hljs-keyword">return</span> salvo; }
+
+<span class="hljs-comment">// invalidate: grava no banco e REMOVE do cache (mais seguro que atualizar)</span>
+<span class="hljs-meta">@Transactional</span>
+<span class="hljs-keyword">public</span> <span class="hljs-type">Produto</span> <span class="hljs-title function_">atualizar</span><span class="hljs-params">(Produto p)</span> { <span class="hljs-type">Produto</span> <span class="hljs-variable">salvo</span> <span class="hljs-operator">=</span> repo.save(p); cache.remover(p.getId()); <span class="hljs-keyword">return</span> salvo; }</code></pre></div>
+<h2 id="chaves-e-ttl">Chaves e TTL<a class="anchor" href="#chaves-e-ttl" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="texto"><div class="code-head"><span class="code-file" title="convenção de nomes">convenção de nomes</span><span class="code-lang">texto</span><span class="code-n">5 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-text">app:ambiente:entidade:identificador[:variação]
+
+loja:prod:produto:7
+loja:prod:produto:lista:categoria=3:pagina=0
+loja:prod:usuario:42:permissoes</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tipo de dado</th>
+<th>TTL sugerido</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Catálogo que muda pouco</td>
+<td>1 a 24 horas</td>
+</tr>
+<tr>
+<td>Resultado de busca</td>
+<td>1 a 5 minutos</td>
+</tr>
+<tr>
+<td>Sessão</td>
+<td>Igual à sessão</td>
+</tr>
+<tr>
+<td>Preço e estoque</td>
+<td>Segundos, ou nada</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="box box-erro"><p class="box-title"><span class="box-ico" aria-hidden="true">🚫</span>Cache sem TTL</p><div class="box-body">
+<p>É um vazamento de memória com dado velho dentro. <strong>Sempre</strong> defina expiração, mesmo que longa.</p>
+</div></aside>
+<h2 id="os-tres-problemas-classicos">Os três problemas clássicos<a class="anchor" href="#os-tres-problemas-classicos" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/cache/ProblemasClassicos.java">src/main/java/br/com/loja/cache/ProblemasClassicos.java</span><span class="code-lang">java</span><span class="code-n">9 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-comment">// ① PENETRATION: id inexistente consultado em massa vai ao banco toda vez</span>
+redis.opsForValue().set(chave, NULO, Duration.ofSeconds(<span class="hljs-number">30</span>));      <span class="hljs-comment">// cacheie o &quot;não encontrado&quot;</span>
+
+<span class="hljs-comment">// ② STAMPEDE: a chave expira e 500 requisições vão ao banco juntas</span>
+<span class="hljs-type">Boolean</span> <span class="hljs-variable">meu</span> <span class="hljs-operator">=</span> redis.opsForValue().setIfAbsent(<span class="hljs-string">&quot;lock:&quot;</span> + chave, <span class="hljs-string">&quot;1&quot;</span>, Duration.ofSeconds(<span class="hljs-number">5</span>));
+<span class="hljs-keyword">if</span> (Boolean.TRUE.equals(meu)) { <span class="hljs-comment">/* só uma recalcula */</span> } <span class="hljs-keyword">else</span> { <span class="hljs-comment">/* espera e relê */</span> }
+
+<span class="hljs-comment">// ③ AVALANCHE: tudo expira no mesmo instante</span>
+<span class="hljs-type">Duration</span> <span class="hljs-variable">ttl</span> <span class="hljs-operator">=</span> Duration.ofMinutes(<span class="hljs-number">10</span>).plusSeconds(ThreadLocalRandom.current().nextInt(<span class="hljs-number">120</span>));</code></pre></div>
+<h2 id="rate-limit-e-lock-distribuido">Rate limit e lock distribuído<a class="anchor" href="#rate-limit-e-lock-distribuido" aria-label="Link para esta seção">#</a></h2>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/infra/RateLimit.java">src/main/java/br/com/loja/infra/RateLimit.java</span><span class="code-lang">java</span><span class="code-n">6 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">permitir</span><span class="hljs-params">(String ip, <span class="hljs-type">int</span> limite, Duration janela)</span> {
+    <span class="hljs-type">String</span> <span class="hljs-variable">chave</span> <span class="hljs-operator">=</span> <span class="hljs-string">&quot;loja:rl:&quot;</span> + ip + <span class="hljs-string">&quot;:&quot;</span> + (Instant.now().getEpochSecond() / janela.toSeconds());
+    <span class="hljs-type">Long</span> <span class="hljs-variable">atual</span> <span class="hljs-operator">=</span> redis.opsForValue().increment(chave);
+    <span class="hljs-keyword">if</span> (atual != <span class="hljs-literal">null</span> &amp;&amp; atual == <span class="hljs-number">1L</span>) redis.expire(chave, janela);
+    <span class="hljs-keyword">return</span> atual != <span class="hljs-literal">null</span> &amp;&amp; atual &lt;= limite;
+}</code></pre></div>
+<div class="code com-arquivo" data-lang="java"><div class="code-head"><span class="code-file" title="src/main/java/br/com/loja/infra/LockDistribuido.java">src/main/java/br/com/loja/infra/LockDistribuido.java</span><span class="code-lang">java</span><span class="code-n">11 linhas</span><button class="copy" type="button" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs language-java"><span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">tentarExecutar</span><span class="hljs-params">(String recurso, Runnable acao)</span> {
+    <span class="hljs-type">String</span> <span class="hljs-variable">chave</span> <span class="hljs-operator">=</span> <span class="hljs-string">&quot;loja:lock:&quot;</span> + recurso;
+    <span class="hljs-type">String</span> <span class="hljs-variable">token</span> <span class="hljs-operator">=</span> UUID.randomUUID().toString();
+    <span class="hljs-keyword">if</span> (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(chave, token, Duration.ofSeconds(<span class="hljs-number">30</span>)))) {
+        <span class="hljs-keyword">return</span> <span class="hljs-literal">false</span>;
+    }
+    <span class="hljs-keyword">try</span> { acao.run(); <span class="hljs-keyword">return</span> <span class="hljs-literal">true</span>; }
+    <span class="hljs-keyword">finally</span> {
+        <span class="hljs-keyword">if</span> (token.equals(redis.opsForValue().get(chave))) redis.delete(chave);   <span class="hljs-comment">// só libera o MEU</span>
+    }
+}</code></pre></div>
+<aside class="box box-aviso"><p class="box-title"><span class="box-ico" aria-hidden="true">⚠️</span>Lock distribuído caseiro tem limites</p><div class="box-body">
+<p>O <code>finally</code> acima não é atômico (ler e apagar são dois comandos) e não renova o lock se a tarefa demorar mais que o TTL. Para produção, use uma implementação madura como a do Redisson.</p>
+</div></aside>
+<aside class="box box-mapa"><p class="box-title"><span class="box-ico" aria-hidden="true">🗺️</span>Mapa mental</p><div class="box-body">
+<p>Redis é memória compartilhada entre instâncias: cache, contador, ranking, lock, rate limit.
+Toda chave com <strong>prefixo</strong> e <strong>TTL</strong>; TTL com jitter.
+Invalidar é mais seguro que atualizar.
+Penetration, stampede e avalanche são os três problemas que todo cache enfrenta — e todos têm solução conhecida.</p>
+</div></aside>
+<section class="quiz" aria-label="Quiz"><div class="quiz-cab"><h2 id="quiz">Quiz: teste o que entendeu<a class="anchor" href="#quiz">#</a></h2><p class="quiz-sub">4 perguntas. Clique na alternativa que você acha certa.</p></div><ol class="q-lista"><li class="q-item"><p class="q-pergunta"><span>Por que <code>KEYS produto:*</code> é proibido em produção?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Porque o Redis é de thread única e o comando percorre todo o espaço de chaves, bloqueando tudo</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Porque consome muita rede</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Porque não funciona com prefixos</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Porque exige permissão de administrador</span></button></div><p class="q-fb" hidden><code>SCAN</code> percorre em pedaços, sem bloquear, e é a alternativa correta.</p></li><li class="q-item"><p class="q-pergunta"><span>O que é o problema de <em>cache stampede</em>?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Uma chave popular expira e muitas requisições simultâneas vão ao banco ao mesmo tempo</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>O cache cresce sem limite</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Dados inconsistentes entre instâncias</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>O Redis fica sem memória</span></button></div><p class="q-fb" hidden>A defesa usual é um lock curto que permite a apenas uma requisição recalcular o valor.</p></li><li class="q-item"><p class="q-pergunta"><span>Por que adicionar variação aleatória ao TTL?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Para as chaves não expirarem todas no mesmo instante, provocando uma onda de consultas</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Para economizar memória</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Para melhorar a taxa de acerto</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Porque o Redis arredonda o TTL</span></button></div><p class="q-fb" hidden>É a defesa contra avalanche, e custa duas linhas de código.</p></li><li class="q-item"><p class="q-pergunta"><span>Ao atualizar um produto, é melhor atualizar ou invalidar a entrada no cache?</span></p><div class="q-alts"><button class="q-alt" type="button" data-ok="1"><span class="q-letra">A</span><span>Invalidar: evita o risco de gravar no cache um estado que a transação pode desfazer</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">B</span><span>Atualizar, porque economiza uma leitura</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">C</span><span>Tanto faz</span></button><button class="q-alt" type="button" data-ok="0"><span class="q-letra">D</span><span>Depende do tamanho do objeto</span></button></div><p class="q-fb" hidden>Invalidar é a opção conservadora: na pior das hipóteses, custa uma leitura extra no banco.</p></li></ol><p class="quiz-placar" hidden></p></section>
+
+      <footer class="doc-foot"><a class="edit" href="https://github.com/eduardo3071/spring-boot-estudos/blob/main/content/fase-5.md" target="_blank" rel="noopener">Ver o texto-fonte no GitHub</a><span class="upd">Atualizado em 20/12/2026</span></footer>
+<nav class="pager" aria-label="Navegação entre páginas"><a class="prev" href="../fase-5/18-migrations-com-flyway.html"><span>Anterior</span><strong>18. Migrations com Flyway</strong></a><a class="next" href="../fase-5/20-spring-cache-abstraction.html"><span>Próxima</span><strong>20. Spring Cache Abstraction</strong></a></nav>
+    </article>
+  </main>
+  <aside class="toc" aria-label="Nesta página"><div class="toc-in"><p class="toc-title">Nesta página</p><ul><li class="l2"><a href="#subindo-e-explorando">Subindo e explorando</a></li><li class="l2"><a href="#as-estruturas-e-para-que-servem">As estruturas e para que servem</a></li><li class="l2"><a href="#configuracao-no-spring">Configuração no Spring</a></li><li class="l2"><a href="#uso-direto">Uso direto</a></li><li class="l2"><a href="#padroes-de-cache">Padrões de cache</a></li><li class="l2"><a href="#chaves-e-ttl">Chaves e TTL</a></li><li class="l2"><a href="#os-tres-problemas-classicos">Os três problemas clássicos</a></li><li class="l2"><a href="#rate-limit-e-lock-distribuido">Rate limit e lock distribuído</a></li></ul></div></aside>
+</div>
+<div class="search-modal" hidden role="dialog" aria-modal="true" aria-label="Buscar na documentação">
+  <div class="sm-box">
+    <div class="sm-in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Buscar: BCrypt, @Transactional, CORS, JOIN…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="sm-res" role="listbox"></ul>
+    <p class="sm-hint">Use ↑ ↓ para navegar e Enter para abrir.</p>
+  </div>
+</div>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>
